@@ -1,0 +1,64 @@
+@import 'tailwindcss';
+
+/*
+ * On-It Palawan brand tokens, taken from the logo:
+ *   brand-700  #0e3d5c  navy      (wordmark)  → headings, primary buttons, navbar text
+ *   accent-500 #fd735c  coral     (airplane)  → highlights, badges, price tags
+ *   sea-400    #0acabd  turquoise (sea swoosh) → decorative accents, success states
+ *
+ * Contrast: white text on accent-500 is too light (~2.7:1). For coral buttons with
+ * white text use accent-600 or darker. Navy (brand-700) passes on white at 11:1.
+ */
+@theme {
+  --color-brand-50: #eef5f9;
+  --color-brand-100: #d6e6f0;
+  --color-brand-200: #aecbe0;
+  --color-brand-300: #7aa7c6;
+  --color-brand-400: #4a80a6;
+  --color-brand-500: #2c6189;
+  --color-brand-600: #1a4e73;
+  --color-brand-700: #0e3d5c;
+  --color-brand-800: #0b3049;
+  --color-brand-900: #082437;
+  --color-brand-950: #051826;
+
+  --color-accent-50: #fff3f1;
+  --color-accent-100: #ffe3de;
+  --color-accent-200: #ffc8bf;
+  --color-accent-300: #ffa395;
+  --color-accent-400: #fd8a76;
+  --color-accent-500: #fd735c;
+  --color-accent-600: #e5533a;
+  --color-accent-700: #c0402a;
+  --color-accent-800: #9e3727;
+  --color-accent-900: #833226;
+
+  --color-sea-50: #ebfcfa;
+  --color-sea-100: #cdf7f2;
+  --color-sea-200: #9ff0e7;
+  --color-sea-300: #63e3d7;
+  --color-sea-400: #0acabd;
+  --color-sea-500: #08b0a5;
+  --color-sea-600: #078e86;
+  --color-sea-700: #08716b;
+  --color-sea-800: #0b5a56;
+  --color-sea-900: #0d4a47;
+
+  --font-sans: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Montserrat', 'Inter', system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-slate-50 font-sans text-slate-700;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display text-brand-700;
+  }
+}

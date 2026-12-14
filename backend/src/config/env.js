@@ -1,0 +1,78 @@
+require('dotenv').config();
+
+const str = (name, fallback) => {
+  const v = process.env[name];
+  return v === undefined || v === '' ? fallback : v;
+};
+const int = (name, fallback) => {
+  const v = str(name);
+  const n = v === undefined ? fallback : Number.parseInt(v, 10);
+  if (!Number.isFinite(n)) throw new Error(`Env ${name} must be an integer`);
+  return n;
+};
+const bool = (name, fallback) => {
+  const v = str(name);
+  return v === undefined ? fallback : ['1', 'true', 'yes'].includes(v.toLowerCase());
+};
+
+const env = {
+  NODE_ENV: str('NODE_ENV', 'development'),
+  PORT: int('PORT', 5000),
+  CLIENT_URLS: str('CLIENT_URLS', 'http://localhost:5173')
+    .split(',')
+    .map((s) => s.trim().replace(/\/$/, ''))
+    .filter(Boolean),
+  CLIENT_URL: str('CLIENT_URL', 'http://localhost:5173'),
+  APP_TIMEZONE: str('APP_TIMEZONE', 'Asia/Manila'),
+
+  DATABASE_URL: str('DATABASE_URL'),
+
+  JWT_SECRET: str('JWT_SECRET'),
+  JWT_EXPIRES_IN: str('JWT_EXPIRES_IN', '1d'),
+  JWT_REMEMBER_EXPIRES_IN: str('JWT_REMEMBER_EXPIRES_IN', '30d'),
+  AUTH_COOKIE_NAME: str('AUTH_COOKIE_NAME', 'tt_session'),
+  BCRYPT_SALT_ROUNDS: int('BCRYPT_SALT_ROUNDS', 12),
+  PASSWORD_RESET_TOKEN_TTL_MINUTES: int('PASSWORD_RESET_TOKEN_TTL_MINUTES', 30),
+
+  BOOKING_REF_PREFIX: str('BOOKING_REF_PREFIX', 'TRV'),
+  PENDING_BOOKING_HOLD_HOURS: int('PENDING_BOOKING_HOLD_HOURS', 48),
+  ALLOW_BOOKING_WITHOUT_PAYMENT: bool('ALLOW_BOOKING_WITHOUT_PAYMENT', true),
+
+  MAX_UPLOAD_SIZE_MB: int('MAX_UPLOAD_SIZE_MB', 5),
+  CLOUDINARY_CLOUD_NAME: str('CLOUDINARY_CLOUD_NAME'),
+  CLOUDINARY_API_KEY: str('CLOUDINARY_API_KEY'),
+  CLOUDINARY_API_SECRET: str('CLOUDINARY_API_SECRET'),
+  CLOUDINARY_FOLDER: str('CLOUDINARY_FOLDER', 'travel-tours'),
+
+  SMTP_HOST: str('SMTP_HOST'),
+  SMTP_PORT: int('SMTP_PORT', 587),
+  SMTP_SECURE: bool('SMTP_SECURE', false),
+  SMTP_USER: str('SMTP_USER'),
+  SMTP_PASS: str('SMTP_PASS'),
+  MAIL_FROM: str('MAIL_FROM', 'Travel & Tours <no-reply@example.com>'),
+
+  PAYMENT_GATEWAY_PROVIDER: str('PAYMENT_GATEWAY_PROVIDER'),
+  PAYMENT_GATEWAY_SECRET_KEY: str('PAYMENT_GATEWAY_SECRET_KEY'),
+  PAYMENT_GATEWAY_WEBHOOK_SECRET: str('PAYMENT_GATEWAY_WEBHOOK_SECRET'),
+};
+
+env.isProduction = env.NODE_ENV === 'production';
+
+// ── Startup validation ──
+const errors = [];
+if (!env.DATABASE_URL) errors.push('DATABASE_URL is required');
+if (!env.JWT_SECRET) errors.push('JWT_SECRET is required');
+if (env.isProduction && (env.JWT_SECRET || '').length < 32) {
+  errors.push('JWT_SECRET must be at least 32 characters in production');
+}
+if (errors.length) {
+  console.error(`Invalid environment configuration:\n  - ${errors.join('\n  - ')}`);
+  process.exit(1);
+}
+
+env.cloudinaryConfigured = Boolean(
+  env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET
+);
+env.smtpConfigured = Boolean(env.SMTP_HOST);
+
+module.exports = Object.freeze(env);
