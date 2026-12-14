@@ -264,8 +264,8 @@ onit/
 
 | # | Phase | Deliverables | Testing |
 |---|---|---|---|
-| 1 | Inspect and update architecture | This document | n/a |
-| 2 | Database | schema v2, migration 2, seed update, env cleanup | migrate on a fresh DB; seed twice (idempotent) |
+| 1 ✅ | Inspect and update architecture | This document | n/a |
+| 2 ✅ | Database | schema v2, migration 2, seed update, env cleanup | migrate on a fresh DB; seed twice (idempotent) |
 | 3 | Backend APIs | auth, catalogue, bookings + tracking, admin CRUD, manual payments, inquiries, notifications, reports, audit log | Jest + Supertest: auth, RBAC, **concurrent booking for the last seat**, idempotency, guest token, payment recompute |
 | 4 | Customer website | Home, About, Destinations, Tours, Tour detail, Gallery, Contact, shared layout | build, lint, manual responsive pass |
 | 5 | Customer auth UI | register, login, forgot/reset, profile, logout | end-to-end on the dev API |

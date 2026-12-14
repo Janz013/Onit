@@ -54,13 +54,45 @@ const CANCELLATION_POLICY = {
     'Refund requests are reviewed by our staff. Approved refunds are processed manually through the original payment channel.',
 };
 
+// v2: reservations only. Customers pay the agency directly; staff record payments manually.
 const BOOKING_SETTINGS = {
-  pendingHoldHours: Number.parseInt(process.env.PENDING_BOOKING_HOLD_HOURS || '48', 10),
-  allowDeposit: true,
-  minDepositPercent: 0, // any amount; remaining balance is tracked
+  onlinePayments: false,
+  allowPartialPayments: true, // any amount; outstanding balance is tracked
   refundsHandledBy: 'STAFF_MANUAL',
-  paymentGateway: null, // manual payments only for now (GCash, Maya, bank transfer, cash)
+  pendingHoldsSeats: true, // PENDING reservations hold seats until an admin confirms or rejects
 };
+
+// Shown to customers after booking: how to pay the agency OUTSIDE the website.
+// Account details are filled in by the admin in Website Settings.
+const PAYMENT_INSTRUCTIONS = {
+  intro:
+    'No payment is taken on this website. After we confirm your reservation, please pay On-It Palawan directly ' +
+    'using any of the options below and keep your receipt or transaction reference.',
+  options: [
+    { method: 'CASH', label: 'Cash', details: 'Pay at our office or to your tour coordinator.' },
+    { method: 'GCASH', label: 'GCash', accountName: null, accountNumber: null },
+    { method: 'MAYA', label: 'Maya', accountName: null, accountNumber: null },
+    { method: 'BANK_TRANSFER', label: 'Bank transfer', bankName: null, accountName: null, accountNumber: null },
+  ],
+};
+
+// About page content: to be provided by the agency (editable in Website Settings).
+const ABOUT = {
+  background: null,
+  history: null,
+  mission: null,
+  vision: null,
+  services: ['Puerto Princesa day tours', 'Underground River tours', 'Van transfers'],
+  whyChooseUs: [
+    'Licensed tour guides, boatmen and drivers',
+    'Roundtrip van transfers from your hotel in the city',
+    'Environmental and parking fees already included',
+    'Easy online reservation, then pay us directly',
+  ],
+};
+
+// Settings keys from schema v1 that no longer exist.
+const OBSOLETE_SETTING_KEYS = ['payment_methods'];
 
 const CATEGORIES = [
   {
@@ -96,7 +128,15 @@ const PACKAGES = [
     durationDays: 1,
     durationNights: 0,
     meetingPoint: 'Hotel pick-up within Puerto Princesa City proper',
-    cancellationCutoffDays: 0, // non-refundable; see cancellation policy
+    // Customers can cancel a confirmed reservation until 1 day before the tour (no refund unless
+    // the policy exceptions apply). To be confirmed by the agency.
+    cancellationCutoffDays: 1,
+    // DRAFT: to be confirmed by the agency.
+    travelRequirements:
+      'Bring a valid ID for each adult guest.\n' +
+      'Full names, ages and nationalities of all guests are needed to secure the Underground River permit, so ' +
+      'please make sure the traveler details in your reservation are complete and correct.\n' +
+      'Wear comfortable clothes and footwear that can get wet.',
     isFeatured: true,
     shortDescription:
       'Paddle into the Puerto Princesa Underground River, a UNESCO World Heritage Site and one of the New 7 Wonders of Nature.',
@@ -266,29 +306,29 @@ async function seedSchedules(packages) {
   return created;
 }
 
-async function seedSettings(adminId) {
+/**
+ * By default settings are only created, never overwritten, so admin edits survive re-seeding.
+ * `npm run db:seed -- --reset-settings` overwrites them with the defaults in this file.
+ */
+async function seedSettings(adminId, { reset = false } = {}) {
   const settings = {
     company: COMPANY,
     social: SOCIAL,
     branding: BRANDING,
+    about: ABOUT,
     cancellation_policy: CANCELLATION_POLICY,
     booking: BOOKING_SETTINGS,
-    payment_methods: {
-      // Account details are filled in by the admin in Website Settings.
-      GCASH: { enabled: true, accountName: null, accountNumber: null },
-      MAYA: { enabled: true, accountName: null, accountNumber: null },
-      BANK_TRANSFER: { enabled: true, bankName: null, accountName: null, accountNumber: null },
-      CASH: { enabled: true, instructions: 'Pay at our office or to your tour coordinator.' },
-    },
+    payment_instructions: PAYMENT_INSTRUCTIONS,
   };
+  await prisma.websiteSetting.deleteMany({ where: { key: { in: OBSOLETE_SETTING_KEYS } } });
   for (const [key, value] of Object.entries(settings)) {
-    // Only create: never overwrite values an admin has edited since.
     await prisma.websiteSetting.upsert({
       where: { key },
-      update: {},
+      update: reset ? { value, updatedById: adminId } : {},
       create: { key, value, updatedById: adminId },
     });
   }
+  return Object.keys(settings);
 }
 
 // ──────────────────────────────── Main ────────────────────────────────
@@ -298,10 +338,12 @@ async function main() {
   const { admin, adminEmail, adminPassword, customer, customerPassword } = await seedUsers(roleIds);
   const packages = await seedCatalogue();
   const schedulesCreated = await seedSchedules(packages);
-  await seedSettings(admin.user.id);
+  const resetSettings = process.argv.includes('--reset-settings');
+  const settingKeys = await seedSettings(admin.user.id, { reset: resetSettings });
 
   console.log('\nSeed complete');
   console.log(`  Roles:      ${Object.keys(roleIds).join(', ')}`);
+  console.log(`  Settings:   ${settingKeys.join(', ')}${resetSettings ? ' (reset to defaults)' : ''}`);
   console.log(`  Packages:   ${packages.map((p) => p.title).join(', ')}`);
   console.log(`  Schedules:  ${schedulesCreated} new daily departures (next ${SCHEDULE_DAYS_AHEAD} days)`);
   console.log(`  Admin:      ${adminEmail}${admin.created ? '' : ' (already existed, password unchanged)'}`);
