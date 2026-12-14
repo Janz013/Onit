@@ -1,7 +1,7 @@
 const nodemailer = require('nodemailer');
 const env = require('./env');
 
-// When SMTP isn't configured (local dev), log emails to the console instead of sending.
+// When SMTP isn't configured (local dev, tests), emails are captured as JSON instead of sent.
 const transporter = env.smtpConfigured
   ? nodemailer.createTransport({
       host: env.SMTP_HOST,
@@ -11,14 +11,17 @@ const transporter = env.smtpConfigured
     })
   : nodemailer.createTransport({ jsonTransport: true });
 
-if (!env.smtpConfigured && !env.isProduction) {
+const quiet = env.NODE_ENV === 'test';
+
+if (!env.smtpConfigured && !env.isProduction && !quiet) {
   console.warn('[mailer] SMTP not configured: emails will be logged, not sent.');
 }
 
 async function sendMail({ to, subject, html, text }) {
   const info = await transporter.sendMail({ from: env.MAIL_FROM, to, subject, html, text });
-  if (!env.smtpConfigured) console.log('[mailer] (not sent)', { to, subject });
+  if (!env.smtpConfigured && !quiet) console.log('[mailer] (not sent)', { to, subject });
   return info;
 }
 
+// Exported as an object (not destructured by callers) so tests can spy on sendMail.
 module.exports = { transporter, sendMail };

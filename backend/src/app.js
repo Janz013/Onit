@@ -28,12 +28,18 @@ app.use(
 );
 app.use(
   '/api',
-  rateLimit({ windowMs: 15 * 60 * 1000, limit: 1000, standardHeaders: 'draft-7', legacyHeaders: false })
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 1000,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    skip: () => env.NODE_ENV === 'test',
+  })
 );
 app.use(cookieParser());
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-if (!env.isProduction) app.use(morgan('dev'));
+if (!env.isProduction && env.NODE_ENV !== 'test') app.use(morgan('dev'));
 
 app.use('/api', routes);
 

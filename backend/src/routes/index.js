@@ -17,8 +17,10 @@ router.get('/health', async (_req, res) => {
   });
 });
 
-// Phase 3 resource routers mount here, e.g.:
-// router.use('/auth', require('./authRoutes'));
-// router.use('/destinations', require('./destinationRoutes'));
+router.use('/auth', require('./authRoutes'));
+router.use('/bookings', require('./bookingRoutes'));
+router.use('/admin', require('./adminRoutes'));
+router.use('/', require('./catalogueRoutes'));
+router.use('/', require('./publicRoutes'));
 
 module.exports = router;

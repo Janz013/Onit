@@ -1,0 +1,52 @@
+const prisma = require('../config/prisma');
+const ApiError = require('../utils/ApiError');
+const activity = require('./activityLogService');
+const upload = require('./uploadService');
+
+/** Keys the admin can edit. Each value is a JSON object (structure validated loosely per key). */
+const EDITABLE = {
+  company: ['name', 'shortName', 'tagline', 'email', 'phone', 'businessHours', 'address', 'city', 'country', 'currency', 'currencySymbol', 'mapEmbedUrl', 'mapUrl'],
+  social: ['facebook', 'instagram', 'tiktok', 'youtube', 'messenger', 'whatsapp', 'viber'],
+  branding: ['logoUrl', 'logoSquareUrl', 'colors'],
+  about: ['background', 'history', 'mission', 'vision', 'services', 'whyChooseUs', 'imageUrl'],
+  homepage: ['heroTitle', 'heroSubtitle', 'heroImages', 'aboutTeaser'],
+  cancellation_policy: ['refundable', 'summary', 'refundableCases', 'notes'],
+  payment_instructions: ['intro', 'options'],
+  booking: ['allowPartialPayments', 'refundsHandledBy', 'pendingHoldsSeats', 'onlinePayments'],
+};
+
+async function getAll() {
+  const rows = await prisma.websiteSetting.findMany({ where: { key: { in: Object.keys(EDITABLE) } }, include: { updatedBy: { select: { id: true, firstName: true, lastName: true } } } });
+  return Object.fromEntries(
+    Object.keys(EDITABLE).map((k) => {
+      const row = rows.find((r) => r.key === k);
+      return [k, { value: row?.value ?? {}, updatedAt: row?.updatedAt ?? null, updatedBy: row?.updatedBy ? `${row.updatedBy.firstName} ${row.updatedBy.lastName}` : null }];
+    })
+  );
+}
+
+/** Merge-update one key. Unknown fields are rejected so typos don't silently vanish. */
+async function update(key, value, req) {
+  const allowed = EDITABLE[key];
+  if (!allowed) throw ApiError.notFound('Unknown setting');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw ApiError.unprocessable('Setting value must be an object');
+  const unknown = Object.keys(value).filter((k) => !allowed.includes(k));
+  if (unknown.length) throw ApiError.unprocessable(`Unknown field(s): ${unknown.join(', ')}`);
+  if (key === 'booking' && value.onlinePayments === true) throw ApiError.unprocessable('Online payments are not supported on this website');
+  if (JSON.stringify(value).length > 50_000) throw ApiError.unprocessable('Setting is too large');
+
+  const current = await prisma.websiteSetting.findUnique({ where: { key } });
+  const merged = { ...(current?.value ?? {}), ...value };
+  await prisma.websiteSetting.upsert({ where: { key }, update: { value: merged, updatedById: req.user.id }, create: { key, value: merged, updatedById: req.user.id } });
+  await activity.log(req, 'SETTINGS_UPDATED', 'WebsiteSetting', null, { key, fields: Object.keys(value) });
+  return merged;
+}
+
+/** Generic admin image upload (logo, hero banners, About photo). Returns { url, publicId }. */
+async function uploadAsset(file, req) {
+  const img = await upload.uploadImage(file, 'site');
+  await activity.log(req, 'SITE_IMAGE_UPLOADED', 'WebsiteSetting', null, { publicId: img.publicId });
+  return img;
+}
+
+module.exports = { getAll, update, uploadAsset, EDITABLE };

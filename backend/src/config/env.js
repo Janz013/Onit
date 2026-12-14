@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 
 const str = (name, fallback) => {
   const v = process.env[name];
@@ -73,6 +73,7 @@ if (errors.length) {
 env.cloudinaryConfigured = Boolean(
   env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET
 );
-env.smtpConfigured = Boolean(env.SMTP_HOST);
+// Needs a host AND a user: the template ships with a Mailtrap host but no credentials.
+env.smtpConfigured = Boolean(env.SMTP_HOST && env.SMTP_USER);
 
 module.exports = Object.freeze(env);

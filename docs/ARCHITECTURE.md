@@ -180,14 +180,21 @@ erDiagram
 | Area | Endpoints (`/api`) | Access |
 |---|---|---|
 | Health | `GET /health` | public |
-| Auth | `POST /auth/register · /login · /logout · /forgot-password · /reset-password`, `GET /auth/me`, `PATCH /auth/me`, `PATCH /auth/me/password` | public / customer |
-| Catalogue | `GET /destinations`, `/destinations/:slug`, `/categories`, `/tours` (search, destination, category, price, duration, date, sort, page), `/tours/:slug`, `/tours/:slug/schedules`, `/gallery` | public |
+| Auth | `POST /auth/register · /login · /logout · /forgot-password · /reset-password`, `GET /auth/me`, `PATCH /auth/me`, `PATCH /auth/me/password` | public / logged in |
+| Catalogue | `GET /home` (homepage bundle), `/destinations` (q, region, featured, page), `/destinations/:slug`, `/categories`, `/tours` (q, destination, category, minPrice, maxPrice, minDays, maxDays, date, available, featured, sort, page), `/tours/:slug`, `/tours/:slug/schedules` (from, to), `/gallery` (destination, tour) | public |
 | Site content | `GET /settings/public`, `GET /reviews/featured`, `POST /inquiries` | public |
-| Reservations | `POST /bookings` (auth optional), `GET /bookings/mine`, `GET /bookings/mine/:ref`, `POST /bookings/mine/:ref/cancel` | public / customer |
-| Guest tracking | `POST /bookings/track/lookup`, `GET /bookings/track/:ref`, `POST /bookings/track/:ref/cancel` | token |
-| Reviews | `POST /reviews` (completed booking, own or token) | customer / token |
-| Notifications | `GET /notifications`, `PATCH /notifications/:id/read`, `PATCH /notifications/read-all` | logged in |
-| Admin | `/admin/stats`, `/admin/destinations`, `/admin/categories`, `/admin/tours` (+ images, inclusions, exclusions, itinerary), `/admin/schedules`, `/admin/bookings` (+ `/:id/status`, `/:id/print`), `/admin/payments` (+ `/:id/void`), `/admin/customers`, `/admin/inquiries`, `/admin/reviews`, `/admin/gallery`, `/admin/settings`, `/admin/staff`, `/admin/reports/:type?format=pdf|xlsx|csv`, `/admin/activity-logs` | ADMIN / STAFF per §2 |
+| Reservations | `POST /bookings` (login optional; **Idempotency-Key** header required), `GET /bookings/mine` (status, scope=upcoming\|past), `GET /bookings/mine/:ref`, `POST /bookings/mine/:ref/cancel` | public / customer |
+| Guest tracking | `POST /bookings/track/lookup`, `GET /bookings/track/:ref`, `POST /bookings/track/:ref/cancel`, `POST /bookings/track/:ref/review` (**X-Booking-Token** header) | token |
+| Reviews | `POST /reviews` (own completed booking) | customer |
+| Notifications | `GET /notifications` (unread), `PATCH /notifications/:id/read`, `PATCH /notifications/read-all` | logged in |
+| Admin: overview | `GET /admin/stats` | ADMIN, STAFF |
+| Admin: catalogue | `/admin/destinations` (CRUD, `POST /:id/cover`, `POST /:id/images`), `/admin/categories` (CRUD), `/admin/tours` (CRUD with inclusions/exclusions/itinerary, `POST /:id/cover`, `POST /:id/images`), `GET /admin/gallery`, `PATCH\|DELETE /admin/images/:type/:id` | ADMIN, STAFF |
+| Admin: schedules | `/admin/schedules` (CRUD), `POST /admin/schedules/bulk`, `POST /:id/cancel`, `POST /:id/complete` | ADMIN, STAFF |
+| Admin: reservations | `GET /admin/bookings` (q, status, paymentStatus, tourPackageId, type, travel/booked date range, sort), `GET /:id`, `PATCH /:id/status`, `PATCH /:id/notes`, `GET /:id/print` (PDF) | ADMIN, STAFF |
+| Admin: payments | `POST /admin/bookings/:id/payments` (PAYMENT or REFUND), `GET /admin/payments` (+ totals), `GET /admin/payments/outstanding`, `PATCH /admin/payments/:id` · `POST /admin/payments/:id/void` (**ADMIN**) | ADMIN, STAFF |
+| Admin: people | `GET /admin/customers`, `/admin/customers/guests`, `/admin/customers/:id` · `PATCH /admin/customers/:id/status` (**ADMIN**) · `GET /admin/staff` · `POST/PATCH /admin/staff` (**ADMIN**) | ADMIN, STAFF |
+| Admin: inquiries & reviews | `/admin/inquiries` (list, get, `PATCH` status/assign/reply, `PATCH /:id/archive`), `/admin/reviews` (list, `POST` testimonial, `PATCH` moderate/feature/reply, `DELETE` testimonial) | ADMIN, STAFF |
+| Admin: settings & reports | `GET /admin/settings`, `PUT /admin/settings/:key`, `POST /admin/uploads`, `GET /admin/reports/:type?format=json\|csv\|xlsx\|pdf` (bookings, monthly-reservations, annual-reservations, popular-destinations, popular-packages, customers, payments, revenue), `GET /admin/activity-logs` | **ADMIN** |
 
 Response envelope: `{ success, data, meta?, message?, errors? }`.
 
@@ -266,7 +273,7 @@ onit/
 |---|---|---|---|
 | 1 ✅ | Inspect and update architecture | This document | n/a |
 | 2 ✅ | Database | schema v2, migration 2, seed update, env cleanup | migrate on a fresh DB; seed twice (idempotent) |
-| 3 | Backend APIs | auth, catalogue, bookings + tracking, admin CRUD, manual payments, inquiries, notifications, reports, audit log | Jest + Supertest: auth, RBAC, **concurrent booking for the last seat**, idempotency, guest token, payment recompute |
+| 3 ✅ | Backend APIs | auth, catalogue, bookings + tracking, admin CRUD, manual payments, inquiries, notifications, reports, audit log | Jest + Supertest: auth, RBAC, **concurrent booking for the last seat**, idempotency, guest token, payment recompute |
 | 4 | Customer website | Home, About, Destinations, Tours, Tour detail, Gallery, Contact, shared layout | build, lint, manual responsive pass |
 | 5 | Customer auth UI | register, login, forgot/reset, profile, logout | end-to-end on the dev API |
 | 6 | Booking UI | wizard (registered and guest), confirmation, My Bookings, guest tracking and cancel | full booking runs, overbooking attempt |

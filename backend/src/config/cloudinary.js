@@ -8,7 +8,7 @@ if (env.cloudinaryConfigured) {
     api_secret: env.CLOUDINARY_API_SECRET,
     secure: true,
   });
-} else if (!env.isProduction) {
+} else if (!env.isProduction && env.NODE_ENV !== 'test') {
   console.warn('[cloudinary] Not configured: uploads will fail until CLOUDINARY_* is set.');
 }
 
