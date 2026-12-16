@@ -1,0 +1,53 @@
+/** Data shaped like real API responses (copied from the dev API). */
+export const settings = {
+  company: { name: 'On-It Palawan Travel and Tours Services', shortName: 'On-It Palawan', email: 'agency@test.local', phone: null, address: 'Puerto Princesa City, Palawan, Philippines', businessHours: null, tagline: null, currency: 'PHP', currencySymbol: '₱' },
+  social: { facebook: null },
+  about: { mission: null, vision: null, history: null, background: null, services: ['Underground River tours'], whyChooseUs: ['Licensed tour guides, boatmen and drivers'] },
+  cancellation_policy: { summary: 'All bookings are non-refundable, except in the cases listed below.', refundableCases: ['Physical emergency', 'Bad weather'], notes: 'Refunds are processed manually.' },
+  booking: { onlinePayments: false },
+}
+
+export const tourCard = {
+  id: 1,
+  title: 'Underground River Tour',
+  slug: 'underground-river-tour',
+  shortDescription: 'Paddle into the Puerto Princesa Underground River.',
+  price: '2500.00',
+  durationDays: 1,
+  durationNights: 0,
+  coverImageUrl: null,
+  isFeatured: true,
+  destination: { id: 1, name: 'Puerto Princesa', slug: 'puerto-princesa' },
+  category: { id: 1, name: 'Puerto Princesa Tours', slug: 'puerto-princesa-tours' },
+  nextDeparture: '2026-12-16',
+  rating: { average: 0, count: 0 },
+}
+
+const schedule = (id, date, extra = {}) => ({ id, departureDate: date, departureTime: '07:00', maxCapacity: 20, reservedSlots: 0, availableSlots: 20, isFull: false, status: 'OPEN', price: '2500.00', ...extra })
+
+export const tourDetail = {
+  ...tourCard,
+  description: 'Travel from Puerto Princesa City to Sabang.',
+  travelRequirements: 'Bring a valid ID.\nWear clothes that can get wet.',
+  maxTravelersPerBooking: 20,
+  meetingPoint: 'Hotel pick-up within the city',
+  cancellationCutoffDays: 1,
+  images: [],
+  inclusions: ['Buffet Lunch', 'Licensed Tour Guide'],
+  exclusions: [],
+  itinerary: [{ dayNumber: 1, title: 'Puerto Princesa Underground River', description: 'Boat ride and cave tour.', meals: 'Lunch', accommodation: null }],
+  reviews: [],
+  schedules: [schedule(2, '2026-12-16', { availableSlots: 0, reservedSlots: 20, isFull: true }), schedule(3, '2026-12-17', { availableSlots: 3, reservedSlots: 17 }), schedule(4, '2026-12-18')],
+}
+
+export const destination = {
+  id: 1,
+  name: 'Puerto Princesa',
+  slug: 'puerto-princesa',
+  country: 'Philippines',
+  city: 'Puerto Princesa City, Palawan',
+  shortDescription: "Palawan's capital.",
+  description: 'Gateway to the Underground River.',
+  coverImageUrl: null,
+  packageCount: 1,
+}

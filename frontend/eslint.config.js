@@ -18,4 +18,10 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  {
+    // Tests and config files run in Node / Vitest.
+    files: ['**/*.test.{js,jsx}', 'src/test/**', 'vite.config.js'],
+    languageOptions: { globals: { ...globals.node, ...globals.vitest } },
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])

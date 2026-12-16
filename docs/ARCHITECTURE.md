@@ -239,16 +239,20 @@ onit/
 └── frontend/
     ├── public/brand/                            ✅ logo
     ├── src/
-    │   ├── lib/api.js                           ✅
-    │   ├── index.css                            ✏️ add ocean blue scale
-    │   ├── App.jsx                              ✏️ becomes the router
+    │   ├── lib/ api · format · dates · tourFilters · navigation  ✅
+    │   ├── hooks/ useApi · usePageTitle          ✅
+    │   ├── context/ SettingsProvider (public settings)  ✅
+    │   ├── components/ ui/ · layout/ (Navbar, Footer, SiteLayout) · catalogue/ (TourCard, DestinationCard, ReviewCard)  ✅
+    │   ├── test/ setup · fixtures · mockApi · renderWithRouter  ✅ (Vitest)
+    │   ├── index.css                            ✅ brand / accent / sea scales
+    │   ├── App.jsx                              ✅ router
     │   ├── context/AuthContext.jsx              ➕
     │   ├── services/  hooks/  utils/            ➕
     │   ├── components/ ui/ · layout/ · tours/ · booking/ · admin/  ➕
     │   ├── layouts/ PublicLayout · AccountLayout · AdminLayout  ➕
     │   ├── routes/ ProtectedRoute · RoleRoute    ➕
     │   └── pages/
-    │       ├── public/  Home · About · Destinations · DestinationDetail · Tours · TourDetail · Gallery · Contact · NotFound
+    │       ├── public/  Home · About · Destinations · DestinationDetail · Tours · TourDetail · Gallery · Contact · NotFound  ✅
     │       ├── auth/    Login · Register · ForgotPassword · ResetPassword
     │       ├── booking/ BookingWizard · BookingConfirmation · TrackBooking
     │       ├── account/ Dashboard · Profile · MyBookings · BookingDetail · Notifications
@@ -274,7 +278,7 @@ onit/
 | 1 ✅ | Inspect and update architecture | This document | n/a |
 | 2 ✅ | Database | schema v2, migration 2, seed update, env cleanup | migrate on a fresh DB; seed twice (idempotent) |
 | 3 ✅ | Backend APIs | auth, catalogue, bookings + tracking, admin CRUD, manual payments, inquiries, notifications, reports, audit log | Jest + Supertest: auth, RBAC, **concurrent booking for the last seat**, idempotency, guest token, payment recompute |
-| 4 | Customer website | Home, About, Destinations, Tours, Tour detail, Gallery, Contact, shared layout | build, lint, manual responsive pass |
+| 4 ✅ | Customer website | Home, About, Destinations, Tours, Tour detail, Gallery, Contact, shared layout | Vitest + Testing Library (filters, departure picker, contact form), build, lint, screenshot pass desktop + mobile |
 | 5 | Customer auth UI | register, login, forgot/reset, profile, logout | end-to-end on the dev API |
 | 6 | Booking UI | wizard (registered and guest), confirmation, My Bookings, guest tracking and cancel | full booking runs, overbooking attempt |
 | 7 | Admin dashboard | overview, catalogue, schedules, reservations (+ print), customers, gallery, settings, staff | role checks in the UI and API |
