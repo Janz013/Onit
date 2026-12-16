@@ -66,3 +66,33 @@ export const staffUser = {
 }
 
 export const adminUser = { ...staffUser, id: 1, firstName: 'On-It', lastName: 'Admin', fullName: 'On-It Admin', email: 'admin@onit.test', role: 'ADMIN' }
+
+/** A reservation as GET /bookings/track/:ref returns it. Pass a travel date relative to today. */
+export const trackedBooking = (overrides = {}) => ({
+  id: 10,
+  referenceNo: 'OIP-261216-AB12CD',
+  status: 'PENDING',
+  paymentStatus: 'UNPAID',
+  travelDate: '2027-01-20',
+  numTravelers: 2,
+  unitPrice: '2500.00',
+  totalAmount: '5000.00',
+  amountPaid: '0.00',
+  balance: '5000.00',
+  contactName: 'Maria Santos',
+  contactEmail: 'maria@example.com',
+  contactPhone: '0917 555 0101',
+  specialRequests: null,
+  cancellationReason: null,
+  createdAt: '2026-12-16T02:00:00.000Z',
+  tourPackage: { id: 1, title: 'Underground River Tour', slug: 'underground-river-tour', coverImageUrl: null, durationDays: 1, meetingPoint: 'Hotel pick-up within the city', cancellationCutoffDays: 1 },
+  schedule: { id: 3, departureDate: '2027-01-20', departureTime: '07:00', status: 'OPEN' },
+  travelers: [
+    { id: 1, fullName: 'Maria Santos', guestType: 'ADULT', isLead: true },
+    { id: 2, fullName: 'Juan Santos', guestType: 'CHILD', isLead: false },
+  ],
+  payments: [],
+  statusHistory: [{ fromStatus: null, toStatus: 'PENDING', remarks: null, createdAt: '2026-12-16T02:00:00.000Z' }],
+  hasReview: false,
+  ...overrides,
+})

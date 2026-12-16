@@ -88,8 +88,10 @@ async function insertBooking({ input, contact, idempotencyKey, guestTokenHash })
          SET reserved_slots = reserved_slots + ${n}, updated_at = NOW(3)
        WHERE id = ${schedule.id} AND status = 'OPEN' AND reserved_slots + ${n} <= max_capacity`;
     if (reserved === 0) {
-      const fresh = await tx.tourSchedule.findUnique({ where: { id: schedule.id }, select: { maxCapacity: true, reservedSlots: true } });
-      const left = Math.max(0, fresh.maxCapacity - fresh.reservedSlots);
+      // A locking read sees the latest committed seats; a plain read would return this transaction's
+      // REPEATABLE READ snapshot and report seats another traveler has just taken.
+      const [fresh] = await tx.$queryRaw`SELECT max_capacity AS maxCapacity, reserved_slots AS reservedSlots FROM tour_schedules WHERE id = ${schedule.id} FOR UPDATE`;
+      const left = Math.max(0, Number(fresh.maxCapacity) - Number(fresh.reservedSlots));
       throw ApiError.conflict(left ? `Only ${left} slot(s) left on this date` : 'This date is fully booked', { availableSlots: left });
     }
 

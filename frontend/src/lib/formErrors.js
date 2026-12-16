@@ -3,9 +3,9 @@
  * 422 field errors go next to their field; anything else becomes a form-level message.
  */
 export function applyServerErrors(err, setError, fields, messages = {}) {
-  const fieldErrors = (err?.errors ?? []).filter((e) => fields.includes(e.field))
+  const fieldErrors = (Array.isArray(err?.errors) ? err.errors : []).filter((e) => fields.includes(e.field))
   for (const e of fieldErrors) setError(e.field, { type: 'server', message: e.message })
-  if (fieldErrors.length && fieldErrors.length === (err.errors?.length ?? 0)) return
+  if (fieldErrors.length && fieldErrors.length === err.errors.length) return
   const message =
     messages[err?.status] ||
     (err?.status === 429 ? 'Too many attempts. Please wait a few minutes and try again.' : null) ||

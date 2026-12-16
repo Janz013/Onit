@@ -48,6 +48,7 @@ src/
     catalogue/            TourCard, DestinationCard, ReviewCard
     auth/                 RequireAuth / GuestOnly route guards, auth page layout
   pages/public/           Home, About, Tours, TourDetail, Destinations, DestinationDetail, Gallery, Contact
+  pages/booking/          Reservation wizard, tracking page (view, cancel, review), find my reservation
   pages/auth/             Staff login, ForgotPassword, ResetPassword
   pages/admin/            Staff profile & security (the dashboard comes in Phase 7)
   test/                   test setup, fixtures and API mocks
@@ -66,3 +67,14 @@ The API keeps the session in an httpOnly cookie; the browser never sees the toke
 `AuthProvider` asks `GET /api/auth/me` who is logged in on page load, and treats any 401 from
 the API as "logged out" (expired session, password changed elsewhere, account deactivated).
 After login, staff go to `?next=` (only paths on this site are accepted), otherwise to `/admin`.
+
+## Reservations (no account)
+
+- `/book/:slug?schedule=ID`: date, travelers, contact, traveler details, review. Progress is kept in
+  `sessionStorage` for this tab only, so a refresh does not lose it; it is cleared after sending.
+- Each attempt carries an `Idempotency-Key`. If the response is lost and the traveler presses Send
+  again, the API returns the same reservation instead of booking twice.
+- After sending, the traveler lands on `/bookings/track/:ref`. The private token from the emailed
+  link (`?t=`) is kept in `sessionStorage` and removed from the address bar.
+- `/bookings/track`: enter reference + email to get a new link (the answer is the same whether or not
+  they match).

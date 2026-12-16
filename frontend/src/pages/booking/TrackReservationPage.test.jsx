@@ -1,0 +1,149 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import api from '../../lib/api'
+import TrackReservationPage from './TrackReservationPage'
+import FindReservationPage from './FindReservationPage'
+import { renderAt, LocationProbe } from '../../test/renderWithRouter'
+import { apiError } from '../../test/mockApi'
+import { settings, trackedBooking } from '../../test/fixtures'
+import { SettingsContext } from '../../context/settings'
+import { getToken, saveToken } from '../../lib/trackingToken'
+import { addDaysYmd, todayYmd } from '../../lib/dates'
+
+vi.mock('../../lib/api', async () => (await import('../../test/mockApi')).createApiMock())
+
+const REF = 'OIP-261216-AB12CD'
+const TOKEN = 'a'.repeat(43)
+const routes = (
+  <>
+    <Route path="/bookings/track" element={<FindReservationPage />} />
+    <Route path="/bookings/track/:referenceNo" element={<TrackReservationPage />} />
+  </>
+)
+const location = () => screen.getByTestId('location').textContent
+const inDays = (n) => addDaysYmd(todayYmd(), n)
+const respond = (booking) => api.get.mockResolvedValue({ data: { success: true, data: booking } })
+
+describe('TrackReservationPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sessionStorage.clear()
+  })
+
+  it('takes the token from the emailed link, hides it from the address bar and shows the reservation', async () => {
+    respond(trackedBooking({ travelDate: inDays(30) }))
+    renderAt(`/bookings/track/${REF}?t=${TOKEN}`, routes)
+    expect(await screen.findByRole('heading', { level: 1, name: new RegExp(REF) })).toBeInTheDocument()
+    await waitFor(() => expect(location()).toBe(`/bookings/track/${REF}`))
+    expect(getToken(REF)).toBe(TOKEN)
+    expect(api.get).toHaveBeenCalledWith(`/bookings/track/${REF}`, { headers: { 'X-Booking-Token': TOKEN } })
+    expect(screen.getAllByText('Pending review')).toHaveLength(2) // badge + history
+    expect(screen.getByText('Unpaid')).toBeInTheDocument()
+    expect(screen.getByTestId('balance')).toHaveTextContent('₱5,000')
+    expect(screen.getByText('Juan Santos')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'How to pay' })).toBeInTheDocument()
+    expect(screen.queryByText('Reservation received!')).not.toBeInTheDocument()
+  })
+
+  it('shows the confirmation right after booking', async () => {
+    saveToken(REF, TOKEN)
+    respond(trackedBooking({ travelDate: inDays(30) }))
+    render(
+      <MemoryRouter initialEntries={[{ pathname: `/bookings/track/${REF}`, state: { justBooked: true } }]}>
+        <SettingsContext.Provider value={{ settings, loading: false }}>
+          <Routes>{routes}</Routes>
+          <LocationProbe />
+        </SettingsContext.Provider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('Reservation received!')).toBeInTheDocument()
+    expect(screen.getByTestId('reference-no')).toHaveTextContent(REF)
+    expect(screen.getByText(/We sent a private link to maria@example.com/)).toBeInTheDocument()
+  })
+
+  it('without a link, offers to email a new one (same answer whoever asks)', async () => {
+    const user = userEvent.setup()
+    const message = 'If the reference number and email match a reservation, we sent a private link to that email address.'
+    api.post.mockResolvedValue({ data: { success: true, data: null, message } })
+    renderAt(`/bookings/track/${REF}`, routes)
+    expect(api.get).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Reference number')).toHaveValue(REF)
+    await user.type(screen.getByLabelText('Email used for the reservation'), 'maria@example.com')
+    await user.click(screen.getByRole('button', { name: 'Email me a link' }))
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(api.post).toHaveBeenCalledWith('/bookings/track/lookup', { referenceNo: REF, email: 'maria@example.com' })
+  })
+
+  it('forgets an old or wrong link', async () => {
+    saveToken(REF, TOKEN)
+    api.get.mockRejectedValue(apiError(404, 'Reservation not found, or the link has expired.'))
+    renderAt(`/bookings/track/${REF}`, routes)
+    expect(await screen.findByText(/This link is no longer valid/)).toBeInTheDocument()
+    expect(getToken(REF)).toBeNull()
+  })
+
+  it('cancels a pending reservation with the private token', async () => {
+    const user = userEvent.setup()
+    saveToken(REF, TOKEN)
+    const booking = trackedBooking({ travelDate: inDays(30) })
+    respond(booking)
+    api.post.mockResolvedValue({ data: { success: true, data: { ...booking, status: 'CANCELLED' } } })
+    renderAt(`/bookings/track/${REF}`, routes)
+    await user.click(await screen.findByRole('button', { name: 'Cancel reservation' }))
+    expect(screen.getByText(/non-refundable/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Reason/), 'Change of plans')
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel my reservation' }))
+    expect(await screen.findByText('Your reservation was cancelled.')).toBeInTheDocument()
+    expect(api.post).toHaveBeenCalledWith(`/bookings/track/${REF}/cancel`, { reason: 'Change of plans' }, { headers: { 'X-Booking-Token': TOKEN } })
+    expect(screen.getByText('Cancelled')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel reservation' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'How to pay' })).not.toBeInTheDocument()
+  })
+
+  it('explains when a confirmed reservation is past the online cancellation cutoff', async () => {
+    saveToken(REF, TOKEN)
+    respond(trackedBooking({ status: 'CONFIRMED', travelDate: inDays(1), tourPackage: { ...trackedBooking().tourPackage, cancellationCutoffDays: 2 } }))
+    renderAt(`/bookings/track/${REF}`, routes)
+    expect(await screen.findByText(/up to 2 days before the tour/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel reservation' })).not.toBeInTheDocument()
+  })
+
+  it('shows recorded payments and the remaining balance', async () => {
+    saveToken(REF, TOKEN)
+    respond(trackedBooking({ status: 'CONFIRMED', paymentStatus: 'PARTIALLY_PAID', travelDate: inDays(30), amountPaid: '1500.00', balance: '3500.00', payments: [{ id: 1, type: 'PAYMENT', amount: '1500.00', method: 'GCASH', paymentDate: '2026-12-16', isVoided: false }] }))
+    renderAt(`/bookings/track/${REF}`, routes)
+    expect(await screen.findByText('Partially paid')).toBeInTheDocument()
+    expect(screen.getByText(/GCash/)).toBeInTheDocument()
+    expect(screen.getByTestId('balance')).toHaveTextContent('₱3,500')
+  })
+
+  it('asks for a review once the tour is completed', async () => {
+    const user = userEvent.setup()
+    saveToken(REF, TOKEN)
+    respond(trackedBooking({ status: 'COMPLETED', paymentStatus: 'PAID', travelDate: inDays(-2), amountPaid: '5000.00', balance: '0.00' }))
+    api.post.mockResolvedValue({ data: { success: true, message: 'Thank you! Your review will appear once approved.' } })
+    renderAt(`/bookings/track/${REF}`, routes)
+    await user.click(await screen.findByRole('button', { name: 'Send review' }))
+    expect(await screen.findByText('Please choose a rating')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: '5 stars' }))
+    await user.type(screen.getByLabelText(/Your review/), 'Amazing cave!')
+    await user.click(screen.getByRole('button', { name: 'Send review' }))
+    expect(await screen.findByText('Thank you! Your review will appear once approved.')).toBeInTheDocument()
+    expect(api.post).toHaveBeenCalledWith(`/bookings/track/${REF}/review`, { rating: 5, comment: 'Amazing cave!', reviewerName: 'Maria Santos' }, { headers: { 'X-Booking-Token': TOKEN } })
+    expect(screen.queryByRole('button', { name: 'Cancel reservation' })).not.toBeInTheDocument()
+  })
+})
+
+describe('FindReservationPage', () => {
+  it('validates the reference number', async () => {
+    const user = userEvent.setup()
+    renderAt('/bookings/track', routes)
+    await user.type(screen.getByLabelText('Reference number'), 'bad')
+    await user.type(screen.getByLabelText('Email used for the reservation'), 'maria@example.com')
+    await user.click(screen.getByRole('button', { name: 'Email me a link' }))
+    expect(await screen.findByText('Enter a valid reference number')).toBeInTheDocument()
+    expect(api.post).not.toHaveBeenCalled()
+  })
+})

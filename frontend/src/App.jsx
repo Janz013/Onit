@@ -11,6 +11,9 @@ import GalleryPage from './pages/public/GalleryPage'
 import ContactPage from './pages/public/ContactPage'
 import NotFoundPage from './pages/public/NotFoundPage'
 import ComingSoonPage from './pages/public/ComingSoonPage'
+import BookingWizardPage from './pages/booking/BookingWizardPage'
+import FindReservationPage from './pages/booking/FindReservationPage'
+import TrackReservationPage from './pages/booking/TrackReservationPage'
 import LoginPage from './pages/auth/LoginPage'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage'
@@ -37,10 +40,10 @@ export default function App() {
         <Route path="gallery" element={<GalleryPage />} />
         <Route path="contact" element={<ContactPage />} />
 
-        {/* Reservations: no account needed. Phase 6 builds these (paths match the links in emails). */}
-        <Route path="book/:slug" element={<ComingSoonPage title="Reserve your tour" />} />
-        <Route path="bookings/track" element={<ComingSoonPage title="Track your reservation" />} />
-        <Route path="bookings/track/:referenceNo" element={<ComingSoonPage title="Your reservation" />} />
+        {/* Reservations: no account needed (paths match the links in emails). */}
+        <Route path="book/:slug" element={<BookingWizardPage />} />
+        <Route path="bookings/track" element={<FindReservationPage />} />
+        <Route path="bookings/track/:referenceNo" element={<TrackReservationPage />} />
 
         {/* Staff login (travelers never log in). */}
         <Route element={<GuestOnly />}>

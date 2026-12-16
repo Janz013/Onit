@@ -174,6 +174,11 @@ describe('Reservations: integrity rules', () => {
     const codes = results.map((r) => r.status);
     expect(codes.filter((c) => c === 201)).toHaveLength(5);
     expect(codes.filter((c) => c === 409)).toHaveLength(7);
+    // Losers are told the real (latest) number of seats, not a stale snapshot from their transaction.
+    for (const r of results.filter((x) => x.status === 409)) {
+      expect(r.body.message).toBe('This date is fully booked');
+      expect(r.body.errors).toEqual({ availableSlots: 0 });
+    }
     const fresh = await prisma.tourSchedule.findUnique({ where: { id: sch.id } });
     expect(fresh.reservedSlots).toBe(5);
     expect(await prisma.booking.count({ where: { scheduleId: sch.id } })).toBe(5);
