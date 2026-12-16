@@ -12,7 +12,6 @@ const userSel = { select: { id: true, firstName: true, lastName: true, email: tr
 const DETAIL_INCLUDE = {
   tourPackage: { include: { destination: { select: { name: true, slug: true } } } },
   schedule: true,
-  customer: userSel,
   guests: { orderBy: [{ isLead: 'desc' }, { id: 'asc' }] },
   payments: { orderBy: [{ paymentDate: 'asc' }, { id: 'asc' }], include: { recordedBy: userSel, updatedBy: userSel, voidedBy: userSel } },
   statusHistory: { orderBy: { createdAt: 'asc' }, include: { changedBy: userSel } },
@@ -35,9 +34,6 @@ function buildWhere(q) {
   if (q.paymentStatus) and.push({ paymentStatus: q.paymentStatus });
   if (q.tourPackageId) and.push({ tourPackageId: q.tourPackageId });
   if (q.scheduleId) and.push({ scheduleId: q.scheduleId });
-  if (q.customerId) and.push({ customerId: q.customerId });
-  if (q.type === 'guest') and.push({ customerId: null });
-  if (q.type === 'registered') and.push({ customerId: { not: null } });
   if (q.contactEmail) and.push({ contactEmail: q.contactEmail });
   if (q.travelFrom || q.travelTo) and.push({ travelDate: { ...(q.travelFrom && { gte: dateOnly(q.travelFrom) }), ...(q.travelTo && { lte: dateOnly(q.travelTo) }) } });
   if (q.createdFrom || q.createdTo) {
@@ -52,7 +48,7 @@ async function list(q) {
   const [rows, total, counts] = await Promise.all([
     prisma.booking.findMany({
       where,
-      include: { tourPackage: { select: { id: true, title: true, slug: true } }, schedule: true, customer: userSel },
+      include: { tourPackage: { select: { id: true, title: true, slug: true } }, schedule: true },
       orderBy: SORTS[q.sort] ?? SORTS.newest,
       skip: pg.skip,
       take: pg.take,
@@ -102,7 +98,7 @@ async function printSlip(id, res) {
     ['Total amount', pdf.php(b.totalAmount)],
     ['Amount paid', pdf.php(b.amountPaid)],
     ['Balance', pdf.php(Math.max(0, Number(b.totalAmount) - Number(b.amountPaid)))],
-    ['Booked by', `${b.contactName} (${b.customerId ? 'registered customer' : 'guest'})`],
+    ['Booked by', b.contactName],
     ['Email / phone', `${b.contactEmail} / ${b.contactPhone}`],
     ['Booked on', b.createdAt.toLocaleString('en-PH', { timeZone: 'Asia/Manila' })],
     ['Special requests', b.specialRequests || '—'],

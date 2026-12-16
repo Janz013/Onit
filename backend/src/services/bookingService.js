@@ -1,20 +1,20 @@
 /**
- * Reservations: creation (registered + guest), status machine, cancellation policy, guest tracking.
+ * Reservations: creation, status machine, cancellation policy, guest tracking.
+ * There are no customer accounts: every reservation is a guest reservation, opened later with the
+ * reference number + the private link emailed to the contact address.
  * See docs/ARCHITECTURE.md §3. All seat changes happen inside transactions with guarded UPDATEs.
  */
 const prisma = require('../config/prisma');
 const ApiError = require('../utils/ApiError');
-const s = require('../utils/serializers');
 const { D } = require('../utils/money');
 const { today, daysBetween } = require('../utils/dates');
 const { randomToken, sha256, safeEqualHex } = require('../utils/tokens');
 const { generateReferenceNo } = require('../utils/referenceNo');
-const { paginate, pageMeta } = require('../utils/pagination');
 const emailService = require('./emailService');
 const notify = require('./notificationService');
 const activity = require('./activityLogService');
 
-/** What a customer/guest sees on their reservation page. */
+/** What the guest sees on their reservation page. */
 const OWNER_INCLUDE = {
   tourPackage: { include: { destination: { select: { name: true, slug: true } } } },
   schedule: true,
@@ -40,11 +40,11 @@ const isUniqueOn = (err, column) =>
 
 // ───────────────────────────── Create ─────────────────────────────
 
-function resolveContact(user, contact = {}) {
+function resolveContact(contact = {}) {
   const c = {
-    name: contact.name || (user ? `${user.firstName} ${user.lastName}` : ''),
-    email: (contact.email || user?.email || '').toLowerCase(),
-    phone: contact.phone || user?.phone || '',
+    name: contact.name || '',
+    email: (contact.email || '').toLowerCase(),
+    phone: contact.phone || '',
   };
   const missing = [];
   if (!c.name) missing.push({ field: 'contact.name', message: 'Full name is required' });
@@ -55,20 +55,16 @@ function resolveContact(user, contact = {}) {
 }
 
 /** Same request sent twice (double click, retry): return the first booking instead of a new one. */
-async function replayIdempotent(existing, { user, contactEmail }) {
-  const sameOwner = user ? existing.customerId === user.id : existing.customerId === null && existing.contactEmail === contactEmail;
-  if (!sameOwner) throw ApiError.conflict('This reservation request was already used. Please reload the page and try again.');
-  let guestToken;
-  if (!user) {
-    // The guest may have lost the first response: issue a fresh link (old one stops working).
-    guestToken = randomToken();
-    await prisma.booking.update({ where: { id: existing.id }, data: { guestAccessTokenHash: sha256(guestToken) } });
-  }
+async function replayIdempotent(existing, { contactEmail }) {
+  if (existing.contactEmail !== contactEmail) throw ApiError.conflict('This reservation request was already used. Please reload the page and try again.');
+  // The guest may have lost the first response: issue a fresh link (old one stops working).
+  const guestToken = randomToken();
+  await prisma.booking.update({ where: { id: existing.id }, data: { guestAccessTokenHash: sha256(guestToken) } });
   const booking = await prisma.booking.findUnique({ where: { id: existing.id }, include: OWNER_INCLUDE });
   return { booking, guestToken, duplicate: true };
 }
 
-async function insertBooking({ input, user, contact, idempotencyKey, guestTokenHash }) {
+async function insertBooking({ input, contact, idempotencyKey, guestTokenHash }) {
   return prisma.$transaction(async (tx) => {
     const schedule = await tx.tourSchedule.findUnique({
       where: { id: input.scheduleId },
@@ -104,7 +100,6 @@ async function insertBooking({ input, user, contact, idempotencyKey, guestTokenH
     return tx.booking.create({
       data: {
         referenceNo: generateReferenceNo(),
-        customerId: user?.id ?? null,
         tourPackageId: pkg.id,
         scheduleId: schedule.id,
         travelDate: schedule.departureDate,
@@ -127,7 +122,7 @@ async function insertBooking({ input, user, contact, idempotencyKey, guestTokenH
             isLead: i === 0,
           })),
         },
-        statusHistory: { create: { fromStatus: null, toStatus: 'PENDING', changedById: user?.id ?? null, remarks: 'Reservation submitted' } },
+        statusHistory: { create: { fromStatus: null, toStatus: 'PENDING', changedById: null, remarks: 'Reservation submitted' } },
       },
       include: OWNER_INCLUDE,
     });
@@ -137,28 +132,28 @@ async function insertBooking({ input, user, contact, idempotencyKey, guestTokenH
 /**
  * @returns {{ booking, guestToken?: string, duplicate: boolean }}
  */
-async function createBooking(input, { user, idempotencyKey }) {
+async function createBooking(input, { idempotencyKey }) {
   if (input.travelers.length !== input.numTravelers) {
     throw ApiError.unprocessable('Please enter the details of every traveler', [{ field: 'travelers', message: `Expected ${input.numTravelers} travelers` }]);
   }
-  const contact = resolveContact(user, input.contact);
+  const contact = resolveContact(input.contact);
 
   const existing = await prisma.booking.findUnique({ where: { idempotencyKey } });
-  if (existing) return replayIdempotent(existing, { user, contactEmail: contact.email });
+  if (existing) return replayIdempotent(existing, { contactEmail: contact.email });
 
-  const guestToken = user ? undefined : randomToken();
-  const guestTokenHash = guestToken ? sha256(guestToken) : null;
+  const guestToken = randomToken();
+  const guestTokenHash = sha256(guestToken);
 
   let booking;
   for (let attempt = 1; ; attempt++) {
     try {
-      booking = await insertBooking({ input, user, contact, idempotencyKey, guestTokenHash });
+      booking = await insertBooking({ input, contact, idempotencyKey, guestTokenHash });
       break;
     } catch (err) {
       if (isUniqueOn(err, 'idempotency')) {
         // A concurrent duplicate won the race; our transaction rolled back (seats included).
         const winner = await prisma.booking.findUnique({ where: { idempotencyKey } });
-        return replayIdempotent(winner, { user, contactEmail: contact.email });
+        return replayIdempotent(winner, { contactEmail: contact.email });
       }
       if (isUniqueOn(err, 'reference') && attempt < 5) continue; // extremely rare reference collision
       throw err;
@@ -171,17 +166,9 @@ async function createBooking(input, { user, idempotencyKey }) {
   notify.notifyStaff({
     type: 'BOOKING',
     title: 'New reservation',
-    message: `${booking.referenceNo}: ${booking.tourPackage.title}, ${booking.numTravelers} traveler(s)${user ? '' : ' (guest)'}`,
+    message: `${booking.referenceNo}: ${booking.tourPackage.title}, ${booking.numTravelers} traveler(s)`,
     link: `/admin/reservations/${booking.id}`,
   });
-  if (user) {
-    notify.notifyUser(user.id, {
-      type: 'BOOKING',
-      title: 'Reservation received',
-      message: `We received your reservation ${booking.referenceNo}. We'll let you know once it's confirmed.`,
-      link: `/account/bookings/${booking.referenceNo}`,
-    });
-  }
   return { booking, guestToken, duplicate: false };
 }
 
@@ -227,14 +214,6 @@ async function transition(bookingId, to, { actorId = null, remarks = null, by = 
 
 function afterStatusChange(booking, { remarks, notifyStaffMessage } = {}) {
   emailService.bookingStatusChanged(booking, { remarks });
-  if (booking.customerId) {
-    notify.notifyUser(booking.customerId, {
-      type: 'BOOKING',
-      title: `Reservation ${booking.status.toLowerCase()}`,
-      message: `${booking.referenceNo} is now ${booking.status.toLowerCase()}.${remarks ? ` ${remarks}` : ''}`,
-      link: `/account/bookings/${booking.referenceNo}`,
-    });
-  }
   if (notifyStaffMessage) {
     notify.notifyStaff({ type: 'BOOKING', title: 'Reservation cancelled', message: notifyStaffMessage, link: `/admin/reservations/${booking.id}` });
   }
@@ -249,7 +228,7 @@ async function changeStatusByStaff(bookingId, to, { req, remarks }) {
   return booking;
 }
 
-/** Cancellation policy for customers/guests (staff can always cancel active bookings). */
+/** Cancellation policy for guests (staff can always cancel active bookings). */
 function assertCustomerCanCancel(b) {
   const t = today();
   if (!ACTIVE_STATUSES.includes(b.status)) throw ApiError.conflict(`This reservation is already ${b.status.toLowerCase()}`);
@@ -272,46 +251,11 @@ async function cancelByOwner(b, { reason, actorId, by }) {
   return booking;
 }
 
-// ───────────────────────────── Registered customers ─────────────────────────────
-
-async function listMine(userId, q) {
-  const pg = paginate(q, 10);
-  const where = {
-    customerId: userId,
-    ...(q.status && { status: q.status }),
-    ...(q.scope === 'upcoming' && { status: { in: ACTIVE_STATUSES }, travelDate: { gte: today() } }),
-    ...(q.scope === 'past' && { OR: [{ travelDate: { lt: today() } }, { status: { in: ['COMPLETED', 'CANCELLED', 'REJECTED'] } }] }),
-  };
-  const [rows, total] = await Promise.all([
-    prisma.booking.findMany({
-      where,
-      include: { tourPackage: { include: { destination: { select: { name: true, slug: true } } } }, schedule: true, review: { select: { id: true } } },
-      orderBy: [{ travelDate: q.scope === 'past' ? 'desc' : 'asc' }, { createdAt: 'desc' }],
-      skip: pg.skip,
-      take: pg.take,
-    }),
-    prisma.booking.count({ where }),
-  ]);
-  return { items: rows.map((b) => s.booking(b)), meta: pageMeta(pg, total) };
-}
-
-/** Ownership enforced in the query itself: another customer's reference is simply "not found". */
-async function getMine(userId, referenceNo) {
-  const b = await prisma.booking.findFirst({ where: { referenceNo, customerId: userId }, include: OWNER_INCLUDE });
-  if (!b) throw ApiError.notFound('Reservation not found');
-  return b;
-}
-
-async function cancelMine(user, referenceNo, reason) {
-  const b = await getMine(user.id, referenceNo);
-  return cancelByOwner(b, { reason, actorId: user.id, by: 'customer' });
-}
-
 // ───────────────────────────── Guests ─────────────────────────────
 
 /** Guest access: reference + token from the emailed link. Same 404 for wrong ref or wrong token. */
 async function getByGuestToken(referenceNo, token) {
-  const b = await prisma.booking.findFirst({ where: { referenceNo, customerId: null }, include: OWNER_INCLUDE });
+  const b = await prisma.booking.findFirst({ where: { referenceNo }, include: OWNER_INCLUDE });
   if (!b || !b.guestAccessTokenHash || !token || !safeEqualHex(sha256(token), b.guestAccessTokenHash)) {
     throw ApiError.notFound('Reservation not found, or the link has expired. Request a new link below.');
   }
@@ -330,10 +274,6 @@ async function cancelByGuest(referenceNo, token, reason) {
 async function requestGuestLink(referenceNo, email) {
   const b = await prisma.booking.findFirst({ where: { referenceNo, contactEmail: email }, include: { tourPackage: true } });
   if (!b) return;
-  if (b.customerId) {
-    emailService.registeredBookingLookup(b);
-    return;
-  }
   const token = randomToken();
   await prisma.booking.update({ where: { id: b.id }, data: { guestAccessTokenHash: sha256(token) } });
   emailService.guestTrackingLink(b, token);
@@ -344,9 +284,6 @@ module.exports = {
   transition,
   changeStatusByStaff,
   assertCustomerCanCancel,
-  listMine,
-  getMine,
-  cancelMine,
   getByGuestToken,
   cancelByGuest,
   requestGuestLink,

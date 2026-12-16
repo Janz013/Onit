@@ -162,14 +162,13 @@ function guest(g) {
 }
 
 /**
- * Booking as seen by its owner (customer or guest) or by staff (`admin: true`).
+ * Booking as seen by the guest who made it, or by staff (`admin: true`).
  */
 function booking(b, { admin = false } = {}) {
   const outstanding = b.totalAmount != null ? Number(b.totalAmount) - Number(b.amountPaid ?? 0) : null;
   return {
     id: b.id,
     referenceNo: b.referenceNo,
-    isGuestBooking: b.customerId === null,
     status: b.status,
     paymentStatus: b.paymentStatus,
     travelDate: ymdOf(b.travelDate),
@@ -213,8 +212,6 @@ function booking(b, { admin = false } = {}) {
     }),
     ...(b.review !== undefined && { hasReview: Boolean(b.review) }),
     ...(admin && {
-      customerId: b.customerId,
-      customer: b.customer ? userRef(b.customer) : null,
       adminNotes: b.adminNotes,
       updatedAt: b.updatedAt,
     }),

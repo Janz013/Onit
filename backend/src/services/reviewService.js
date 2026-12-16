@@ -1,6 +1,6 @@
 /**
- * Reviews: from completed bookings (customer or guest-with-token), plus testimonials an admin
- * enters (e.g. from Facebook). New customer reviews start PENDING until approved.
+ * Reviews: from completed bookings (guest with their private link), plus testimonials an admin
+ * enters (e.g. from Facebook). New guest reviews start PENDING until approved.
  */
 const prisma = require('../config/prisma');
 const ApiError = require('../utils/ApiError');
@@ -29,11 +29,6 @@ async function createForBooking(booking, data) {
   });
   notify.notifyStaff({ type: 'SYSTEM', title: 'New review to approve', message: `${r.reviewerName} rated ${r.tourPackage?.title ?? 'a tour'} ${r.rating}/5`, link: '/admin/reviews' });
   return s.review(r);
-}
-
-async function createByCustomer(user, data) {
-  const b = await bookingService.getMine(user.id, data.referenceNo);
-  return createForBooking(b, data);
 }
 
 async function createByGuest(referenceNo, token, data) {
@@ -91,7 +86,7 @@ async function moderate(id, data, req) {
   return s.review(updated, { admin: true });
 }
 
-/** Only admin-entered testimonials can be deleted; customer reviews are hidden instead. */
+/** Only admin-entered testimonials can be deleted; guest reviews are hidden instead. */
 async function remove(id, req) {
   const r = await prisma.review.findUnique({ where: { id } });
   if (!r) throw ApiError.notFound('Review not found');
@@ -100,4 +95,4 @@ async function remove(id, req) {
   await activity.log(req, 'TESTIMONIAL_DELETED', 'Review', id, { reviewerName: r.reviewerName });
 }
 
-module.exports = { createByCustomer, createByGuest, list, createTestimonial, moderate, remove };
+module.exports = { createByGuest, list, createTestimonial, moderate, remove };

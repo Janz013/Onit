@@ -21,12 +21,11 @@ async function overview() {
   const twelveMonthsAgo = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() - 11, 1));
 
   const [
-    statusCounts, customers, guestEmails, packages, destinations, revenueAll, revenueMonth,
+    statusCounts, customerEmails, packages, destinations, revenueAll, revenueMonth,
     outstandingRows, recent, popular, upcoming, monthlyBookings, monthlyRevenue, newInquiries, pendingReviews,
   ] = await Promise.all([
     prisma.booking.groupBy({ by: ['status'], _count: { _all: true } }),
-    prisma.user.count({ where: { role: { name: 'CUSTOMER' } } }),
-    prisma.booking.groupBy({ by: ['contactEmail'], where: { customerId: null } }),
+    prisma.booking.groupBy({ by: ['contactEmail'] }), // customers = distinct booking emails
     prisma.tourPackage.groupBy({ by: ['status'], _count: { _all: true } }),
     prisma.destination.groupBy({ by: ['status'], _count: { _all: true } }),
     netRevenue(),
@@ -78,7 +77,7 @@ async function overview() {
       cancelled: byStatus.CANCELLED ?? 0,
       rejected: byStatus.REJECTED ?? 0,
     },
-    customers: { registered: customers, guests: guestEmails.length },
+    customers: customerEmails.length,
     tourPackages: countOf(packages),
     destinations: countOf(destinations),
     revenue: {

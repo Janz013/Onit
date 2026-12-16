@@ -1,4 +1,4 @@
-/** Registered customers, guest bookers, and staff accounts (admin dashboard). */
+/** Customers (people who booked, by email) and staff accounts for the admin dashboard. */
 const bcrypt = require('bcrypt');
 const env = require('../config/env');
 const prisma = require('../config/prisma');
@@ -9,58 +9,14 @@ const { paginate, pageMeta } = require('../utils/pagination');
 const activity = require('./activityLogService');
 
 // ─────────────────────────────── Customers ───────────────────────────────
+// There are no customer accounts. A "customer" is everyone who booked with the same email address.
 
+const searchWhere = (q) => (q ? { OR: [{ contactName: { contains: q } }, { contactEmail: { contains: q } }, { contactPhone: { contains: q } }] } : {});
+
+/** People who booked, grouped by email (latest name/phone shown), newest activity first. */
 async function listCustomers(q) {
   const pg = paginate(q, 20);
-  const where = {
-    role: { name: 'CUSTOMER' },
-    ...(q.status && { status: q.status }),
-    ...(q.q && { OR: [{ firstName: { contains: q.q } }, { lastName: { contains: q.q } }, { email: { contains: q.q } }, { phone: { contains: q.q } }] }),
-  };
-  const [rows, total] = await Promise.all([
-    prisma.user.findMany({ where, include: { role: true, _count: { select: { bookings: true } } }, orderBy: { createdAt: 'desc' }, skip: pg.skip, take: pg.take }),
-    prisma.user.count({ where }),
-  ]);
-  const ids = rows.map((u) => u.id);
-  const spent = ids.length
-    ? await prisma.booking.groupBy({ by: ['customerId'], where: { customerId: { in: ids } }, _sum: { amountPaid: true }, _max: { createdAt: true } })
-    : [];
-  const by = new Map(spent.map((x) => [x.customerId, x]));
-  return {
-    items: rows.map((u) => ({
-      ...s.user(u),
-      bookingCount: u._count.bookings,
-      totalPaid: D(by.get(u.id)?._sum.amountPaid).toFixed(2),
-      lastBookingAt: by.get(u.id)?._max.createdAt ?? null,
-    })),
-    meta: pageMeta(pg, total),
-  };
-}
-
-async function getCustomer(id) {
-  const u = await prisma.user.findFirst({ where: { id, role: { name: 'CUSTOMER' } }, include: { role: true } });
-  if (!u) throw ApiError.notFound('Customer not found');
-  const bookings = await prisma.booking.findMany({
-    where: { customerId: id },
-    include: { tourPackage: { select: { id: true, title: true, slug: true } }, schedule: true },
-    orderBy: { createdAt: 'desc' },
-  });
-  return { ...s.user(u), bookings: bookings.map((b) => s.booking(b, { admin: true })) };
-}
-
-/** Suspend/reactivate. Suspending revokes all sessions immediately. */
-async function setCustomerStatus(id, status, req) {
-  const u = await prisma.user.findFirst({ where: { id, role: { name: 'CUSTOMER' } } });
-  if (!u) throw ApiError.notFound('Customer not found');
-  await prisma.user.update({ where: { id }, data: { status, ...(status !== 'ACTIVE' && { tokenVersion: { increment: 1 } }) } });
-  await activity.log(req, `CUSTOMER_${status}`, 'User', id, { email: u.email });
-  return getCustomer(id);
-}
-
-/** People who booked without an account, grouped by email. */
-async function listGuests(q) {
-  const pg = paginate(q, 20);
-  const where = { customerId: null, ...(q.q && { OR: [{ contactName: { contains: q.q } }, { contactEmail: { contains: q.q } }, { contactPhone: { contains: q.q } }] }) };
+  const where = searchWhere(q.q);
   const [groups, all] = await Promise.all([
     prisma.booking.groupBy({
       by: ['contactEmail'],
@@ -75,7 +31,7 @@ async function listGuests(q) {
     prisma.booking.groupBy({ by: ['contactEmail'], where }),
   ]);
   const latest = await prisma.booking.findMany({
-    where: { customerId: null, contactEmail: { in: groups.map((g) => g.contactEmail) } },
+    where: { contactEmail: { in: groups.map((g) => g.contactEmail) } },
     select: { contactEmail: true, contactName: true, contactPhone: true, createdAt: true },
     orderBy: { createdAt: 'desc' },
   });
@@ -91,6 +47,25 @@ async function listGuests(q) {
       lastBookingAt: g._max.createdAt,
     })),
     meta: pageMeta(pg, all.length),
+  };
+}
+
+/** One customer (by email) with their reservation history. */
+async function getCustomer(email) {
+  const bookings = await prisma.booking.findMany({
+    where: { contactEmail: email },
+    include: { tourPackage: { select: { id: true, title: true, slug: true } }, schedule: true },
+    orderBy: { createdAt: 'desc' },
+  });
+  if (!bookings.length) throw ApiError.notFound('No reservations found for this email');
+  const totalPaid = bookings.reduce((sum, b) => sum.add(D(b.amountPaid)), D(0));
+  return {
+    email,
+    name: bookings[0].contactName,
+    phone: bookings[0].contactPhone,
+    bookingCount: bookings.length,
+    totalPaid: totalPaid.toFixed(2),
+    bookings: bookings.map((b) => s.booking(b, { admin: true })),
   };
 }
 
@@ -135,4 +110,4 @@ async function updateStaff(id, data, req) {
   return s.user(updated);
 }
 
-module.exports = { listCustomers, getCustomer, setCustomerStatus, listGuests, listStaff, createStaff, updateStaff };
+module.exports = { listCustomers, getCustomer, listStaff, createStaff, updateStaff };

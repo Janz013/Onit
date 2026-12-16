@@ -13,7 +13,6 @@ const { today, dateOnly } = require('../utils/dates');
 const { paginate, pageMeta } = require('../utils/pagination');
 const activity = require('./activityLogService');
 const emailService = require('./emailService');
-const notify = require('./notificationService');
 
 const PAYMENT_INCLUDE = {
   recordedBy: { select: { id: true, firstName: true, lastName: true, email: true } },
@@ -83,14 +82,6 @@ function assertPaymentDate(ymd) {
 
 function afterChange(booking, payment) {
   emailService.paymentRecorded(booking, payment);
-  if (booking.customerId) {
-    notify.notifyUser(booking.customerId, {
-      type: 'PAYMENT',
-      title: payment.type === 'REFUND' ? 'Refund recorded' : 'Payment received',
-      message: `₱${D(payment.amount).toFixed(2)} recorded for ${booking.referenceNo}. Payment status: ${booking.paymentStatus.replace('_', ' ').toLowerCase()}.`,
-      link: `/account/bookings/${booking.referenceNo}`,
-    });
-  }
 }
 
 async function record(bookingId, data, req) {

@@ -1,13 +1,18 @@
-const { request, app, prisma, ADMIN, CUSTOMER, unique, loginAs, newCustomer, captureEmails, flush } = require('./helpers');
+const { request, app, prisma, ADMIN, loginAs, createUser, newStaffUser, captureEmails, flush } = require('./helpers');
 
 afterAll(() => prisma.$disconnect());
 
-describe('Auth', () => {
-  test('register creates a CUSTOMER, sets an httpOnly cookie and never returns the password hash', async () => {
-    const email = `${unique('reg')}@example.com`;
-    const res = await request(app).post('/api/auth/register').send({ firstName: 'Ana', lastName: 'Santos', email, password: 'Secret123' });
-    expect(res.status).toBe(201);
-    expect(res.body.data).toMatchObject({ email, role: 'CUSTOMER', firstName: 'Ana' });
+describe('Auth (staff and admins only; the public books as guests)', () => {
+  test('there is no public sign-up', async () => {
+    const res = await request(app).post('/api/auth/register').send({ firstName: 'Ana', lastName: 'Santos', email: 'ana@example.com', password: 'Secret123' });
+    expect(res.status).toBe(404);
+    expect(await prisma.user.count({ where: { email: 'ana@example.com' } })).toBe(0);
+  });
+
+  test('login sets an httpOnly SameSite=Lax cookie and never returns the password hash', async () => {
+    const res = await request(app).post('/api/auth/login').send(ADMIN);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ email: ADMIN.email, role: 'ADMIN' });
     expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|password_hash|\$2b\$/);
     const cookie = res.headers['set-cookie'].join(';');
     expect(cookie).toMatch(/tt_session=/);
@@ -15,44 +20,44 @@ describe('Auth', () => {
     expect(cookie).toMatch(/SameSite=Lax/i);
   });
 
-  test('register rejects duplicate email, weak password and missing names', async () => {
-    const dup = await request(app).post('/api/auth/register').send({ firstName: 'A', lastName: 'B', email: CUSTOMER.email, password: 'Secret123' });
-    expect(dup.status).toBe(409);
-    const weak = await request(app).post('/api/auth/register').send({ firstName: 'A', lastName: 'B', email: `${unique()}@example.com`, password: 'short' });
-    expect(weak.status).toBe(422);
-    expect(weak.body.errors[0].field).toBe('password');
-    const noName = await request(app).post('/api/auth/register').send({ email: `${unique()}@example.com`, password: 'Secret123' });
-    expect(noName.status).toBe(422);
-  });
-
-  test('register ignores a role sent by the client (no privilege escalation)', async () => {
-    const email = `${unique('esc')}@example.com`;
-    const res = await request(app).post('/api/auth/register').send({ firstName: 'Evil', lastName: 'User', email, password: 'Secret123', role: 'ADMIN', roleId: 1 });
-    expect(res.status).toBe(201);
-    expect(res.body.data.role).toBe('CUSTOMER');
-  });
-
-  test('login works with the right password, fails with a generic message otherwise', async () => {
-    const agent = await loginAs(CUSTOMER);
-    const me = await agent.get('/api/auth/me');
-    expect(me.status).toBe(200);
-    expect(me.body.data.email).toBe(CUSTOMER.email);
-
-    const wrong = await request(app).post('/api/auth/login').send({ email: CUSTOMER.email, password: 'nope-nope1' });
+  test('wrong password and unknown email get the same generic message', async () => {
+    const wrong = await request(app).post('/api/auth/login').send({ email: ADMIN.email, password: 'nope-nope1' });
     const missing = await request(app).post('/api/auth/login').send({ email: 'nobody@example.com', password: 'nope-nope1' });
     expect(wrong.status).toBe(401);
     expect(missing.status).toBe(401);
     expect(wrong.body.message).toBe(missing.body.message); // no user enumeration
   });
 
+  test('leftover CUSTOMER accounts cannot log in, keep a session, or reset a password', async () => {
+    const { user, password } = await createUser('CUSTOMER');
+    const res = await request(app).post('/api/auth/login').send({ email: user.email, password });
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe('Incorrect email or password'); // same as a wrong password
+
+    // A session cookie issued before the change is ignored.
+    const jwt = require('jsonwebtoken');
+    const env = require('../src/config/env');
+    const token = jwt.sign({ sub: String(user.id), tv: user.tokenVersion }, env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' });
+    expect((await request(app).get('/api/auth/me').set('Cookie', `tt_session=${token}`)).status).toBe(401);
+
+    const mail = captureEmails();
+    try {
+      await request(app).post('/api/auth/forgot-password').send({ email: user.email });
+      await flush();
+      expect(mail.sent.filter((m) => m.to === user.email)).toHaveLength(0);
+    } finally {
+      mail.restore();
+    }
+  });
+
   test('email is case-insensitive', async () => {
-    const res = await request(app).post('/api/auth/login').send({ email: CUSTOMER.email.toUpperCase(), password: CUSTOMER.password });
+    const res = await request(app).post('/api/auth/login').send({ email: ADMIN.email.toUpperCase(), password: ADMIN.password });
     expect(res.status).toBe(200);
   });
 
   test('"remember me" issues a 30-day cookie; normal login a 1-day cookie', async () => {
-    const short = await request(app).post('/api/auth/login').send(CUSTOMER);
-    const long = await request(app).post('/api/auth/login').send({ ...CUSTOMER, rememberMe: true });
+    const short = await request(app).post('/api/auth/login').send(ADMIN);
+    const long = await request(app).post('/api/auth/login').send({ ...ADMIN, rememberMe: true });
     const maxAge = (r) => Number(/Max-Age=(\d+)/.exec(r.headers['set-cookie'][0])[1]);
     expect(maxAge(short)).toBe(86400);
     expect(maxAge(long)).toBe(30 * 86400);
@@ -65,9 +70,8 @@ describe('Auth', () => {
   });
 
   test('logout revokes the session server-side (stolen cookie stops working)', async () => {
-    const { agent } = await newCustomer();
-    const login = await agent.get('/api/auth/me');
-    expect(login.status).toBe(200);
+    const { agent } = await newStaffUser();
+    expect((await agent.get('/api/auth/me')).status).toBe(200);
     // Simulate an attacker who copied the cookie before logout.
     const stolen = agent.jar.getCookie('tt_session', { domain: '127.0.0.1', path: '/', secure: false, script: false });
     await agent.post('/api/auth/logout');
@@ -75,23 +79,24 @@ describe('Auth', () => {
     expect(replay.status).toBe(401);
   });
 
-  test('suspended users cannot log in, and existing sessions stop working', async () => {
-    const { agent, user, password } = await newCustomer();
-    await prisma.user.update({ where: { id: user.id }, data: { status: 'SUSPENDED' } });
+  test('deactivated staff cannot log in, and existing sessions stop working', async () => {
+    const { agent, user, password } = await newStaffUser();
+    await prisma.user.update({ where: { id: user.id }, data: { status: 'INACTIVE' } });
     expect((await agent.get('/api/auth/me')).status).toBe(401);
     expect((await request(app).post('/api/auth/login').send({ email: user.email, password })).status).toBe(403);
   });
 
   test('profile update changes only allowed fields', async () => {
-    const { agent, user } = await newCustomer();
-    const res = await agent.patch('/api/auth/me').send({ firstName: 'Maria', phone: '0917 123 4567', email: 'hijack@example.com', status: 'ACTIVE' });
+    const { agent, user } = await newStaffUser();
+    const res = await agent.patch('/api/auth/me').send({ firstName: 'Maria', phone: '0917 123 4567', email: 'hijack@example.com', status: 'ACTIVE', role: 'ADMIN' });
     expect(res.status).toBe(200);
     expect(res.body.data.firstName).toBe('Maria');
     expect(res.body.data.email).toBe(user.email);
+    expect(res.body.data.role).toBe('STAFF');
   });
 
   test('change password: needs the current password, keeps this session, logs out other sessions', async () => {
-    const { agent, user, password } = await newCustomer();
+    const { agent, user, password } = await newStaffUser();
     const other = await loginAs({ email: user.email, password });
     const bad = await agent.patch('/api/auth/me/password').send({ currentPassword: 'wrong-pass1', newPassword: 'NewPass123' });
     expect(bad.status).toBe(400);
@@ -103,7 +108,7 @@ describe('Auth', () => {
   });
 
   test('forgot/reset password: generic response, emailed one-time link, token works once', async () => {
-    const { user } = await newCustomer();
+    const { user } = await createUser('STAFF');
     const mail = captureEmails();
     try {
       const unknown = await request(app).post('/api/auth/forgot-password').send({ email: 'ghost@example.com' });
@@ -129,7 +134,7 @@ describe('Auth', () => {
   });
 
   test('expired reset token is rejected', async () => {
-    const { user } = await newCustomer();
+    const { user } = await createUser('STAFF');
     const { sha256 } = require('../src/utils/tokens');
     await prisma.user.update({ where: { id: user.id }, data: { resetTokenHash: sha256('expired-token-value-123456'), resetTokenExpiresAt: new Date(Date.now() - 1000) } });
     const res = await request(app).post('/api/auth/reset-password').send({ token: 'expired-token-value-123456', password: 'Reset1234' });

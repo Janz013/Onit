@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import api from '../../lib/api'
 import TourDetailPage from './TourDetailPage'
@@ -35,7 +35,8 @@ describe('TourDetailPage', () => {
     expect(screen.getByText('Wear clothes that can get wet.')).toBeInTheDocument()
     expect(screen.getByText(/up to 1 day before the departure/)).toBeInTheDocument()
     expect(screen.getByText(/non-refundable/)).toBeInTheDocument()
-    expect(document.title).toMatch(/^Underground River Tour \|/)
+    // The title is set in an effect; wait for it instead of racing it.
+    await waitFor(() => expect(document.title).toMatch(/^Underground River Tour \|/))
   })
 
   it('disables full departures and preselects the first open one', async () => {

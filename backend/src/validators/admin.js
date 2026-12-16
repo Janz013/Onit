@@ -108,8 +108,7 @@ module.exports = {
     query('q').optional().isString().trim().isLength({ max: 100 }),
     query('status').optional().isIn(BOOKING_STATUSES),
     query('paymentStatus').optional().isIn(PAYMENT_STATUSES),
-    optInt('tourPackageId'), optInt('scheduleId'), optInt('customerId'),
-    query('type').optional().isIn(['guest', 'registered']),
+    optInt('tourPackageId'), optInt('scheduleId'),
     c.email('contactEmail', query).optional(),
     c.dateYmd('travelFrom', 'Travel from', query).optional(), c.dateYmd('travelTo', 'Travel to', query).optional(),
     c.dateYmd('createdFrom', 'Booked from', query).optional(), c.dateYmd('createdTo', 'Booked to', query).optional(),
@@ -138,8 +137,8 @@ module.exports = {
   ],
   outstanding: [...c.pageQuery, optInt('tourPackageId'), c.dateYmd('from', 'From', query).optional(), c.dateYmd('to', 'To', query).optional()],
 
-  customerList: [...c.pageQuery, query('q').optional().isString().trim().isLength({ max: 100 }), query('status').optional().isIn(['ACTIVE', 'INACTIVE', 'SUSPENDED'])],
-  customerStatus: [c.idParam(), body('status').isIn(['ACTIVE', 'SUSPENDED']).withMessage('Status must be ACTIVE or SUSPENDED')],
+  customerList: [...c.pageQuery, query('q').optional().isString().trim().isLength({ max: 100 })],
+  customerDetail: [c.email('email', query)],
   staffCreate: [c.name('firstName', 'First name'), c.name('lastName', 'Last name'), c.email(), c.phone().optional({ values: 'falsy' }), c.password(), body('role').isIn(['ADMIN', 'STAFF'])],
   staffUpdate: [c.idParam(), c.name('firstName', 'First name').optional(), c.name('lastName', 'Last name').optional(), c.phone().optional({ values: 'falsy' }), c.password().optional(), body('role').optional().isIn(['ADMIN', 'STAFF']), body('status').optional().isIn(['ACTIVE', 'INACTIVE'])],
 

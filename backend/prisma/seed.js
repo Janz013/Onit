@@ -189,7 +189,8 @@ async function seedRoles() {
   const roles = [
     { name: 'ADMIN', description: 'Full access to every module' },
     { name: 'STAFF', description: 'Access limited to granted permissions' },
-    { name: 'CUSTOMER', description: 'Books tours and manages own bookings' },
+    // Kept for existing data only: the public books as guests and cannot sign up or log in.
+    { name: 'CUSTOMER', description: 'Not used: customers book as guests without an account' },
   ];
   for (const r of roles) {
     await prisma.role.upsert({ where: { name: r.name }, update: {}, create: r });
@@ -225,21 +226,7 @@ async function seedUsers(roleIds) {
     lastName: 'Admin',
   });
 
-  const isProd = process.env.NODE_ENV === 'production';
-  let customer;
-  const customerPassword = 'Customer123!';
-  if (!isProd) {
-    customer = await seedUser({
-      roleId: roleIds.CUSTOMER,
-      email: 'customer@example.com',
-      password: customerPassword,
-      firstName: 'Juan',
-      lastName: 'Dela Cruz',
-      phone: '09171234567',
-    });
-  }
-
-  return { admin, adminEmail, adminPassword, customer, customerPassword };
+  return { admin, adminEmail, adminPassword };
 }
 
 async function seedCatalogue() {
@@ -335,7 +322,7 @@ async function seedSettings(adminId, { reset = false } = {}) {
 
 async function main() {
   const roleIds = await seedRoles();
-  const { admin, adminEmail, adminPassword, customer, customerPassword } = await seedUsers(roleIds);
+  const { admin, adminEmail, adminPassword } = await seedUsers(roleIds);
   const packages = await seedCatalogue();
   const schedulesCreated = await seedSchedules(packages);
   const resetSettings = process.argv.includes('--reset-settings');
@@ -349,9 +336,6 @@ async function main() {
   console.log(`  Admin:      ${adminEmail}${admin.created ? '' : ' (already existed, password unchanged)'}`);
   if (admin.created && !process.env.SEED_ADMIN_PASSWORD) {
     console.log(`  Admin pass: ${adminPassword}   <- generated; save it now, it is not shown again`);
-  }
-  if (customer?.created) {
-    console.log(`  Test user:  customer@example.com / ${customerPassword}`);
   }
 }
 

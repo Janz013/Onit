@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { request, app, prisma, ADMIN, CUSTOMER, loginAs, newCustomer, newStaff, seededPackage, newSchedule, bookingBody, captureEmails, flush, today, addDays, ymdOf, unique } = require('./helpers');
+const { request, app, prisma, ADMIN, loginAs, createUser, newStaff, seededPackage, newSchedule, bookingBody, captureEmails, flush, today, addDays, ymdOf, unique } = require('./helpers');
 
 let admin;
 let staff;
@@ -16,23 +16,24 @@ const book = async (sch, n = 2, agent = request(app), extra = {}) => {
 };
 
 describe('Access control (RBAC)', () => {
-  test('anonymous → 401, customer → 403 on every admin area', async () => {
-    const customer = await loginAs(CUSTOMER);
+  test('anonymous → 401 on every admin area, including with a leftover customer session', async () => {
+    const jwt = require('jsonwebtoken');
+    const env = require('../src/config/env');
+    const { user } = await createUser('CUSTOMER');
+    const cookie = `tt_session=${jwt.sign({ sub: String(user.id), tv: user.tokenVersion }, env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' })}`;
     for (const path of ['/api/admin/stats', '/api/admin/bookings', '/api/admin/payments', '/api/admin/customers', '/api/admin/tours', '/api/admin/settings', '/api/admin/reports/bookings']) {
       expect((await request(app).get(path)).status).toBe(401);
-      expect((await customer.get(path)).status).toBe(403);
+      expect((await request(app).get(path).set('Cookie', cookie)).status).toBe(401);
     }
   });
 
-  test('staff can manage reservations but NOT settings, reports, staff, activity log, customer suspension', async () => {
+  test('staff can manage reservations but NOT settings, reports, staff, activity log', async () => {
     expect((await staff.get('/api/admin/bookings')).status).toBe(200);
     expect((await staff.get('/api/admin/stats')).status).toBe(200);
     expect((await staff.get('/api/admin/settings')).status).toBe(403);
     expect((await staff.get('/api/admin/reports/revenue')).status).toBe(403);
     expect((await staff.get('/api/admin/activity-logs')).status).toBe(403);
     expect((await staff.post('/api/admin/staff').send({})).status).toBe(403);
-    const { user } = await newCustomer();
-    expect((await staff.patch(`/api/admin/customers/${user.id}/status`).send({ status: 'SUSPENDED' })).status).toBe(403);
   });
 });
 
@@ -148,10 +149,9 @@ describe('Schedules', () => {
 });
 
 describe('Reservation management', () => {
-  test('confirm → customer emailed + notified; history shows who did it', async () => {
+  test('confirm → customer emailed; history shows who did it', async () => {
     const sch = await newSchedule();
-    const cust = await loginAs(CUSTOMER);
-    const { booking } = await book(sch, 2, cust, { contact: {} });
+    const { booking } = await book(sch, 2, request(app), { contact: { name: 'Maria Santos', email: 'maria.confirm@example.com', phone: '09171234567' } });
     const mail = captureEmails();
     try {
       const res = await staff.patch(`/api/admin/bookings/${booking.id}/status`).send({ status: 'CONFIRMED', remarks: 'See you at 7AM' });
@@ -159,10 +159,7 @@ describe('Reservation management', () => {
       expect(res.body.data.status).toBe('CONFIRMED');
       expect(res.body.data.statusHistory.at(-1)).toMatchObject({ fromStatus: 'PENDING', toStatus: 'CONFIRMED', changedBy: expect.objectContaining({ name: 'Staff Member' }) });
       await flush();
-      expect(mail.sent.find((m) => m.to === CUSTOMER.email && /confirmed/i.test(m.subject))).toBeTruthy();
-      const notes = await cust.get('/api/notifications');
-      expect(notes.body.data.some((n) => n.message.includes(booking.referenceNo) && n.title.match(/confirmed/i))).toBe(true);
-      expect(notes.body.meta.unread).toBeGreaterThan(0);
+      expect(mail.sent.find((m) => m.to === 'maria.confirm@example.com' && /confirmed/i.test(m.subject))).toBeTruthy();
     } finally {
       mail.restore();
     }
@@ -230,23 +227,22 @@ describe('Reservation management', () => {
 describe('Manual payments', () => {
   const pay = (agent, id, body) => agent.post(`/api/admin/bookings/${id}/payments`).send({ method: 'GCASH', paymentDate: ymdOf(today()), ...body });
 
-  test('partial → paid; status and balance recomputed; customer sees it but cannot write', async () => {
+  test('partial → paid; status and balance recomputed; the guest sees it but cannot write', async () => {
     const sch = await newSchedule();
-    const cust = await loginAs(CUSTOMER);
-    const { booking } = await book(sch, 2, cust); // 5000.00
+    const { booking, guestAccessToken } = await book(sch, 2); // 5000.00
     const p1 = await pay(staff, booking.id, { amount: '2000', transactionReference: 'GC-111' });
     expect(p1.status).toBe(201);
     expect(p1.body.data.booking).toMatchObject({ amountPaid: '2000.00', paymentStatus: 'PARTIALLY_PAID' });
     const p2 = await pay(staff, booking.id, { amount: '3000', method: 'CASH' });
     expect(p2.body.data.booking).toMatchObject({ amountPaid: '5000.00', paymentStatus: 'PAID' });
 
-    const mine = await cust.get(`/api/bookings/mine/${booking.referenceNo}`);
+    const mine = await request(app).get(`/api/bookings/track/${booking.referenceNo}`).set('X-Booking-Token', guestAccessToken);
     expect(mine.body.data).toMatchObject({ paymentStatus: 'PAID', amountPaid: '5000.00', balance: '0.00' });
     expect(mine.body.data.payments).toHaveLength(2);
     expect(JSON.stringify(mine.body.data.payments)).not.toMatch(/recordedBy|notes/);
-    // No customer route can create payments.
-    expect((await cust.post(`/api/admin/bookings/${booking.id}/payments`).send({ amount: '1', method: 'CASH', paymentDate: ymdOf(today()) })).status).toBe(403);
-    expect((await cust.post(`/api/bookings/mine/${booking.referenceNo}/payments`).send({ amount: '1' })).status).toBe(404);
+    // Nothing public can create payments.
+    expect((await request(app).post(`/api/admin/bookings/${booking.id}/payments`).send({ amount: '1', method: 'CASH', paymentDate: ymdOf(today()) })).status).toBe(401);
+    expect((await request(app).post(`/api/bookings/track/${booking.referenceNo}/payments`).set('X-Booking-Token', guestAccessToken).send({ amount: '1' })).status).toBe(404);
   });
 
   test('overpayment, future date, zero amount, payment on rejected booking → refused', async () => {
@@ -321,17 +317,19 @@ describe('Manual payments', () => {
 });
 
 describe('Customers & staff', () => {
-  test('customer list/detail with history; guests grouped; admin can suspend (sessions revoked)', async () => {
-    const { agent, user } = await newCustomer({ phone: '09175550000' });
-    const sch = await newSchedule();
-    await book(sch, 1, agent, { contact: {} });
-    const list = await staff.get('/api/admin/customers').query({ q: user.email });
-    expect(list.body.data[0]).toMatchObject({ email: user.email, bookingCount: 1 });
-    expect((await staff.get(`/api/admin/customers/${user.id}`)).body.data.bookings).toHaveLength(1);
-    const guests = await staff.get('/api/admin/customers/guests');
-    expect(guests.body.data.find((g) => g.email === 'juan@example.com').bookingCount).toBeGreaterThan(0);
-    expect((await admin.patch(`/api/admin/customers/${user.id}/status`).send({ status: 'SUSPENDED' })).status).toBe(200);
-    expect((await agent.get('/api/auth/me')).status).toBe(401);
+  test('customers = people who booked, grouped by email (latest name/phone), with their history', async () => {
+    const email = `${unique('cust')}@example.com`;
+    await book(await newSchedule(), 1, request(app), { contact: { name: 'Rosa Old Name', email, phone: '09170000001' } });
+    await book(await newSchedule(), 2, request(app), { contact: { name: 'Rosa Reyes', email, phone: '09175550000' } });
+    const list = await staff.get('/api/admin/customers').query({ q: email });
+    expect(list.body.data).toHaveLength(1);
+    expect(list.body.data[0]).toMatchObject({ email, name: 'Rosa Reyes', phone: '09175550000', bookingCount: 2 });
+    const detail = await staff.get('/api/admin/customers/detail').query({ email: email.toUpperCase() });
+    expect(detail.status).toBe(200);
+    expect(detail.body.data).toMatchObject({ email, bookingCount: 2 });
+    expect(detail.body.data.bookings).toHaveLength(2);
+    expect((await staff.get('/api/admin/customers/detail').query({ email: 'nobody@example.com' })).status).toBe(404);
+    expect((await staff.get('/api/admin/customers/detail').query({ email: 'not-an-email' })).status).toBe(422);
   });
 
   test('staff management: create, cannot demote the last admin or yourself', async () => {
@@ -378,13 +376,13 @@ describe('Inquiries', () => {
 describe('Reviews & testimonials', () => {
   test('only completed bookings can be reviewed, once; pending until approved; featured on homepage', async () => {
     const sch = await newSchedule();
-    const cust = await loginAs(CUSTOMER);
-    const { booking } = await book(sch, 1, cust);
-    expect((await cust.post('/api/reviews').send({ referenceNo: booking.referenceNo, rating: 5 })).status).toBe(409);
+    const { booking, guestAccessToken } = await book(sch, 1);
+    const review = (body) => request(app).post(`/api/bookings/track/${booking.referenceNo}/review`).set('X-Booking-Token', guestAccessToken).send(body);
+    expect((await review({ rating: 5 })).status).toBe(409);
     await prisma.booking.update({ where: { id: booking.id }, data: { status: 'COMPLETED' } });
-    const r = await cust.post('/api/reviews').send({ referenceNo: booking.referenceNo, rating: 5, comment: 'Amazing cave!' });
+    const r = await review({ rating: 5, comment: 'Amazing cave!' });
     expect(r.status).toBe(201);
-    expect((await cust.post('/api/reviews').send({ referenceNo: booking.referenceNo, rating: 4 })).status).toBe(409);
+    expect((await review({ rating: 4 })).status).toBe(409);
     expect((await request(app).get('/api/reviews/featured')).body.data.find((x) => x.id === r.body.data.id)).toBeUndefined();
     expect((await staff.patch(`/api/admin/reviews/${r.body.data.id}`).send({ isFeatured: true })).status).toBe(409); // not approved yet
     await staff.patch(`/api/admin/reviews/${r.body.data.id}`).send({ status: 'APPROVED', isFeatured: true });
@@ -392,12 +390,12 @@ describe('Reviews & testimonials', () => {
     expect((await staff.delete(`/api/admin/reviews/${r.body.data.id}`)).status).toBe(409);
   });
 
-  test('guest can review with their token; admin can add a Facebook testimonial', async () => {
+  test('a review needs the right private link; admin can add a Facebook testimonial', async () => {
     const sch = await newSchedule();
-    const { booking, guestAccessToken } = await book(sch, 1);
+    const { booking } = await book(sch, 1);
     await prisma.booking.update({ where: { id: booking.id }, data: { status: 'COMPLETED' } });
-    const r = await request(app).post(`/api/bookings/track/${booking.referenceNo}/review`).set('X-Booking-Token', guestAccessToken).send({ rating: 4 });
-    expect(r.status).toBe(201);
+    const r = await request(app).post(`/api/bookings/track/${booking.referenceNo}/review`).set('X-Booking-Token', 'x'.repeat(43)).send({ rating: 4 });
+    expect(r.status).toBe(404);
     const t = await staff.post('/api/admin/reviews').send({ reviewerName: 'Liza (Facebook)', rating: 5, comment: 'Super sulit!' });
     expect(t.body.data).toMatchObject({ status: 'APPROVED', isFeatured: true, source: 'ADMIN' });
   });
@@ -449,7 +447,7 @@ describe('Settings, reports, activity log, dashboard', () => {
   test('dashboard overview has the required figures', async () => {
     const res = await staff.get('/api/admin/stats');
     expect(res.body.data.reservations).toMatchObject({ total: expect.any(Number), pending: expect.any(Number), confirmed: expect.any(Number), completed: expect.any(Number) });
-    expect(res.body.data).toHaveProperty('customers.registered');
+    expect(res.body.data.customers).toEqual(expect.any(Number));
     expect(res.body.data).toHaveProperty('tourPackages.total');
     expect(res.body.data).toHaveProperty('destinations.total');
     expect(Number(res.body.data.revenue.total)).toBeGreaterThan(0);

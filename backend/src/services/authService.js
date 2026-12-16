@@ -38,29 +38,15 @@ function clearSession(res) {
 
 const withRole = { role: true };
 
-async function register({ firstName, lastName, email, phone, password }) {
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) throw ApiError.conflict('An account with this email already exists. Please log in instead.');
-  const role = await prisma.role.findUniqueOrThrow({ where: { name: 'CUSTOMER' } });
-  const user = await prisma.user.create({
-    data: {
-      roleId: role.id,
-      firstName,
-      lastName,
-      email,
-      phone: phone || null,
-      passwordHash: await bcrypt.hash(password, env.BCRYPT_SALT_ROUNDS),
-    },
-    include: withRole,
-  });
-  emailService.welcome(user);
-  return user;
-}
+/** Only agency staff and admins have accounts; the public books as guests. */
+const STAFF_ROLES = ['ADMIN', 'STAFF'];
+const isStaffUser = (user) => STAFF_ROLES.includes(user?.role?.name);
 
 async function login({ email, password }) {
   const user = await prisma.user.findUnique({ where: { email }, include: withRole });
   const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-  if (!user || !valid) throw ApiError.unauthorized('Incorrect email or password');
+  // Leftover customer accounts (from before guest-only booking) get the same generic answer.
+  if (!user || !valid || !isStaffUser(user)) throw ApiError.unauthorized('Incorrect email or password');
   if (user.status !== 'ACTIVE') throw ApiError.forbidden('This account is not active. Please contact us for help.');
   return prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() }, include: withRole });
 }
@@ -72,8 +58,8 @@ async function revokeSessions(userId) {
 
 /** Always resolves the same way, whether or not the email exists. */
 async function forgotPassword(email) {
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || user.status !== 'ACTIVE') return;
+  const user = await prisma.user.findUnique({ where: { email }, include: withRole });
+  if (!user || user.status !== 'ACTIVE' || !isStaffUser(user)) return;
   const token = randomToken();
   await prisma.user.update({
     where: { id: user.id },
@@ -119,7 +105,6 @@ async function changePassword(user, currentPassword, newPassword) {
 }
 
 module.exports = {
-  register,
   login,
   revokeSessions,
   forgotPassword,

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Menu, X } from 'lucide-react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { LogOut, Menu, X } from 'lucide-react'
 import Container from '../ui/Container'
-import { NAV_LINKS } from '../../lib/navigation'
+import { NAV_LINKS, userLinks } from '../../lib/navigation'
+import { useAuth } from '../../context/auth'
+import UserMenu, { Avatar } from './UserMenu'
 
 const linkCls = ({ isActive }) =>
   `rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'text-accent-600' : 'text-brand-700 hover:text-sea-600'}`
@@ -10,6 +12,12 @@ const linkCls = ({ isActive }) =>
 export default function Navbar() {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const onLogout = async () => {
+    await logout()
+    navigate('/', { replace: true })
+  }
 
   // Close the mobile menu after navigating.
   const [lastPath, setLastPath] = useState(pathname)
@@ -44,12 +52,11 @@ export default function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <Link to="/track" className="px-3 py-2 text-sm font-semibold text-brand-700 hover:text-sea-600">
+          <Link to="/bookings/track" className="px-3 py-2 text-sm font-semibold text-brand-700 hover:text-sea-600">
             Track booking
           </Link>
-          <Link to="/login" className="rounded-lg border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">
-            Log in
-          </Link>
+          {/* Travelers never log in; this menu only appears for staff browsing the site. */}
+          {user && <UserMenu />}
           <Link to="/tours" className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-semibold text-white hover:bg-accent-700">
             Book a tour
           </Link>
@@ -75,13 +82,27 @@ export default function Navbar() {
                 {l.label}
               </NavLink>
             ))}
-            <NavLink to="/track" className={linkCls}>
+            <NavLink to="/bookings/track" className={linkCls}>
               Track booking
             </NavLink>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <Link to="/login" className="rounded-lg border border-brand-200 px-4 py-2.5 text-center text-sm font-semibold text-brand-700">
-                Log in
-              </Link>
+            {user && (
+              <div className="mt-3 border-t border-slate-200 pt-3">
+                <p className="mb-2 flex items-center gap-2 px-3 text-sm font-semibold text-brand-700">
+                  <Avatar user={user} /> {user.fullName}
+                </p>
+                {userLinks().map((l) => (
+                  <NavLink key={l.to} to={l.to} end className={linkCls}>
+                    <span className="flex items-center gap-2">
+                      <l.icon size={16} aria-hidden /> {l.label}
+                    </span>
+                  </NavLink>
+                ))}
+                <button type="button" onClick={onLogout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-accent-700">
+                  <LogOut size={16} aria-hidden /> Log out
+                </button>
+              </div>
+            )}
+            <div className="mt-3 grid gap-2">
               <Link to="/tours" className="rounded-lg bg-accent-600 px-4 py-2.5 text-center text-sm font-semibold text-white">
                 Book a tour
               </Link>

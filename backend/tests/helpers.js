@@ -5,7 +5,6 @@ const mailer = require('../src/config/mailer');
 const { dateOnly, today, addDays, ymdOf } = require('../src/utils/dates');
 
 const ADMIN = { email: 'admin@test.local', password: 'Admin12345' };
-const CUSTOMER = { email: 'customer@example.com', password: 'Customer123!' };
 
 let seq = 0;
 const unique = (prefix = 'x') => `${prefix}${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -18,20 +17,25 @@ async function loginAs({ email, password }) {
   return agent;
 }
 
-async function newCustomer(overrides = {}) {
-  const data = { firstName: 'Test', lastName: 'Customer', email: `${unique('cust')}@example.com`, password: 'Passw0rd!', ...overrides };
-  const agent = request.agent(app);
-  const res = await agent.post('/api/auth/register').send(data);
-  if (res.status !== 201) throw new Error(`register failed: ${JSON.stringify(res.body)}`);
-  return { agent, user: res.body.data, password: data.password };
+/** Creates a user directly in the DB (there is no public sign-up). */
+async function createUser(roleName, { password = 'Staff12345', ...data } = {}) {
+  const role = await prisma.role.findUniqueOrThrow({ where: { name: roleName } });
+  const bcrypt = require('bcrypt');
+  const user = await prisma.user.create({
+    data: { roleId: role.id, email: `${unique(roleName.toLowerCase())}@test.local`, firstName: roleName === 'STAFF' ? 'Staff' : 'Test', lastName: roleName === 'STAFF' ? 'Member' : 'Customer', passwordHash: await bcrypt.hash(password, 4), ...data },
+  });
+  return { user, password };
 }
 
+/** A logged-in STAFF member: { agent, user, password }. */
+async function newStaffUser() {
+  const { user, password } = await createUser('STAFF');
+  return { agent: await loginAs({ email: user.email, password }), user, password };
+}
+
+/** Logged-in STAFF agent (shortcut). */
 async function newStaff() {
-  const role = await prisma.role.findUniqueOrThrow({ where: { name: 'STAFF' } });
-  const bcrypt = require('bcrypt');
-  const email = `${unique('staff')}@test.local`;
-  await prisma.user.create({ data: { roleId: role.id, email, firstName: 'Staff', lastName: 'Member', passwordHash: await bcrypt.hash('Staff12345', 4) } });
-  return loginAs({ email, password: 'Staff12345' });
+  return (await newStaffUser()).agent;
 }
 
 /** Seeded Underground River package. */
@@ -70,4 +74,4 @@ function captureEmails() {
 /** Wait for fire-and-forget work (emails/notifications) to finish. */
 const flush = () => new Promise((r) => setTimeout(r, 150));
 
-module.exports = { request, app, prisma, ADMIN, CUSTOMER, unique, loginAs, newCustomer, newStaff, seededPackage, newSchedule, travelers, bookingBody, captureEmails, flush, dateOnly, today, addDays, ymdOf };
+module.exports = { request, app, prisma, ADMIN, unique, loginAs, createUser, newStaffUser, newStaff, seededPackage, newSchedule, travelers, bookingBody, captureEmails, flush, dateOnly, today, addDays, ymdOf };

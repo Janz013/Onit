@@ -88,21 +88,20 @@ async function send(to, subject, title, bodyHtml) {
 
 // ─────────────────────────────── Links ───────────────────────────────
 
-const accountBookingUrl = (ref) => `${env.CLIENT_URL}/account/bookings/${encodeURIComponent(ref)}`;
 const trackingUrl = (ref, token) => `${env.CLIENT_URL}/bookings/track/${encodeURIComponent(ref)}?t=${encodeURIComponent(token)}`;
 
 // ─────────────────────────────── Emails ───────────────────────────────
 
 /** To the customer right after a reservation is submitted. */
 function bookingReceived(b, { guestToken } = {}) {
-  const link = guestToken ? trackingUrl(b.referenceNo, guestToken) : accountBookingUrl(b.referenceNo);
+  const link = trackingUrl(b.referenceNo, guestToken);
   const body = `
     <p>Hi ${esc(b.contactName)},</p>
     <p>Thank you! We received your reservation. Our team will review it and email you once it is confirmed.</p>
     ${bookingSummary(b)}
     <p style="margin-top:16px"><strong>No payment is taken online.</strong> Once your reservation is confirmed, you can pay us directly (cash, GCash, Maya or bank transfer). Payment details are on your reservation page.</p>
-    ${button(link, guestToken ? 'Track your reservation' : 'View your reservation')}
-    ${guestToken ? '<p style="font-size:12px;color:#64748b">Keep this email: the link above is your private access to this reservation.</p>' : ''}`;
+    ${button(link, 'Track your reservation')}
+    <p style="font-size:12px;color:#64748b">Keep this email: the link above is your private access to this reservation.</p>`;
   return dispatch(send(b.contactEmail, `Reservation received (${b.referenceNo})`, 'Reservation received', body), 'bookingReceived');
 }
 
@@ -114,14 +113,14 @@ function bookingStatusChanged(b, { remarks } = {}) {
     CANCELLED: 'Your reservation has been <strong>cancelled</strong>.',
     COMPLETED: 'Thank you for travelling with us! We hope you enjoyed the tour. We would love to hear your feedback.',
   }[b.status] ?? `Your reservation status is now ${esc(b.status)}.`;
-  const link = b.customerId ? accountBookingUrl(b.referenceNo) : `${env.CLIENT_URL}/bookings/track`;
+  const link = `${env.CLIENT_URL}/bookings/track`;
   const body = `
     <p>Hi ${esc(b.contactName)},</p>
     <p>${intro}</p>
     ${remarks ? `<p><strong>Note from our team:</strong> ${esc(remarks)}</p>` : ''}
     ${bookingSummary(b)}
-    ${button(link, b.customerId ? 'View your reservation' : 'Check your reservation')}
-    ${b.customerId ? '' : '<p style="font-size:12px;color:#64748b">Use the tracking link from your first email, or enter your reference number and email on the page above to receive a new link.</p>'}`;
+    ${button(link, 'Check your reservation')}
+    <p style="font-size:12px;color:#64748b">Use the tracking link from your first email, or enter your reference number and email on the page above to receive a new link.</p>`;
   return dispatch(
     send(b.contactEmail, `Reservation ${STATUS_LABEL[b.status]?.toLowerCase() ?? 'updated'} (${b.referenceNo})`, `Reservation ${STATUS_LABEL[b.status] ?? 'update'}`, body),
     'bookingStatusChanged'
@@ -148,20 +147,11 @@ function guestTrackingLink(b, token) {
   return dispatch(send(b.contactEmail, `Your reservation link (${b.referenceNo})`, 'Your reservation link', body), 'guestTrackingLink');
 }
 
-/** "Find my reservation" for a booking made with an account: point them to log in. */
-function registeredBookingLookup(b) {
-  const body = `
-    <p>Hi ${esc(b.contactName)},</p>
-    <p>Reservation <strong>${esc(b.referenceNo)}</strong> belongs to an account. Please log in to view it.</p>
-    ${button(accountBookingUrl(b.referenceNo), 'Log in to view')}`;
-  return dispatch(send(b.contactEmail, `Your reservation (${b.referenceNo})`, 'Your reservation', body), 'registeredBookingLookup');
-}
-
 /** To the agency: a new reservation needs review. */
 function adminNewBooking(b) {
   if (!env.ADMIN_NOTIFY_EMAILS.length) return Promise.resolve();
   const body = `
-    <p>A new reservation was submitted${b.customerId ? '' : ' by a <strong>guest</strong>'} and is waiting for review.</p>
+    <p>A new reservation was submitted and is waiting for review.</p>
     ${bookingSummary(b)}
     <p>Contact: ${esc(b.contactName)} · ${esc(b.contactEmail)} · ${esc(b.contactPhone)}</p>
     ${b.specialRequests ? `<p>Special requests: ${esc(b.specialRequests)}</p>` : ''}
@@ -200,25 +190,15 @@ function passwordReset(u, token) {
   return dispatch(send(u.email, 'Reset your password', 'Reset your password', body), 'passwordReset');
 }
 
-function welcome(u) {
-  const body = `
-    <p>Hi ${esc(u.firstName)},</p>
-    <p>Your account is ready. You can now reserve tours and track all your reservations in one place.</p>
-    ${button(`${env.CLIENT_URL}/tours`, 'Browse tours')}`;
-  return dispatch(send(u.email, 'Welcome', 'Welcome aboard!', body), 'welcome');
-}
-
 module.exports = {
   bookingReceived,
   bookingStatusChanged,
   paymentRecorded,
   guestTrackingLink,
-  registeredBookingLookup,
   adminNewBooking,
   adminNewInquiry,
   inquiryResponse,
   passwordReset,
-  welcome,
   // exported for tests
   _internals: { esc, trackingUrl },
 };

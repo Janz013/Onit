@@ -1,6 +1,6 @@
 /**
  * /api/admin/*: every route requires a logged-in ADMIN or STAFF user (checked on the server).
- * ADMIN-only areas: payment voids, customer suspension, staff, settings, reports, activity log.
+ * ADMIN-only areas: payment voids, staff, settings, reports, activity log.
  * Handlers are thin: validation in validators/admin.js, logic in services.
  */
 const { Router } = require('express');
@@ -141,17 +141,12 @@ r.post('/bookings/:id/payments', validate(v.paymentCreate), async (req, res) => 
 r.patch('/payments/:id', validate(v.paymentUpdate), async (req, res) => ok(res, await payments.update(req.data.id, req.data, req), { message: 'Payment updated' }));
 r.post('/payments/:id/void', adminOnly, validate(v.paymentVoid), async (req, res) => ok(res, await payments.voidPayment(req.data.id, req.data.reason, req), { message: 'Payment voided' }));
 
-// ── Customers ──
+// ── Customers (people who booked, grouped by email; there are no customer accounts) ──
 r.get('/customers', validate(v.customerList), async (req, res) => {
   const { items, meta } = await users.listCustomers(req.data);
   ok(res, items, { meta });
 });
-r.get('/customers/guests', validate(v.customerList), async (req, res) => {
-  const { items, meta } = await users.listGuests(req.data);
-  ok(res, items, { meta });
-});
-r.get('/customers/:id', validate(v.id), async (req, res) => ok(res, await users.getCustomer(req.data.id)));
-r.patch('/customers/:id/status', adminOnly, validate(v.customerStatus), async (req, res) => ok(res, await users.setCustomerStatus(req.data.id, req.data.status, req)));
+r.get('/customers/detail', validate(v.customerDetail), async (req, res) => ok(res, await users.getCustomer(req.data.email)));
 
 // ── Staff accounts (ADMIN) ──
 r.get('/staff', async (_req, res) => ok(res, await users.listStaff())); // staff can see who to assign inquiries to

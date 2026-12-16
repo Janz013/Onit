@@ -25,8 +25,13 @@ Start the backend first (`cd ../backend && npm run dev`), otherwise pages show a
 
 ## Configuration
 
-`VITE_API_BASE_URL` (optional): the API base URL when the frontend and API are on different domains,
-for example `https://api.example.com/api`. Defaults to `/api`.
+Copy `.env.example` to `.env` only if you need to change something:
+
+- `VITE_API_BASE_URL`: the API base URL when the frontend and API are on different domains,
+  for example `https://api.example.com/api`. Defaults to `/api`.
+- `VITE_API_PROXY_TARGET` (dev only): where `/api` is proxied. Defaults to `http://localhost:5000`.
+  Use it when port 5000 is taken by another app, e.g. start the API with `PORT=5050` and set
+  `VITE_API_PROXY_TARGET=http://localhost:5050`.
 
 ## Structure
 
@@ -36,14 +41,28 @@ src/
   main.jsx                router + site settings provider
   lib/                    api client, formatting (₱, dates), tour filter helpers
   hooks/                  useApi (GET with loading/error), usePageTitle
-  context/                public website settings (company, policies, about)
+  context/                public website settings; AuthProvider (who is logged in)
   components/
     ui/                   buttons, headings, loading/empty/error states, Scenery placeholder art
     layout/               Navbar, Footer, SiteLayout
     catalogue/            TourCard, DestinationCard, ReviewCard
+    auth/                 RequireAuth / GuestOnly route guards, auth page layout
   pages/public/           Home, About, Tours, TourDetail, Destinations, DestinationDetail, Gallery, Contact
+  pages/auth/             Staff login, ForgotPassword, ResetPassword
+  pages/admin/            Staff profile & security (the dashboard comes in Phase 7)
   test/                   test setup, fixtures and API mocks
 ```
 
 Tour and destination images come from Cloudinary. Until photos are uploaded, an illustrated
 Palawan scene in the brand colours is shown instead.
+
+## Login sessions
+
+Travelers never log in: they book without an account and return through the reference number +
+the private link emailed to them. Only staff and admins log in, at `/admin/login` (linked
+discreetly in the footer as "Staff login").
+
+The API keeps the session in an httpOnly cookie; the browser never sees the token.
+`AuthProvider` asks `GET /api/auth/me` who is logged in on page load, and treats any 401 from
+the API as "logged out" (expired session, password changed elsewhere, account deactivated).
+After login, staff go to `?next=` (only paths on this site are accepted), otherwise to `/admin`.

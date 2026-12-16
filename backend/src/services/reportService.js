@@ -171,34 +171,48 @@ async function popular(q, by) {
   };
 }
 
+/** Everyone who booked in the period, grouped by email (there are no customer accounts). */
 async function customers(q) {
   const r = range(q);
-  const inRange = { createdAt: { gte: r.fromTs, lte: r.toTs } };
-  const [registered, guestGroups] = await Promise.all([
-    prisma.user.findMany({ where: { role: { name: 'CUSTOMER' } }, select: { id: true, firstName: true, lastName: true, email: true, phone: true, status: true, createdAt: true } }),
-    prisma.booking.groupBy({ by: ['contactEmail'], where: { customerId: null, ...inRange }, _count: { _all: true }, _sum: { numTravelers: true, amountPaid: true } }),
-  ]);
-  const regStats = await prisma.booking.groupBy({ by: ['customerId'], where: { customerId: { not: null }, ...inRange }, _count: { _all: true }, _sum: { numTravelers: true, amountPaid: true } });
-  const regMap = new Map(regStats.map((x) => [x.customerId, x]));
-  const guestNames = await prisma.booking.findMany({ where: { customerId: null, contactEmail: { in: guestGroups.map((g) => g.contactEmail) } }, select: { contactEmail: true, contactName: true, contactPhone: true }, orderBy: { createdAt: 'desc' } });
-  const gInfo = new Map();
-  for (const g of guestNames) if (!gInfo.has(g.contactEmail)) gInfo.set(g.contactEmail, g);
+  const where = { createdAt: { gte: r.fromTs, lte: r.toTs } };
+  const groups = await prisma.booking.groupBy({
+    by: ['contactEmail'],
+    where,
+    _count: { _all: true },
+    _sum: { numTravelers: true, amountPaid: true },
+    _min: { createdAt: true },
+    _max: { createdAt: true },
+  });
+  const latest = await prisma.booking.findMany({
+    where: { contactEmail: { in: groups.map((g) => g.contactEmail) } },
+    select: { contactEmail: true, contactName: true, contactPhone: true },
+    orderBy: { createdAt: 'desc' },
+  });
+  const info = new Map();
+  for (const l of latest) if (!info.has(l.contactEmail)) info.set(l.contactEmail, l);
 
-  const rows = [
-    ...registered.map((u) => ({ name: fullName(u), email: u.email, phone: u.phone ?? '', type: 'Registered', joined: localYmd(u.createdAt), status: u.status, bookings: regMap.get(u.id)?._count._all ?? 0, travelers: regMap.get(u.id)?._sum.numTravelers ?? 0, paid: m2(regMap.get(u.id)?._sum.amountPaid) })),
-    ...guestGroups.map((g) => ({ name: gInfo.get(g.contactEmail)?.contactName ?? '', email: g.contactEmail, phone: gInfo.get(g.contactEmail)?.contactPhone ?? '', type: 'Guest', joined: '', status: '', bookings: g._count._all, travelers: g._sum.numTravelers ?? 0, paid: m2(g._sum.amountPaid) })),
-  ].sort((a, b) => b.bookings - a.bookings || a.name.localeCompare(b.name));
+  const rows = groups
+    .map((g) => ({
+      name: info.get(g.contactEmail)?.contactName ?? '',
+      email: g.contactEmail,
+      phone: info.get(g.contactEmail)?.contactPhone ?? '',
+      first: localYmd(g._min.createdAt),
+      last: localYmd(g._max.createdAt),
+      bookings: g._count._all,
+      travelers: g._sum.numTravelers ?? 0,
+      paid: m2(g._sum.amountPaid),
+    }))
+    .sort((a, b) => b.bookings - a.bookings || a.name.localeCompare(b.name));
   return {
     title: 'Customer report',
-    subtitle: `Registered customers and guest bookers · booking figures for ${r.label}`,
+    subtitle: `People who reserved in ${r.label}, grouped by email`,
     landscape: true,
     columns: [
       { key: 'name', label: 'Name', width: 1.5 },
       { key: 'email', label: 'Email', width: 1.8 },
       { key: 'phone', label: 'Phone', width: 1.1 },
-      { key: 'type', label: 'Type', width: 0.8 },
-      { key: 'joined', label: 'Joined', type: 'date' },
-      { key: 'status', label: 'Account', width: 0.8 },
+      { key: 'first', label: 'First booking', type: 'date' },
+      { key: 'last', label: 'Latest booking', type: 'date' },
       { key: 'bookings', label: 'Reservations', type: 'int' },
       { key: 'travelers', label: 'Travelers', type: 'int' },
       { key: 'paid', label: 'Total paid', type: 'money' },

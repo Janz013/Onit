@@ -12,9 +12,9 @@ Stack (unchanged): React + Vite, Tailwind CSS v4, Node.js + Express 5, MySQL 8, 
 | In scope | Out of scope |
 |---|---|
 | Public site: Home, About, Destinations, Tour Packages, Tour Detail, Gallery, Contact | Online payment of any kind: gateways, card checkout, GCash/Maya APIs, webhooks |
-| Customer accounts: register, login, forgot/reset password, profile, logout | Customer-uploaded payment proofs |
-| Reservations by **registered customers and by guests** | Automatic payment confirmation |
-| Guest reservation tracking (booking reference + secure emailed link) | Multi-branch, supplier, or accounting modules |
+| Reservations **without an account** (every traveler books as a guest) | Customer accounts: sign-up, customer login, "My bookings" (removed by client decision, see §11) |
+| Reservation tracking (booking reference + secure emailed link) | Customer-uploaded payment proofs · automatic payment confirmation |
+| Staff/admin login with forgot/reset password and profile | Multi-branch, supplier, or accounting modules |
 | Admin dashboard: catalogue, schedules, reservations, customers, **manual payment records**, inquiries, gallery, settings, reports (PDF/Excel/CSV) | Fine-grained per-staff permission matrix (v1 `staff_permissions`, removed) |
 | Email and in-app notifications, audit log | Newsletter (v1 `newsletter_subscribers`, removed) |
 
@@ -28,7 +28,8 @@ Stack (unchanged): React + Vite, Tailwind CSS v4, Node.js + Express 5, MySQL 8, 
 │  Public: / /about /destinations /tours         │
 │          /tours/:slug /gallery /contact        │
 │          /book/:slug  /bookings/track          │
-│          /login /register /account/*           │
+│  Staff:  /admin/login /forgot-password         │
+│          /reset-password                       │
 │  Admin:  /admin/*   (lazy-loaded; ADMIN/STAFF)  │
 └───────────────────────┬───────────────────────┘
                         │ HTTPS + JSON, httpOnly auth cookie
@@ -51,17 +52,19 @@ Stack (unchanged): React + Vite, Tailwind CSS v4, Node.js + Express 5, MySQL 8, 
 
 **Layering rule:** controllers only handle HTTP. All business rules live in services: slot reservation, totals, status transitions, payment status, cancellation policy.
 
-**Auth:** JWT in an httpOnly, Secure, SameSite=Lax cookie. Lifetime is 1 day, or 30 days with "Remember me". A `tokenVersion` on each user revokes sessions on logout and password change. bcrypt hashes passwords (12 rounds). Reset tokens are stored only as SHA-256 hashes with a 30-minute expiry.
+**Auth (staff and admins only):** travelers never log in. JWT in an httpOnly, Secure, SameSite=Lax cookie. Lifetime is 1 day, or 30 days with "Remember me". A `tokenVersion` on each user revokes sessions on logout and password change. bcrypt hashes passwords (12 rounds). Reset tokens are stored only as SHA-256 hashes with a 30-minute expiry.
 
 **Roles**
 
-| Capability | ADMIN | STAFF | CUSTOMER | Guest |
-|---|:-:|:-:|:-:|:-:|
-| Browse site, send inquiry, make a reservation | ✓ | ✓ | ✓ | ✓ |
-| View or cancel **own** reservations | | | ✓ (account) | ✓ (tracking link) |
-| Manage reservations, record payments, answer inquiries, manage schedules | ✓ | ✓ | | |
-| Manage catalogue, gallery and reviews | ✓ | ✓ | | |
-| Void payments, manage customers and staff, website settings, reports, activity log | ✓ | | | |
+| Capability | ADMIN | STAFF | Traveler (no account) |
+|---|:-:|:-:|:-:|
+| Browse site, send inquiry, make a reservation | ✓ | ✓ | ✓ |
+| View or cancel **own** reservation, review a completed trip | | | ✓ (reference + emailed link) |
+| Manage reservations, record payments, answer inquiries, manage schedules | ✓ | ✓ | |
+| Manage catalogue, gallery and reviews | ✓ | ✓ | |
+| Void payments, manage staff, website settings, reports, activity log | ✓ | | |
+
+The `CUSTOMER` role row and `bookings.customer_id` stay in the database for compatibility but are unused: the API has no sign-up, refuses customer logins and ignores customer sessions, and never links a booking to an account. "Customers" in the admin dashboard are the people who booked, grouped by contact email.
 
 ---
 
@@ -84,8 +87,8 @@ Tour detail → [Book] → 1 Schedule → 2 Travelers (count) → 3 Traveler det
    If 0 rows are updated, the API returns **409 "Not enough available slots"**.
 4. `unitPrice = schedule.priceOverride ?? package.price` and `total = unitPrice × travelers`. Both are computed on the server and stored as a snapshot. Client totals are ignored.
 5. Insert the booking with its reference (`OIP-YYMMDD-XXXXXX`, unique and retried on collision), its guests, and the first status-history row.
-6. **Guest only.** Generate a 32-byte random tracking token. Store only its SHA-256 hash.
-7. Commit. **After** commit, email the customer (with the tracking link for guests), email `ADMIN_NOTIFY_EMAILS`, and create in-app notifications for ADMIN and STAFF. A mail failure never rolls back a reservation.
+6. Generate a 32-byte random tracking token. Store only its SHA-256 hash.
+7. Commit. **After** commit, email the traveler (with the private tracking link), email `ADMIN_NOTIFY_EMAILS`, and create in-app notifications for ADMIN and STAFF. A mail failure never rolls back a reservation.
 
 Seats are held from the moment of submission while the booking is `PENDING`, and stay held while it is `CONFIRMED`. They are released in a transaction on `REJECTED` and `CANCELLED`. Admins can't lower `max_capacity` below `reserved_slots`. Available slots are always `max_capacity − reserved_slots` (derived, never stored).
 
@@ -94,10 +97,10 @@ Seats are held from the moment of submission while the booking is `PENDING`, and
 PENDING ──► CONFIRMED ──► COMPLETED   (only on or after the travel date)
    │            │
    ├──► REJECTED (admin; reason required)          ← releases seats
-   └──► CANCELLED ◄── (admin, customer or guest)   ← releases seats
+   └──► CANCELLED ◄── (staff, or the traveler via the tracking link)   ← releases seats
 ```
 - Every change writes `booking_status_history` (from, to, by whom or null for a guest, remarks) and notifies the customer.
-- **Customer or guest cancellation:** a `PENDING` booking can be cancelled any time before departure. A `CONFIRMED` booking can be cancelled until `package.cancellationCutoffDays` before departure. After that, only the admin can cancel. Refunds follow the agency policy (no refund except for a physical emergency or weather) and are recorded by staff as a manual REFUND entry.
+- **Traveler cancellation (via the tracking link):** a `PENDING` booking can be cancelled any time before departure. A `CONFIRMED` booking can be cancelled until `package.cancellationCutoffDays` before departure. After that, only the admin can cancel. Refunds follow the agency policy (no refund except for a physical emergency or weather) and are recorded by staff as a manual REFUND entry.
 - **Cancelling a schedule** cancels every active booking on it in one transaction and notifies each customer.
 
 ### 3.3 Guest tracking (secure verification)
@@ -180,19 +183,18 @@ erDiagram
 | Area | Endpoints (`/api`) | Access |
 |---|---|---|
 | Health | `GET /health` | public |
-| Auth | `POST /auth/register · /login · /logout · /forgot-password · /reset-password`, `GET /auth/me`, `PATCH /auth/me`, `PATCH /auth/me/password` | public / logged in |
+| Auth (staff/admin only) | `POST /auth/login · /logout · /forgot-password · /reset-password`, `GET /auth/me`, `PATCH /auth/me`, `PATCH /auth/me/password` | public / staff |
 | Catalogue | `GET /home` (homepage bundle), `/destinations` (q, region, featured, page), `/destinations/:slug`, `/categories`, `/tours` (q, destination, category, minPrice, maxPrice, minDays, maxDays, date, available, featured, sort, page), `/tours/:slug`, `/tours/:slug/schedules` (from, to), `/gallery` (destination, tour) | public |
 | Site content | `GET /settings/public`, `GET /reviews/featured`, `POST /inquiries` | public |
-| Reservations | `POST /bookings` (login optional; **Idempotency-Key** header required), `GET /bookings/mine` (status, scope=upcoming\|past), `GET /bookings/mine/:ref`, `POST /bookings/mine/:ref/cancel` | public / customer |
+| Reservations | `POST /bookings` (no account; **Idempotency-Key** header required; always returns the private tracking token) | public |
 | Guest tracking | `POST /bookings/track/lookup`, `GET /bookings/track/:ref`, `POST /bookings/track/:ref/cancel`, `POST /bookings/track/:ref/review` (**X-Booking-Token** header) | token |
-| Reviews | `POST /reviews` (own completed booking) | customer |
 | Notifications | `GET /notifications` (unread), `PATCH /notifications/:id/read`, `PATCH /notifications/read-all` | logged in |
 | Admin: overview | `GET /admin/stats` | ADMIN, STAFF |
 | Admin: catalogue | `/admin/destinations` (CRUD, `POST /:id/cover`, `POST /:id/images`), `/admin/categories` (CRUD), `/admin/tours` (CRUD with inclusions/exclusions/itinerary, `POST /:id/cover`, `POST /:id/images`), `GET /admin/gallery`, `PATCH\|DELETE /admin/images/:type/:id` | ADMIN, STAFF |
 | Admin: schedules | `/admin/schedules` (CRUD), `POST /admin/schedules/bulk`, `POST /:id/cancel`, `POST /:id/complete` | ADMIN, STAFF |
 | Admin: reservations | `GET /admin/bookings` (q, status, paymentStatus, tourPackageId, type, travel/booked date range, sort), `GET /:id`, `PATCH /:id/status`, `PATCH /:id/notes`, `GET /:id/print` (PDF) | ADMIN, STAFF |
 | Admin: payments | `POST /admin/bookings/:id/payments` (PAYMENT or REFUND), `GET /admin/payments` (+ totals), `GET /admin/payments/outstanding`, `PATCH /admin/payments/:id` · `POST /admin/payments/:id/void` (**ADMIN**) | ADMIN, STAFF |
-| Admin: people | `GET /admin/customers`, `/admin/customers/guests`, `/admin/customers/:id` · `PATCH /admin/customers/:id/status` (**ADMIN**) · `GET /admin/staff` · `POST/PATCH /admin/staff` (**ADMIN**) | ADMIN, STAFF |
+| Admin: people | `GET /admin/customers` (people who booked, grouped by email), `GET /admin/customers/detail?email=` (their reservations) · `GET /admin/staff` · `POST/PATCH /admin/staff` (**ADMIN**) | ADMIN, STAFF |
 | Admin: inquiries & reviews | `/admin/inquiries` (list, get, `PATCH` status/assign/reply, `PATCH /:id/archive`), `/admin/reviews` (list, `POST` testimonial, `PATCH` moderate/feature/reply, `DELETE` testimonial) | ADMIN, STAFF |
 | Admin: settings & reports | `GET /admin/settings`, `PUT /admin/settings/:key`, `POST /admin/uploads`, `GET /admin/reports/:type?format=json\|csv\|xlsx\|pdf` (bookings, monthly-reservations, annual-reservations, popular-destinations, popular-packages, customers, payments, revenue), `GET /admin/activity-logs` | **ADMIN** |
 
@@ -203,9 +205,9 @@ Response envelope: `{ success, data, meta?, message?, errors? }`.
 ## 7. Security checklist
 
 - JWT in an httpOnly cookie. bcrypt passwords. Role checks on every `/admin/*` route on the **server**, so hiding admin links in the UI isn't the security.
-- **Ownership:** customer queries are always scoped to `customerId = req.user.id`. Guest access needs a valid token hash.
+- **Ownership:** a reservation is opened only with its reference **and** a valid tracking token (stored as a hash). Wrong reference and wrong token give the same 404.
 - **Validation:** express-validator on every body, query and param. Prices, totals and statuses never come from the client.
-- **Rate limits:** global API limit, plus strict limits on login, register, forgot password, guest lookup, inquiry and booking submission.
+- **Rate limits:** global API limit, plus strict limits on login, forgot password, reservation lookup, inquiry and booking submission.
 - **Uploads:** admin only, JPEG/PNG/WebP, size limit, memory storage straight to Cloudinary. Only the URL and `public_id` are stored.
 - **Errors:** no stack traces or internals in production. Passwords, token hashes and admin notes are never serialized to customers.
 - **Audit:** `activity_logs` records every admin create, update, status change, payment record or void, and settings change (who, what, IP).
@@ -246,17 +248,16 @@ onit/
     │   ├── test/ setup · fixtures · mockApi · renderWithRouter  ✅ (Vitest)
     │   ├── index.css                            ✅ brand / accent / sea scales
     │   ├── App.jsx                              ✅ router
-    │   ├── context/AuthContext.jsx              ➕
+    │   ├── context/ AuthProvider (session via /auth/me; clears on any 401)  ✅
     │   ├── services/  hooks/  utils/            ➕
     │   ├── components/ ui/ · layout/ · tours/ · booking/ · admin/  ➕
-    │   ├── layouts/ PublicLayout · AccountLayout · AdminLayout  ➕
-    │   ├── routes/ ProtectedRoute · RoleRoute    ➕
+    │   ├── components/layout/ SiteLayout ✅ · AccountLayout ✅ · AdminLayout ➕
+    │   ├── components/auth/ RouteGuards (RequireAuth with roles, GuestOnly)  ✅
     │   └── pages/
     │       ├── public/  Home · About · Destinations · DestinationDetail · Tours · TourDetail · Gallery · Contact · NotFound  ✅
-    │       ├── auth/    Login · Register · ForgotPassword · ResetPassword
+    │       ├── auth/    Login (staff) · ForgotPassword · ResetPassword  ✅
     │       ├── booking/ BookingWizard · BookingConfirmation · TrackBooking
-    │       ├── account/ Dashboard · Profile · MyBookings · BookingDetail · Notifications
-    │       └── admin/   Overview · Destinations · Tours · Schedules · Reservations · ReservationDetail
+    │       └── admin/   Profile ✅ · Overview · Destinations · Tours · Schedules · Reservations · ReservationDetail
     │                    · Customers · Payments · Inquiries · Reviews · Gallery · Reports · Staff · Settings · ActivityLog
     └── .env.example                             ✅
 ```
@@ -279,8 +280,8 @@ onit/
 | 2 ✅ | Database | schema v2, migration 2, seed update, env cleanup | migrate on a fresh DB; seed twice (idempotent) |
 | 3 ✅ | Backend APIs | auth, catalogue, bookings + tracking, admin CRUD, manual payments, inquiries, notifications, reports, audit log | Jest + Supertest: auth, RBAC, **concurrent booking for the last seat**, idempotency, guest token, payment recompute |
 | 4 ✅ | Customer website | Home, About, Destinations, Tours, Tour detail, Gallery, Contact, shared layout | Vitest + Testing Library (filters, departure picker, contact form), build, lint, screenshot pass desktop + mobile |
-| 5 | Customer auth UI | register, login, forgot/reset, profile, logout | end-to-end on the dev API |
-| 6 | Booking UI | wizard (registered and guest), confirmation, My Bookings, guest tracking and cancel | full booking runs, overbooking attempt |
+| 5 ✅ | Login UI (changed: **staff only**) | staff login at /admin/login, forgot/reset, profile, logout; customer sign-up and accounts removed by client decision | Vitest (forms, guards, safe redirects) + browser runs on the dev API (cookie flags, session revocation, remember-me, no sign-up anywhere) |
+| 6 | Booking UI | wizard (no account), confirmation, tracking page (view, cancel, review), "find my reservation" | full booking runs, overbooking attempt |
 | 7 | Admin dashboard | overview, catalogue, schedules, reservations (+ print), customers, gallery, settings, staff | role checks in the UI and API |
 | 8 | Manual payments UI | record, edit, void, balances, history | status recompute cases |
 | 9 | Reports, inquiries, notifications | reports + PDF/Excel/CSV, inquiry inbox, notification bell, emails | export file checks |
@@ -295,6 +296,7 @@ onit/
 3. **Testimonials** are featured reviews. The admin can also enter them by hand (for example from Facebook reviews).
 4. **Partial payments** of any amount are allowed. The outstanding balance is tracked.
 5. **Refunds** are only for a physical emergency or weather. Staff record them as a REFUND entry.
+6. **No customer accounts** (client decision, 2026-12-16). Travelers book without registering and come back through the reference number + emailed link. Only staff and admins log in, at `/admin/login`.
 
 ## 12. Open items from the client
 

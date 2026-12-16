@@ -1,3 +1,4 @@
+/** Staff/admin login for the dashboard. There is no public sign-up: customers book as guests. */
 const { Router } = require('express');
 const ctrl = require('../controllers/authController');
 const v = require('../validators/auth');
@@ -7,7 +8,6 @@ const { authLimiter, lookupLimiter } = require('../middleware/rateLimiters');
 
 const r = Router();
 
-r.post('/register', authLimiter, validate(v.register), ctrl.register);
 r.post('/login', authLimiter, validate(v.login), ctrl.login);
 r.post('/logout', optionalAuth, ctrl.logout);
 r.post('/forgot-password', lookupLimiter, validate(v.forgot), ctrl.forgotPassword);

@@ -1,5 +1,6 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import SiteLayout from './components/layout/SiteLayout'
+import { GuestOnly, RequireAuth } from './components/auth/RouteGuards'
 import HomePage from './pages/public/HomePage'
 import AboutPage from './pages/public/AboutPage'
 import ToursPage from './pages/public/ToursPage'
@@ -10,6 +11,18 @@ import GalleryPage from './pages/public/GalleryPage'
 import ContactPage from './pages/public/ContactPage'
 import NotFoundPage from './pages/public/NotFoundPage'
 import ComingSoonPage from './pages/public/ComingSoonPage'
+import LoginPage from './pages/auth/LoginPage'
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
+import ResetPasswordPage from './pages/auth/ResetPasswordPage'
+import ProfilePage from './pages/admin/ProfilePage'
+
+const STAFF = ['ADMIN', 'STAFF']
+
+/** Old /login links (bookmarks) go to the staff login, keeping ?next=. */
+function LegacyLogin() {
+  const { search } = useLocation()
+  return <Navigate to={`/admin/login${search}`} replace />
+}
 
 export default function App() {
   return (
@@ -24,11 +37,22 @@ export default function App() {
         <Route path="gallery" element={<GalleryPage />} />
         <Route path="contact" element={<ContactPage />} />
 
-        {/* Built in later phases: auth (5), booking wizard and tracking (6). */}
-        <Route path="login" element={<ComingSoonPage title="Log in" />} />
-        <Route path="register" element={<ComingSoonPage title="Create an account" />} />
+        {/* Reservations: no account needed. Phase 6 builds these (paths match the links in emails). */}
         <Route path="book/:slug" element={<ComingSoonPage title="Reserve your tour" />} />
-        <Route path="track" element={<ComingSoonPage title="Track your reservation" />} />
+        <Route path="bookings/track" element={<ComingSoonPage title="Track your reservation" />} />
+        <Route path="bookings/track/:referenceNo" element={<ComingSoonPage title="Your reservation" />} />
+
+        {/* Staff login (travelers never log in). */}
+        <Route element={<GuestOnly />}>
+          <Route path="admin/login" element={<LoginPage />} />
+          <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        </Route>
+        <Route path="login" element={<LegacyLogin />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
+
+        {/* Admin area (Phase 7 adds the dashboard itself). */}
+        <Route path="admin/profile" element={<RequireAuth roles={STAFF}><ProfilePage /></RequireAuth>} />
+        <Route path="admin/*" element={<RequireAuth roles={STAFF}><ComingSoonPage title="Admin dashboard" /></RequireAuth>} />
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>

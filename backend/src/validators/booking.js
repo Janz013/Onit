@@ -1,4 +1,4 @@
-const { body, header, param, query } = require('express-validator');
+const { body, header, param } = require('express-validator');
 const c = require('./common');
 
 const reference = (loc = param, field = 'referenceNo') =>
@@ -14,7 +14,7 @@ const create = [
   c.dateYmd('travelers.*.birthDate', 'Birth date').optional({ values: 'falsy' }),
   body('travelers.*.gender').optional({ values: 'falsy' }).isString().trim().isLength({ max: 20 }),
   body('travelers.*.nationality').optional({ values: 'falsy' }).isString().trim().isLength({ max: 100 }),
-  // Contact is required for guests; logged-in customers default to their profile (checked in the service).
+  // Contact details are required (checked together in the service so all missing fields are reported).
   body('contact').optional().isObject(),
   body('contact.name').optional({ values: 'falsy' }).isString().trim().isLength({ max: 200 }),
   c.email('contact.email').optional({ values: 'falsy' }),
@@ -25,9 +25,6 @@ const create = [
 module.exports = {
   reference,
   create,
-  listMine: [...c.pageQuery, query('status').optional().isIn(['PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'COMPLETED']), query('scope').optional().isIn(['upcoming', 'past'])],
-  mine: [reference()],
-  cancel: [reference(), c.optionalText('reason', 500)],
   trackGet: [reference(), header('x-booking-token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Missing access token')],
   trackCancel: [reference(), header('x-booking-token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Missing access token'), c.optionalText('reason', 500)],
   lookup: [reference(body), c.email()],

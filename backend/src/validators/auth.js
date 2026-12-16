@@ -2,13 +2,6 @@ const { body } = require('express-validator');
 const c = require('./common');
 
 module.exports = {
-  register: [
-    c.name('firstName', 'First name'),
-    c.name('lastName', 'Last name'),
-    c.email(),
-    c.phone().optional({ values: 'falsy' }),
-    c.password(),
-  ],
   login: [c.email(), body('password').isString().notEmpty().withMessage('Password is required'), c.bool('rememberMe').optional()],
   forgot: [c.email()],
   reset: [body('token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Invalid reset link'), c.password()],

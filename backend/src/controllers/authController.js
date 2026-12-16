@@ -1,16 +1,10 @@
 const authService = require('../services/authService');
-const { ok, created } = require('../utils/respond');
+const { ok } = require('../utils/respond');
 const s = require('../utils/serializers');
 
 const GENERIC_FORGOT = 'If an account exists for that email, we sent a link to reset the password.';
 
 module.exports = {
-  async register(req, res) {
-    const user = await authService.register(req.data);
-    authService.startSession(res, user, false);
-    created(res, s.user(user), { message: 'Account created' });
-  },
-
   async login(req, res) {
     const user = await authService.login(req.data);
     authService.startSession(res, user, Boolean(req.data.rememberMe));

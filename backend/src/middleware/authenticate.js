@@ -18,6 +18,8 @@ async function resolveUser(req) {
   const user = await prisma.user.findUnique({ where: { id }, include: { role: true } });
   // tokenVersion mismatch = logged out / password changed / suspended since the token was issued.
   if (!user || user.status !== 'ACTIVE' || user.tokenVersion !== payload.tv) return null;
+  // Only staff and admins have accounts; sessions of leftover customer accounts are ignored.
+  if (!['ADMIN', 'STAFF'].includes(user.role?.name)) return null;
   return user;
 }
 
@@ -30,7 +32,7 @@ async function authenticate(req, _res, next) {
   next();
 }
 
-/** Sets req.user if logged in; continues as anonymous otherwise (e.g. guest booking). */
+/** Sets req.user if logged in; continues as anonymous otherwise (e.g. contact form). */
 async function optionalAuth(req, _res, next) {
   const user = await resolveUser(req);
   if (user) {

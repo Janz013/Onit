@@ -51,3 +51,18 @@ export const destination = {
   coverImageUrl: null,
   packageCount: 1,
 }
+
+export const staffUser = {
+  id: 2,
+  firstName: 'Ana',
+  lastName: 'Reyes',
+  fullName: 'Ana Reyes',
+  email: 'ana@onit.test',
+  phone: '0917 123 4567',
+  avatarUrl: null,
+  role: 'STAFF',
+  status: 'ACTIVE',
+  createdAt: '2026-12-01T02:00:00.000Z',
+}
+
+export const adminUser = { ...staffUser, id: 1, firstName: 'On-It', lastName: 'Admin', fullName: 'On-It Admin', email: 'admin@onit.test', role: 'ADMIN' }

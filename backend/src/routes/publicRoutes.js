@@ -1,4 +1,4 @@
-/** Contact form, reviews by customers/guests, and in-app notifications. */
+/** Contact form, guest reviews, and in-app notifications (staff). */
 const { Router } = require('express');
 const { body, header, query, param } = require('express-validator');
 const prisma = require('../config/prisma');
@@ -44,10 +44,6 @@ const reviewFields = [
   c.optionalText('reviewerName', 150),
 ];
 
-r.post('/reviews', authenticate, validate([reference(body), ...reviewFields]), async (req, res) => {
-  created(res, await reviewService.createByCustomer(req.user, req.data), { message: 'Thank you! Your review will appear once approved.' });
-});
-
 r.post(
   '/bookings/track/:referenceNo/review',
   trackLimiter,
@@ -57,7 +53,7 @@ r.post(
   }
 );
 
-// ── Notifications (any logged-in user: customers, staff, admins) ──
+// ── Notifications (logged-in staff and admins) ──
 r.get('/notifications', authenticate, validate([...c.pageQuery, query('unread').optional().isBoolean().toBoolean()]), async (req, res) => {
   const pg = paginate(req.data, 20);
   const where = { userId: req.user.id, ...(req.data.unread && { readAt: null }) };

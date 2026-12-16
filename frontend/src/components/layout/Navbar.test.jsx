@@ -30,3 +30,27 @@ describe('Navbar', () => {
     expect(main.querySelector('[aria-current="page"]')).toHaveTextContent('Tour Packages')
   })
 })
+
+describe('Navbar and accounts', () => {
+  it('travelers see no Log in or sign-up, only booking actions', () => {
+    renderAt('/', <Route path="*" element={<Navbar />} />)
+    expect(screen.queryByRole('link', { name: /log in/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /create an account|sign up|register/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Track booking' })).toHaveAttribute('href', '/bookings/track')
+    expect(screen.getByRole('link', { name: 'Book a tour' })).toBeInTheDocument()
+  })
+
+  it('a logged-in staff member gets a small menu with the dashboard and log out', async () => {
+    const { fakeAuth } = await import('../../test/renderWithRouter')
+    const { staffUser } = await import('../../test/fixtures')
+    const auth = fakeAuth(staffUser)
+    const user = userEvent.setup()
+    renderAt('/', <Route path="*" element={<Navbar />} />, { auth })
+    await user.click(screen.getByRole('button', { name: /ana/i }))
+    const menu = screen.getByRole('menu', { name: 'Account' })
+    expect(menu).toHaveTextContent('Admin dashboard')
+    expect(menu).toHaveTextContent('Profile & security')
+    await user.click(screen.getByRole('menuitem', { name: /log out/i }))
+    expect(auth.logout).toHaveBeenCalled()
+  })
+})

@@ -3,10 +3,12 @@ import { Clock, Mail, MapPin, Phone } from 'lucide-react'
 import Container from '../ui/Container'
 import FacebookIcon from '../ui/FacebookIcon'
 import { useSettings } from '../../context/settings'
+import { useAuth } from '../../context/auth'
 import { NAV_LINKS } from '../../lib/navigation'
 
 export default function Footer() {
   const { settings } = useSettings()
+  const { user } = useAuth()
   const company = settings?.company ?? {}
   const facebook = settings?.social?.facebook
 
@@ -38,9 +40,7 @@ export default function Footer() {
           <p className="mb-3 font-display font-semibold text-white">Bookings</p>
           <ul className="space-y-2 text-sm">
             <li><Link to="/tours" className="hover:text-sea-300">Reserve a tour</Link></li>
-            <li><Link to="/track" className="hover:text-sea-300">Track my reservation</Link></li>
-            <li><Link to="/login" className="hover:text-sea-300">Log in</Link></li>
-            <li><Link to="/register" className="hover:text-sea-300">Create an account</Link></li>
+            <li><Link to="/bookings/track" className="hover:text-sea-300">Track my reservation</Link></li>
             <li><Link to="/about#policies" className="hover:text-sea-300">Cancellation policy</Link></li>
           </ul>
         </div>
@@ -81,8 +81,11 @@ export default function Footer() {
         </div>
       </Container>
       <div className="border-t border-white/10">
-        <Container className="py-5 text-xs text-brand-300">
-          © {new Date().getFullYear()} {company.name || 'On-It Palawan Travel and Tours Services'}. All rights reserved.
+        <Container className="flex flex-wrap items-center justify-between gap-2 py-5 text-xs text-brand-300">
+          <span>© {new Date().getFullYear()} {company.name || 'On-It Palawan Travel and Tours Services'}. All rights reserved.</span>
+          <Link to={user ? '/admin' : '/admin/login'} className="hover:text-sea-300">
+            {user ? 'Admin dashboard' : 'Staff login'}
+          </Link>
         </Container>
       </div>
     </footer>
