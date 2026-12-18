@@ -30,13 +30,10 @@ async function fillUpToReview(user, { travelers = 2 } = {}) {
   await screen.findByRole('heading', { name: 'How many are travelling?' })
   for (let i = 1; i < travelers; i++) await user.click(screen.getByRole('button', { name: 'Add a traveler' }))
   await cont(user)
-  await screen.findByRole('heading', { name: 'Your contact details' })
-  await user.type(screen.getByLabelText('Full name'), 'Maria Santos')
+  await screen.findByRole('heading', { name: 'Lead traveler details' })
+  await user.type(screen.getByLabelText(/Lead traveler's full name/), 'Maria Santos')
   await user.type(screen.getByLabelText('Email'), 'maria@example.com')
   await user.type(screen.getByLabelText('Mobile number'), '0917 555 0101')
-  await cont(user)
-  await screen.findByRole('heading', { name: 'Who is travelling?' })
-  for (let i = 1; i < travelers; i++) await user.type(screen.getByLabelText('Full name (as on ID)', { selector: `#t${i}-name` }), `Guest ${i + 1}`)
   await cont(user)
   await screen.findByRole('heading', { name: 'Review and send your reservation' })
 }
@@ -55,8 +52,9 @@ describe('BookingWizardPage', () => {
     await fillUpToReview(user)
 
     // Review shows what will be sent.
-    expect(screen.getByText('Maria Santos', { selector: 'span' })).toBeInTheDocument()
-    expect(screen.getByText('Guest 2')).toBeInTheDocument()
+    expect(screen.getByText('Maria Santos', { selector: 'dd' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Lead traveler' })).toBeInTheDocument()
+    expect(screen.queryByText(/Traveler 2/)).not.toBeInTheDocument() // no per-traveler details
     expect(screen.getByTestId('summary-total')).toHaveTextContent('₱5,000')
 
     // Must agree to the policy first.
@@ -74,10 +72,6 @@ describe('BookingWizardPage', () => {
     expect(body).toEqual({
       scheduleId: 4,
       numTravelers: 2,
-      travelers: [
-        { fullName: 'Maria Santos', guestType: 'ADULT', nationality: 'Filipino' },
-        { fullName: 'Guest 2', guestType: 'ADULT', nationality: 'Filipino' },
-      ],
       contact: { name: 'Maria Santos', email: 'maria@example.com', phone: '0917 555 0101' },
     })
     expect(config.headers['Idempotency-Key']).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
@@ -118,7 +112,7 @@ describe('BookingWizardPage', () => {
     await screen.findByRole('heading', { name: 'Choose your departure date' })
     await cont(user)
     await cont(user)
-    await screen.findByRole('heading', { name: 'Your contact details' })
+    await screen.findByRole('heading', { name: 'Lead traveler details' })
     await cont(user)
     expect(await screen.findByText('Please enter your full name')).toBeInTheDocument()
     expect(screen.getByText('Please enter your email')).toBeInTheDocument()
@@ -128,7 +122,7 @@ describe('BookingWizardPage', () => {
     await cont(user)
     expect(await screen.findByText('Please enter a valid email')).toBeInTheDocument()
     expect(screen.getByText('Please enter a valid phone number')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Your contact details' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Lead traveler details' })).toBeInTheDocument()
   })
 
   it('goes back to the date step with fresh seats when the date filled up meanwhile', async () => {
@@ -165,7 +159,7 @@ describe('BookingWizardPage', () => {
     await fillUpToReview(user, { travelers: 1 })
     await user.click(screen.getByRole('checkbox', { name: /I agree/ }))
     await user.click(screen.getByRole('button', { name: 'Send reservation' }))
-    expect(await screen.findByRole('heading', { name: 'Your contact details' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Lead traveler details' })).toBeInTheDocument()
     expect(screen.getByText('Enter a valid email')).toBeInTheDocument()
   })
 
@@ -175,12 +169,12 @@ describe('BookingWizardPage', () => {
     await screen.findByRole('heading', { name: 'Choose your departure date' })
     await cont(user)
     await cont(user)
-    await user.type(await screen.findByLabelText('Full name'), 'Maria Santos')
+    await user.type(await screen.findByLabelText(/Lead traveler's full name/), 'Maria Santos')
     first.unmount()
 
     renderWizard(`/book/${SLUG}`)
-    expect(await screen.findByRole('heading', { name: 'Your contact details' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Full name')).toHaveValue('Maria Santos')
+    expect(await screen.findByRole('heading', { name: 'Lead traveler details' })).toBeInTheDocument()
+    expect(screen.getByLabelText(/Lead traveler's full name/)).toHaveValue('Maria Santos')
   })
 
   it('shows not found for an unknown tour', async () => {

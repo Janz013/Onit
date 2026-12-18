@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { CalendarDays, ChevronLeft, ChevronRight, Minus, Plus, ShieldCheck, Users } from 'lucide-react'
 import api from '../../lib/api'
 import Container from '../../components/ui/Container'
@@ -14,42 +14,37 @@ import NotFoundPage from '../public/NotFoundPage'
 import useApi from '../../hooks/useApi'
 import usePageTitle from '../../hooks/usePageTitle'
 import { formatDate, formatLongDate, formatTime, lines, peso } from '../../lib/format'
-import { todayYmd } from '../../lib/dates'
 import { EMAIL_RULES, PHONE_PATTERN } from '../../lib/formErrors'
-import { GUEST_TYPES } from '../../lib/bookingStatus'
-import { clearDraft, emptyTraveler, loadDraft, newIdempotencyKey, resizeTravelers, saveDraft } from '../../lib/bookingDraft'
+import { clearDraft, loadDraft, newIdempotencyKey, saveDraft } from '../../lib/bookingDraft'
 import { saveToken } from '../../lib/trackingToken'
 
-const STEPS = ['Date', 'Travelers', 'Contact', 'Traveler details', 'Review', 'Confirmation']
-const [DATE, COUNT, CONTACT, DETAILS, REVIEW] = [0, 1, 2, 3, 4]
+// Only the lead traveler's details are asked for; the others are just counted.
+const STEPS = ['Date', 'Travelers', 'Lead traveler', 'Review', 'Confirmation']
+const [DATE, COUNT, CONTACT, REVIEW] = [0, 1, 2, 3]
 
 const initialValues = () => ({
   scheduleId: null,
   numTravelers: 1,
   contact: { name: '', email: '', phone: '' },
-  leadIsContact: true,
-  travelers: [emptyTraveler()],
   specialRequests: '',
   agree: false,
 })
 
-/** "travelers[0].fullName" (express-validator) → "travelers.0.fullName" (react-hook-form). */
+/** "contact[name]"-style paths from the API → "contact.name" (react-hook-form). */
 const toFormPath = (field) => String(field).replace(/\[(\d+)\]/g, '.$1')
 
 function stepOfField(path) {
   if (path.startsWith('scheduleId')) return DATE
   if (path.startsWith('numTravelers')) return COUNT
-  if (path.startsWith('contact') || path.startsWith('specialRequests')) return CONTACT
-  if (path.startsWith('travelers')) return DETAILS
+  if (path.startsWith('contact') || path.startsWith('specialRequests') || path.startsWith('travelers')) return CONTACT
   return REVIEW
 }
 
 /** Which fields each step checks before moving on. */
-function fieldsOfStep(step, numTravelers) {
+function fieldsOfStep(step) {
   if (step === DATE) return ['scheduleId']
   if (step === COUNT) return ['numTravelers']
   if (step === CONTACT) return ['contact.name', 'contact.email', 'contact.phone', 'specialRequests']
-  if (step === DETAILS) return Array.from({ length: numTravelers }, (_, i) => `travelers.${i}`)
   return ['agree']
 }
 
@@ -168,11 +163,24 @@ function StepCount({ register, errors, min, max, value, setCount, schedule }) {
   )
 }
 
-function StepContact({ register, errors }) {
+function StepContact({ register, errors, numTravelers, requirements }) {
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-600">We send your confirmation and your private tracking link to this email. No account or password needed.</p>
-      <Field label="Full name" htmlFor="contact-name" error={errors.contact?.name?.message}>
+      <p className="text-sm text-slate-600">
+        We only need the details of the <strong>lead traveler</strong>
+        {numTravelers > 1 ? `, the person in charge of your group of ${numTravelers}` : ''}. We send the confirmation and your private tracking link to this email. No account or password needed.
+      </p>
+      {requirements.length > 0 && (
+        <div className="rounded-xl bg-brand-50 p-4 text-sm text-brand-900">
+          <p className="font-semibold">Travel requirements</p>
+          <ul className="mt-1 list-disc pl-5">
+            {requirements.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <Field label="Lead traveler's full name (as on ID)" htmlFor="contact-name" error={errors.contact?.name?.message}>
         <input id="contact-name" autoComplete="name" className={inputCls(errors.contact?.name)} aria-invalid={errors.contact?.name ? true : undefined} {...register('contact.name', { required: 'Please enter your full name', maxLength: { value: 200, message: 'Use 200 characters or fewer' }, validate: (v) => v.trim().length > 0 || 'Please enter your full name' })} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -186,74 +194,6 @@ function StepContact({ register, errors }) {
       <Field label="Special requests" htmlFor="specialRequests" optional error={errors.specialRequests?.message} hint="Hotel for pick-up, dietary needs, mobility assistance…">
         <textarea id="specialRequests" rows={3} className={inputCls(errors.specialRequests)} {...register('specialRequests', { maxLength: { value: 1000, message: 'Use 1000 characters or fewer' } })} />
       </Field>
-    </div>
-  )
-}
-
-function StepDetails({ fields, register, errors, leadIsContact, requirements }) {
-  const today = todayYmd()
-  return (
-    <div className="space-y-5">
-      {requirements.length > 0 && (
-        <div className="rounded-xl bg-brand-50 p-4 text-sm text-brand-900">
-          <p className="font-semibold">Travel requirements</p>
-          <ul className="mt-1 list-disc pl-5">
-            {requirements.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-        <input type="checkbox" className="h-4 w-4 accent-sea-600" {...register('leadIsContact')} /> I am also joining this tour (use my name for traveler 1)
-      </label>
-      {fields.map((f, i) => {
-        const e = errors.travelers?.[i] ?? {}
-        const id = (k) => `t${i}-${k}`
-        return (
-          <fieldset key={f.id} className="rounded-xl border border-slate-200 p-4">
-            <legend className="px-1 text-sm font-semibold text-brand-700">
-              Traveler {i + 1}
-              {i === 0 && ' (lead)'}
-            </legend>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <Field label="Full name (as on ID)" htmlFor={id('name')} error={e.fullName?.message}>
-                  <input
-                    id={id('name')}
-                    readOnly={i === 0 && leadIsContact}
-                    className={`${inputCls(e.fullName)} read-only:bg-slate-50`}
-                    aria-invalid={e.fullName ? true : undefined}
-                    {...register(`travelers.${i}.fullName`, { required: 'Please enter the traveler’s full name', maxLength: { value: 200, message: 'Use 200 characters or fewer' }, validate: (v) => v.trim().length > 0 || 'Please enter the traveler’s full name' })}
-                  />
-                </Field>
-              </div>
-              <Field label="Guest type" htmlFor={id('type')}>
-                <select id={id('type')} className={inputCls(false)} {...register(`travelers.${i}.guestType`)}>
-                  {GUEST_TYPES.map((g) => (
-                    <option key={g.value} value={g.value}>
-                      {g.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Birth date" htmlFor={id('birth')} optional error={e.birthDate?.message}>
-                <input id={id('birth')} type="date" max={today} className={inputCls(e.birthDate)} aria-invalid={e.birthDate ? true : undefined} {...register(`travelers.${i}.birthDate`, { validate: (v) => !v || v <= today || 'Birth date cannot be in the future' })} />
-              </Field>
-              <Field label="Nationality" htmlFor={id('nat')} optional error={e.nationality?.message}>
-                <input id={id('nat')} className={inputCls(e.nationality)} {...register(`travelers.${i}.nationality`, { maxLength: { value: 100, message: 'Use 100 characters or fewer' } })} />
-              </Field>
-              <Field label="Sex" htmlFor={id('gender')} optional>
-                <select id={id('gender')} className={inputCls(false)} {...register(`travelers.${i}.gender`)}>
-                  <option value="">Prefer not to say</option>
-                  <option value="Female">Female</option>
-                  <option value="Male">Male</option>
-                </select>
-              </Field>
-            </div>
-          </fieldset>
-        )
-      })}
     </div>
   )
 }
@@ -298,27 +238,13 @@ function StepReview({ values, tour, schedule, register, errors, goTo }) {
           </Row>
         </dl>
       </ReviewSection>
-      <ReviewSection title="Contact" step={CONTACT} goTo={goTo}>
+      <ReviewSection title="Lead traveler" step={CONTACT} goTo={goTo}>
         <dl className="divide-y divide-slate-100">
           <Row label="Name">{values.contact.name}</Row>
           <Row label="Email">{values.contact.email}</Row>
           <Row label="Mobile">{values.contact.phone}</Row>
           {values.specialRequests?.trim() && <Row label="Special requests">{values.specialRequests}</Row>}
         </dl>
-      </ReviewSection>
-      <ReviewSection title="Travelers" step={DETAILS} goTo={goTo}>
-        <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
-          {values.travelers.slice(0, values.numTravelers).map((t, i) => (
-            <li key={i}>
-              <span className="font-medium">{t.fullName}</span>{' '}
-              <span className="text-slate-500">
-                · {GUEST_TYPES.find((g) => g.value === t.guestType)?.label}
-                {t.birthDate && ` · born ${formatDate(t.birthDate)}`}
-                {t.nationality && ` · ${t.nationality}`}
-              </span>
-            </li>
-          ))}
-        </ol>
       </ReviewSection>
       <CancellationPolicy cutoffDays={tour.cancellationCutoffDays} />
       <div>
@@ -339,8 +265,7 @@ function StepReview({ values, tour, schedule, register, errors, goTo }) {
 const STEP_TITLES = {
   [DATE]: 'Choose your departure date',
   [COUNT]: 'How many are travelling?',
-  [CONTACT]: 'Your contact details',
-  [DETAILS]: 'Who is travelling?',
+  [CONTACT]: 'Lead traveler details',
   [REVIEW]: 'Review and send your reservation',
 }
 
@@ -365,7 +290,6 @@ export default function BookingWizardPage() {
   })
   const { register, control, handleSubmit, trigger, setValue, getValues, setError, clearErrors, formState } = form
   const { errors, isSubmitting } = formState
-  const { fields, replace } = useFieldArray({ control, name: 'travelers' })
   const values = useWatch({ control })
 
   const schedules = useMemo(() => tour?.schedules ?? [], [tour])
@@ -382,13 +306,6 @@ export default function BookingWizardPage() {
     delete rest.agree
     saveDraft(slug, { values: rest, step, idempotencyKey })
   }, [values, step, slug, tour, idempotencyKey])
-
-  // Keep traveler 1's name in step with the contact name while "I am also joining" is ticked.
-  useEffect(() => {
-    if (values.leadIsContact && values.contact?.name !== undefined && values.travelers?.[0]?.fullName !== values.contact.name) {
-      setValue('travelers.0.fullName', values.contact.name, { shouldValidate: Boolean(formState.submitCount) })
-    }
-  }, [values.leadIsContact, values.contact?.name, values.travelers, setValue, formState.submitCount])
 
   // Move focus to the step heading for keyboard and screen reader users.
   useEffect(() => {
@@ -433,24 +350,16 @@ export default function BookingWizardPage() {
         return
       }
     }
-    const ok = await trigger(fieldsOfStep(step, getValues('numTravelers')))
+    const ok = await trigger(fieldsOfStep(step))
     if (!ok) return
-    if (step === COUNT) replace(resizeTravelers(getValues('travelers'), getValues('numTravelers')))
     goTo(step + 1)
   }
 
   const onSubmit = async (v) => {
-    const travelers = v.travelers.slice(0, v.numTravelers).map((t, i) => ({
-      fullName: (i === 0 && v.leadIsContact ? v.contact.name : t.fullName).trim(),
-      guestType: t.guestType || 'ADULT',
-      ...(t.birthDate && { birthDate: t.birthDate }),
-      ...(t.nationality?.trim() && { nationality: t.nationality.trim() }),
-      ...(t.gender && { gender: t.gender }),
-    }))
     const body = {
       scheduleId: v.scheduleId,
       numTravelers: v.numTravelers,
-      travelers,
+      // The lead traveler is the person booking; the API creates them from the contact name.
       contact: { name: v.contact.name.trim(), email: v.contact.email.trim(), phone: v.contact.phone.trim() },
       ...(v.specialRequests?.trim() && { specialRequests: v.specialRequests.trim() }),
     }
@@ -531,8 +440,7 @@ export default function BookingWizardPage() {
 
             {step === DATE && <StepDate schedules={schedules} errors={errors} selectedId={values.scheduleId} onPick={pickSchedule} />}
             {step === COUNT && <StepCount register={register} errors={errors} min={minTravelers} max={maxTravelers} value={values.numTravelers} setCount={setCount} schedule={schedule} />}
-            {step === CONTACT && <StepContact register={register} errors={errors} />}
-            {step === DETAILS && <StepDetails fields={fields} register={register} errors={errors} leadIsContact={values.leadIsContact} requirements={requirements} />}
+            {step === CONTACT && <StepContact register={register} errors={errors} numTravelers={values.numTravelers || 1} requirements={requirements} />}
             {step === REVIEW && <StepReview values={values} tour={tour} schedule={schedule} register={register} errors={errors} goTo={goTo} />}
 
             <div className="mt-8 flex items-center justify-between gap-3 border-t border-slate-100 pt-6">

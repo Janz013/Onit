@@ -8,7 +8,8 @@ const create = [
   header('idempotency-key').isString().trim().matches(/^[A-Za-z0-9_-]{8,64}$/).withMessage('Missing or invalid Idempotency-Key header'),
   body('scheduleId').isInt({ min: 1 }).withMessage('Please choose a schedule').toInt(),
   body('numTravelers').isInt({ min: 1, max: 50 }).withMessage('Number of travelers must be between 1 and 50').toInt(),
-  body('travelers').isArray({ min: 1, max: 50 }).withMessage('Please enter the traveler details'),
+  // Only the lead traveler's details are needed; when `travelers` is left out the lead is the contact person.
+  body('travelers').optional().isArray({ min: 1, max: 50 }).withMessage('Traveler details must be a list'),
   body('travelers.*.fullName').isString().trim().notEmpty().withMessage('Traveler name is required').bail().isLength({ max: 200 }),
   body('travelers.*.guestType').optional().isIn(['ADULT', 'CHILD', 'INFANT']),
   c.dateYmd('travelers.*.birthDate', 'Birth date').optional({ values: 'falsy' }),

@@ -115,7 +115,8 @@ async function insertBooking({ input, contact, idempotencyKey, guestTokenHash })
         guestAccessTokenHash: guestTokenHash,
         idempotencyKey,
         guests: {
-          create: input.travelers.map((t, i) => ({
+          // Only the lead traveler is required: by default the person who booked.
+          create: (input.travelers?.length ? input.travelers : [{ fullName: contact.name }]).map((t, i) => ({
             fullName: t.fullName,
             guestType: t.guestType ?? 'ADULT',
             birthDate: t.birthDate ? new Date(`${t.birthDate}T00:00:00.000Z`) : null,
@@ -135,8 +136,8 @@ async function insertBooking({ input, contact, idempotencyKey, guestTokenHash })
  * @returns {{ booking, guestToken?: string, duplicate: boolean }}
  */
 async function createBooking(input, { idempotencyKey }) {
-  if (input.travelers.length !== input.numTravelers) {
-    throw ApiError.unprocessable('Please enter the details of every traveler', [{ field: 'travelers', message: `Expected ${input.numTravelers} travelers` }]);
+  if (input.travelers && input.travelers.length > input.numTravelers) {
+    throw ApiError.unprocessable('More traveler details than travelers', [{ field: 'travelers', message: `At most ${input.numTravelers} travelers` }]);
   }
   const contact = resolveContact(input.contact);
 

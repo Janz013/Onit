@@ -222,10 +222,23 @@ describe('Reservations: integrity rules', () => {
     expect((await post(request(app), other, k)).status).toBe(409);
   });
 
-  test('missing Idempotency-Key, traveler count mismatch, too many travelers → 422', async () => {
+  test('only the lead traveler is needed: no list → lead is the contact person', async () => {
+    const sch = await newSchedule();
+    const body = bookingBody(sch, 4);
+    delete body.travelers;
+    const res = await post(request(app), body);
+    expect(res.status).toBe(201);
+    expect(res.body.data.booking.numTravelers).toBe(4);
+    expect(res.body.data.booking.travelers).toEqual([expect.objectContaining({ fullName: 'Juan Dela Cruz', isLead: true })]);
+    expect((await prisma.tourSchedule.findUnique({ where: { id: sch.id } })).reservedSlots).toBe(4);
+    const lead = await post(request(app), { ...bookingBody(sch, 2), travelers: [{ fullName: 'Maria Lead' }] });
+    expect(lead.body.data.booking.travelers.map((t) => t.fullName)).toEqual(['Maria Lead']);
+  });
+
+  test('missing Idempotency-Key, more traveler details than travelers, too many travelers → 422', async () => {
     const sch = await newSchedule();
     expect((await request(app).post('/api/bookings').send(bookingBody(sch, 1))).status).toBe(422);
-    expect((await post(request(app), { ...bookingBody(sch, 3), travelers: travelers(2) })).status).toBe(422);
+    expect((await post(request(app), { ...bookingBody(sch, 2), travelers: travelers(3) })).status).toBe(422);
     expect((await post(request(app), bookingBody(sch, 25))).status).toBe(422);
   });
 

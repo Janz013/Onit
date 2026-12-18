@@ -37,12 +37,3 @@ export function clearDraft(slug) {
     /* ignore */
   }
 }
-
-export const emptyTraveler = () => ({ fullName: '', guestType: 'ADULT', birthDate: '', nationality: 'Filipino', gender: '' })
-
-/** Resize the travelers list to `n`, keeping what was already typed. */
-export function resizeTravelers(list, n) {
-  const next = list.slice(0, n)
-  while (next.length < n) next.push(emptyTraveler())
-  return next
-}

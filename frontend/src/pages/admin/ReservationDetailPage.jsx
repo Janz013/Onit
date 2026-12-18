@@ -183,35 +183,46 @@ export default function ReservationDetailPage() {
             {b.specialRequests && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">Special requests: {b.specialRequests}</p>}
           </Panel>
 
-          <Panel title={`Travelers (${b.travelers?.length ?? 0})`} padded={false}>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-                  <tr>
-                    {['#', 'Full name', 'Type', 'Birth date', 'Sex', 'Nationality'].map((h) => (
-                      <th key={h} scope="col" className="px-4 py-2 font-semibold">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {b.travelers?.map((t, i) => (
-                    <tr key={t.id}>
-                      <td className="px-4 py-2 text-slate-500">{i + 1}</td>
-                      <td className="px-4 py-2 font-medium text-slate-800">
-                        {t.fullName} {t.isLead && <Badge tone="brand">Lead</Badge>}
-                      </td>
-                      <td className="px-4 py-2">{GUEST_TYPES.find((g) => g.value === t.guestType)?.label ?? t.guestType}</td>
-                      <td className="px-4 py-2">{t.birthDate ? formatDate(t.birthDate) : '—'}</td>
-                      <td className="px-4 py-2">{t.gender || '—'}</td>
-                      <td className="px-4 py-2">{t.nationality || '—'}</td>
+          {(b.travelers?.length ?? 0) < b.numTravelers ? (
+            <Panel title="Lead traveler">
+              <p className="font-medium text-slate-800">
+                {b.travelers?.find((t) => t.isLead)?.fullName ?? b.contactName} <Badge tone="brand">Lead</Badge>
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                Travelling with a group of {b.numTravelers}. Only the lead traveler's details are collected when booking; contact details are under “Booked by”.
+              </p>
+            </Panel>
+          ) : (
+            <Panel title={`Travelers (${b.travelers?.length ?? 0})`} padded={false}>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-left text-sm">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      {['#', 'Full name', 'Type', 'Birth date', 'Sex', 'Nationality'].map((h) => (
+                        <th key={h} scope="col" className="px-4 py-2 font-semibold">
+                          {h}
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {b.travelers?.map((t, i) => (
+                      <tr key={t.id}>
+                        <td className="px-4 py-2 text-slate-500">{i + 1}</td>
+                        <td className="px-4 py-2 font-medium text-slate-800">
+                          {t.fullName} {t.isLead && <Badge tone="brand">Lead</Badge>}
+                        </td>
+                        <td className="px-4 py-2">{GUEST_TYPES.find((g) => g.value === t.guestType)?.label ?? t.guestType}</td>
+                        <td className="px-4 py-2">{t.birthDate ? formatDate(t.birthDate) : '—'}</td>
+                        <td className="px-4 py-2">{t.gender || '—'}</td>
+                        <td className="px-4 py-2">{t.nationality || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          )}
 
           <Panel title="History">
             <ol className="space-y-3 border-l-2 border-slate-200 pl-4">

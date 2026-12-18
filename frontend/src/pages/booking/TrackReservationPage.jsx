@@ -319,15 +319,25 @@ export default function TrackReservationPage() {
                   <Users size={16} className="text-sea-600" aria-hidden /> {b.numTravelers} traveler{b.numTravelers === 1 ? '' : 's'}
                 </li>
               </ul>
-              <h3 className="mt-5 text-sm font-semibold text-slate-500">Travelers</h3>
-              <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
-                {(b.travelers ?? []).map((t) => (
-                  <li key={t.id}>
-                    <span className="font-medium">{t.fullName}</span>
-                    <span className="text-slate-500"> · {GUEST_TYPES.find((g) => g.value === t.guestType)?.label ?? t.guestType}</span>
-                  </li>
-                ))}
-              </ol>
+              {(b.travelers?.length ?? 0) < b.numTravelers ? (
+                // New reservations only record the lead traveler.
+                <p className="mt-5 text-sm">
+                  <span className="font-semibold text-slate-500">Lead traveler: </span>
+                  <span className="font-medium">{b.travelers?.find((t) => t.isLead)?.fullName ?? b.contactName}</span>
+                </p>
+              ) : (
+                <>
+                  <h3 className="mt-5 text-sm font-semibold text-slate-500">Travelers</h3>
+                  <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
+                    {(b.travelers ?? []).map((t) => (
+                      <li key={t.id}>
+                        <span className="font-medium">{t.fullName}</span>
+                        <span className="text-slate-500"> · {GUEST_TYPES.find((g) => g.value === t.guestType)?.label ?? t.guestType}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
               {b.specialRequests && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">Special requests: {b.specialRequests}</p>}
             </Card>
 

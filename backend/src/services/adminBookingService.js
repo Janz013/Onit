@@ -103,7 +103,8 @@ async function printSlip(id, res) {
     ['Booked on', b.createdAt.toLocaleString('en-PH', { timeZone: 'Asia/Manila' })],
     ['Special requests', b.specialRequests || '—'],
   ]);
-  doc.moveDown(0.6).font('Helvetica-Bold').fontSize(11).fillColor('#0e3d5c').text('Travelers');
+  const partial = b.guests.length < b.numTravelers;
+  doc.moveDown(0.6).font('Helvetica-Bold').fontSize(11).fillColor('#0e3d5c').text(partial ? `Lead traveler (${b.numTravelers} traveler(s) in total)` : 'Travelers');
   doc.moveDown(0.3);
   pdf.table(
     doc,
