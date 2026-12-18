@@ -23,7 +23,8 @@ export const tourCard = {
   rating: { average: 0, count: 0 },
 }
 
-const schedule = (id, date, extra = {}) => ({ id, departureDate: date, departureTime: '07:00', maxCapacity: 20, reservedSlots: 0, availableSlots: 20, isFull: false, status: 'OPEN', price: '2500.00', ...extra })
+// Public departures carry no seat counts: customers are never limited by capacity.
+const schedule = (id, date, extra = {}) => ({ id, departureDate: date, departureTime: '07:00', status: 'OPEN', price: '2500.00', ...extra })
 
 export const tourDetail = {
   ...tourCard,
@@ -37,7 +38,7 @@ export const tourDetail = {
   exclusions: [],
   itinerary: [{ dayNumber: 1, title: 'Puerto Princesa Underground River', description: 'Boat ride and cave tour.', meals: 'Lunch', accommodation: null }],
   reviews: [],
-  schedules: [schedule(2, '2026-12-16', { availableSlots: 0, reservedSlots: 20, isFull: true }), schedule(3, '2026-12-17', { availableSlots: 3, reservedSlots: 17 }), schedule(4, '2026-12-18')],
+  schedules: [schedule(2, '2026-12-16'), schedule(3, '2026-12-17'), schedule(4, '2026-12-18')],
 }
 
 export const destination = {

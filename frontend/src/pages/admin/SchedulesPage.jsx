@@ -88,8 +88,8 @@ function ScheduleForm({ tours, schedule, onClose, onSaved }) {
         <Field label="Pick-up time" htmlFor="s-time" optional error={e.departureTime?.message}>
           <input id="s-time" type="time" className={inputCls(e.departureTime)} {...register('departureTime', TIME_RULE)} />
         </Field>
-        <Field label="Seats" htmlFor="s-cap" error={e.maxCapacity?.message} hint={editing ? `${schedule.reservedSlots} already reserved` : undefined}>
-          <input id="s-cap" type="number" min={editing ? Math.max(1, schedule.reservedSlots) : 1} max={1000} className={inputCls(e.maxCapacity)} {...register('maxCapacity', { required: 'Enter the number of seats', min: { value: editing ? Math.max(1, schedule.reservedSlots) : 1, message: editing && schedule.reservedSlots ? `At least ${schedule.reservedSlots} (already reserved)` : 'At least 1' }, max: { value: 1000, message: 'At most 1000' } })} />
+        <Field label="Seats we can take" htmlFor="s-cap" error={e.maxCapacity?.message} hint={`Only for your planning: customers are never refused. Travelers above this are flagged so you can pass them to a partner agency.${editing ? ` ${schedule.reservedSlots} reserved so far.` : ''}`}>
+          <input id="s-cap" type="number" min={1} max={1000} className={inputCls(e.maxCapacity)} {...register('maxCapacity', { required: 'Enter the number of seats', min: { value: 1, message: 'At least 1' }, max: { value: 1000, message: 'At most 1000' } })} />
         </Field>
         <Field label="Price per person" htmlFor="s-price" optional error={e.priceOverride?.message} hint="Leave empty to use the tour's price.">
           <input id="s-price" inputMode="decimal" className={inputCls(e.priceOverride)} {...register('priceOverride', PRICE_RULE)} />
@@ -362,7 +362,7 @@ export default function SchedulesPage() {
                     <Link to={`/admin/reservations?scheduleId=${s.id}`} className="group block w-36" title="See reservations">
                       <span className="flex justify-between text-xs tabular-nums text-slate-600 group-hover:text-sea-700">
                         <span>{s.reservedSlots} reserved</span>
-                        <span>{s.availableSlots} left</span>
+                        {s.overCapacityBy > 0 ? <span className="font-semibold text-accent-700">{s.overCapacityBy} over: transfer</span> : <span>{s.availableSlots} left</span>}
                       </span>
                       <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden>
                         <span className={`block h-full rounded-full ${s.isFull ? 'bg-accent-500' : 'bg-sea-500'}`} style={{ width: `${pct}%` }} />
@@ -371,7 +371,7 @@ export default function SchedulesPage() {
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{s.priceOverride ? peso(s.priceOverride) : <span className="text-slate-400">Tour price</span>}</td>
                   <td className="px-4 py-3">
-                    <Badge tone={STATUS_TONE[s.status]}>{s.isFull && s.status === 'OPEN' ? 'Full' : titleCase(s.status)}</Badge>
+                    <Badge tone={STATUS_TONE[s.status]}>{s.overCapacityBy > 0 && s.status === 'OPEN' ? 'Over capacity' : s.isFull && s.status === 'OPEN' ? 'Full' : titleCase(s.status)}</Badge>
                   </td>
                   <td className="px-4 py-3 text-right">
                     <RowMenu

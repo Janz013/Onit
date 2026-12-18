@@ -107,13 +107,12 @@ describe('Schedules', () => {
     expect((await admin.post('/api/admin/schedules').send({ tourPackageId: t.body.data.id, departureDate: ymdOf(start), departureTime: '25:00', maxCapacity: 5 })).status).toBe(422);
   });
 
-  test('capacity cannot go below reserved seats; date of a booked schedule cannot move', async () => {
+  test('capacity is a planning number: it may be set below the reservations, which are then flagged; a booked date cannot move', async () => {
     const sch = await newSchedule({ capacity: 10 });
     await book(sch, 4);
     const low = await admin.patch(`/api/admin/schedules/${sch.id}`).send({ maxCapacity: 3 });
-    expect(low.status).toBe(409);
-    expect(low.body.message).toMatch(/4 seat/);
-    expect((await admin.patch(`/api/admin/schedules/${sch.id}`).send({ maxCapacity: 4 })).body.data.availableSlots).toBe(0);
+    expect(low.status).toBe(200);
+    expect(low.body.data).toMatchObject({ maxCapacity: 3, reservedSlots: 4, availableSlots: 0, overCapacityBy: 1 });
     expect((await admin.patch(`/api/admin/schedules/${sch.id}`).send({ departureDate: ymdOf(addDays(today(), 20)) })).status).toBe(409);
   });
 

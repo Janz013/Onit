@@ -59,7 +59,7 @@ function Filters({ sp, update, destinations, categories, onClose }) {
       </fieldset>
       <label className="flex items-center gap-2 text-sm text-slate-700">
         <input type="checkbox" className="h-4 w-4 rounded accent-sea-600" checked={sp.get('available') === 'true'} onChange={(e) => update({ available: e.target.checked ? 'true' : '' })} />
-        Only tours with open seats
+        Only tours with upcoming dates
       </label>
     </div>
   )

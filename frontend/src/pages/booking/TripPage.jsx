@@ -43,7 +43,7 @@ function useFreshTours(items) {
 
 function TripItem({ item, live, problem, error, meetingPoint }) {
   const price = live?.price ?? item.price
-  const max = Math.max(item.minTravelers, Math.min(item.maxTravelers, live?.availableSlots ?? item.maxTravelers))
+  const max = Math.max(item.minTravelers, item.maxTravelers)
   const set = (n) => updateTripItem(item.scheduleId, { numTravelers: Math.min(max, Math.max(item.minTravelers, n)) })
   const message = error || problem
   return (
@@ -129,8 +129,6 @@ export default function TripPage() {
     if (!tour) return null // still loading, or could not check: the server checks again
     const live = liveOf(i)
     if (!live) return 'This date is no longer open. Please remove it and pick another date.'
-    if (live.isFull) return 'This date is now fully booked. Please remove it and pick another date.'
-    if (live.availableSlots < i.numTravelers) return `Only ${live.availableSlots} seat${live.availableSlots === 1 ? '' : 's'} left on this date.`
     return null
   }
   const total = items.reduce((sum, i) => sum + Number(liveOf(i)?.price ?? i.price) * i.numTravelers, 0)

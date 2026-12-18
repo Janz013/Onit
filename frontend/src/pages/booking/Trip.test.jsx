@@ -45,7 +45,7 @@ describe('Adding tours to a trip', () => {
     renderAt(`/tours/${SLUG}`, <Route path="/tours/:slug" element={<TourDetailPage />} />)
     const card = (await screen.findAllByRole('radiogroup', { name: 'Departure dates' }))[0].closest('div.rounded-2xl')
     await user.click(within(card).getByRole('button', { name: /Add to my trip/ }))
-    expect(getTrip()).toEqual([expect.objectContaining({ scheduleId: 3, slug: SLUG, numTravelers: 1, price: '2500.00' })])
+    expect(getTrip()).toEqual([expect.objectContaining({ scheduleId: 2, slug: SLUG, numTravelers: 1, price: '2500.00' })])
     expect(within(card).getByRole('link', { name: /In your trip · View my trip \(1\)/ })).toHaveAttribute('href', '/trip')
   })
 })
@@ -81,9 +81,9 @@ describe('TripPage', () => {
     expect(getTrip()).toEqual([])
   })
 
-  it('caps travelers at the seats left and lets a tour be removed', async () => {
+  it('caps travelers at the per-reservation limit and lets a tour be removed', async () => {
     const user = userEvent.setup()
-    addToTrip(tripItemFrom(tourDetail, sched(3), 1)) // 3 seats left
+    addToTrip(tripItemFrom({ ...tourDetail, maxTravelersPerBooking: 3 }, sched(3), 1))
     addToTrip(tripItemFrom(tourDetail, sched(4), 1))
     openTrip()
     await screen.findByTestId('trip-total')
@@ -97,11 +97,11 @@ describe('TripPage', () => {
     expect(screen.getByRole('button', { name: 'Send 1 reservation' })).toBeInTheDocument()
   })
 
-  it('marks a date that filled up since it was added, and does not send', async () => {
+  it('marks a date that closed since it was added, and does not send', async () => {
     const user = userEvent.setup()
-    addToTrip(tripItemFrom(tourDetail, { ...sched(3), id: 2 }, 1)) // schedule 2 is now full
+    addToTrip(tripItemFrom(tourDetail, { ...sched(3), id: 99 }, 1)) // no longer in the open dates
     openTrip()
-    expect(await screen.findByText(/This date is now fully booked/)).toBeInTheDocument()
+    expect(await screen.findByText(/This date is no longer open/)).toBeInTheDocument()
     await fillLead(user)
     await user.click(screen.getByRole('button', { name: 'Send 1 reservation' }))
     expect(await screen.findByText('Please fix the tours marked in red first.')).toBeInTheDocument()

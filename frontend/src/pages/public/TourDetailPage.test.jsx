@@ -39,15 +39,15 @@ describe('TourDetailPage', () => {
     await waitFor(() => expect(document.title).toMatch(/^Underground River Tour \|/))
   })
 
-  it('disables full departures and preselects the first open one', async () => {
+  it('shows every departure with its pick-up time, no seat counts, and preselects the first', async () => {
     renderTour()
     await screen.findByRole('heading', { level: 1 })
     const card = within(bookingCard())
     const radios = card.getAllByRole('radio')
-    expect(radios[0]).toBeDisabled()
-    expect(radios[0]).toHaveTextContent('Fully booked')
-    expect(radios[1]).toHaveAttribute('aria-checked', 'true')
-    expect(radios[1]).toHaveTextContent('3 seats left')
+    radios.forEach((r) => expect(r).toBeEnabled())
+    expect(radios[0]).toHaveAttribute('aria-checked', 'true')
+    expect(radios[0]).toHaveTextContent('Pick-up 7:00 AM')
+    expect(card.queryByText(/seats? left|fully booked/i)).not.toBeInTheDocument()
   })
 
   it('continues to the booking wizard with the chosen schedule', async () => {

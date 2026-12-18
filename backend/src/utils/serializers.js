@@ -26,6 +26,20 @@ function user(u) {
 
 const userRef = (u) => (u ? { id: u.id, name: fullName(u), email: u.email } : null);
 
+/** A departure as customers see it: no capacity or seat counts. */
+function publicSchedule(s) {
+  if (!s) return null;
+  return {
+    id: s.id,
+    tourPackageId: s.tourPackageId,
+    departureDate: ymdOf(s.departureDate),
+    returnDate: ymdOf(s.returnDate),
+    departureTime: s.departureTime,
+    status: s.status,
+  };
+}
+
+/** A departure for staff: maxCapacity is the agency's own planned capacity; reservations may go over it. */
 function schedule(s, { includeInternal = false } = {}) {
   if (!s) return null;
   const available = Math.max(0, s.maxCapacity - s.reservedSlots);
@@ -39,6 +53,7 @@ function schedule(s, { includeInternal = false } = {}) {
     reservedSlots: s.reservedSlots,
     availableSlots: available,
     isFull: available === 0,
+    overCapacityBy: Math.max(0, s.reservedSlots - s.maxCapacity),
     priceOverride: money(s.priceOverride),
     status: s.status,
     notes: s.notes,
@@ -285,6 +300,7 @@ module.exports = {
   user,
   userRef,
   schedule,
+  publicSchedule,
   image,
   destination,
   category,

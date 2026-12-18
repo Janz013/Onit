@@ -12,7 +12,7 @@ import useApi from '../../hooks/useApi'
 import usePageTitle from '../../hooks/usePageTitle'
 
 const STEPS = [
-  { icon: Search, title: 'Choose a tour', text: 'Browse our packages and pick a departure date with open seats.' },
+  { icon: Search, title: 'Choose a tour', text: 'Browse our packages and pick the departure date that suits you.' },
   { icon: ClipboardList, title: 'Reserve online', text: 'Enter your traveler details. No payment is taken on the website.' },
   { icon: CalendarCheck, title: 'We confirm', text: 'Our team reviews your reservation and emails you the confirmation.' },
   { icon: Wallet, title: 'Pay us directly', text: 'Pay by cash, GCash, Maya or bank transfer, then enjoy your trip.' },

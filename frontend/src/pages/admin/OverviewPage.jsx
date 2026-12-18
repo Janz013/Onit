@@ -123,7 +123,7 @@ export default function OverviewPage() {
                     </span>
                     <span className="text-right text-xs tabular-nums text-slate-600">
                       <span className="block font-semibold text-brand-700">{s.reservedSlots} booked</span>
-                      {s.availableSlots} left
+                      {s.overCapacityBy > 0 ? <span className="font-semibold text-accent-700">{s.overCapacityBy} over</span> : `${s.availableSlots} left`}
                     </span>
                   </Link>
                 </li>

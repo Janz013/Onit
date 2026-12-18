@@ -168,28 +168,30 @@ describe('Reservation tracking (reference + private link)', () => {
 });
 
 describe('Reservations: integrity rules', () => {
-  test('NO OVERBOOKING: 12 simultaneous 1-seat requests on a 5-seat schedule → exactly 5 succeed', async () => {
+  test('NO SEAT LIMIT: 12 simultaneous 1-seat requests on a 5-seat schedule all succeed and are all counted', async () => {
+    // Extra travelers are passed to a partner agency by staff; customers are never refused for capacity.
     const sch = await newSchedule({ capacity: 5 });
     const results = await Promise.all(Array.from({ length: 12 }, () => post(request(app), bookingBody(sch, 1))));
-    const codes = results.map((r) => r.status);
-    expect(codes.filter((c) => c === 201)).toHaveLength(5);
-    expect(codes.filter((c) => c === 409)).toHaveLength(7);
-    // Losers are told the real (latest) number of seats, not a stale snapshot from their transaction.
-    for (const r of results.filter((x) => x.status === 409)) {
-      expect(r.body.message).toBe('This date is fully booked');
-      expect(r.body.errors).toEqual({ availableSlots: 0 });
-    }
+    expect(results.map((r) => r.status)).toEqual(Array(12).fill(201));
     const fresh = await prisma.tourSchedule.findUnique({ where: { id: sch.id } });
-    expect(fresh.reservedSlots).toBe(5);
-    expect(await prisma.booking.count({ where: { scheduleId: sch.id } })).toBe(5);
+    expect(fresh.reservedSlots).toBe(12); // no lost updates under concurrency
+    expect(await prisma.booking.count({ where: { scheduleId: sch.id } })).toBe(12);
   });
 
-  test('asking for more seats than left → 409 with the number left', async () => {
+  test('customers never see seat counts on the public calendar', async () => {
     const sch = await newSchedule({ capacity: 3 });
     await post(request(app), bookingBody(sch, 2));
-    const res = await post(request(app), bookingBody(sch, 2));
+    const t = (await request(app).get('/api/tours/underground-river-tour')).body.data;
+    const s = t.schedules.find((x) => x.id === sch.id);
+    expect(s).toBeTruthy();
+    for (const k of ['maxCapacity', 'reservedSlots', 'availableSlots', 'isFull']) expect(s).not.toHaveProperty(k);
+  });
+
+  test('a closed date refuses new reservations', async () => {
+    const sch = await newSchedule();
+    await prisma.tourSchedule.update({ where: { id: sch.id }, data: { status: 'CLOSED' } });
+    const res = await post(request(app), bookingBody(sch, 1));
     expect(res.status).toBe(409);
-    expect(res.body.message).toMatch(/Only 1 slot/);
   });
 
   test('DUPLICATE SUBMISSION: same Idempotency-Key returns the same booking, seats counted once', async () => {

@@ -56,8 +56,7 @@ function Gallery({ tour }) {
 export function BookingCard({ tour }) {
   const navigate = useNavigate()
   const schedules = useMemo(() => tour.schedules ?? [], [tour.schedules])
-  const firstOpen = schedules.find((s) => !s.isFull)
-  const [selectedId, setSelectedId] = useState(firstOpen?.id ?? null)
+  const [selectedId, setSelectedId] = useState(schedules[0]?.id ?? null)
   const [showAll, setShowAll] = useState(false)
   const selected = schedules.find((s) => s.id === selectedId)
   const visible = showAll ? schedules : schedules.slice(0, 8)
@@ -65,8 +64,7 @@ export function BookingCard({ tour }) {
   const inTrip = selected && trip.some((i) => i.scheduleId === selected.id)
   const tripFull = trip.length >= MAX_TRIP_TOURS && !inTrip
   const addSelected = () => {
-    const n = Math.min(Math.max(1, tour.minTravelers ?? 1), selected.availableSlots)
-    addToTrip(tripItemFrom(tour, selected, n))
+    addToTrip(tripItemFrom(tour, selected, Math.max(1, tour.minTravelers ?? 1)))
   }
 
   return (
@@ -91,16 +89,13 @@ export function BookingCard({ tour }) {
                       type="button"
                       role="radio"
                       aria-checked={isSel}
-                      disabled={s.isFull}
                       onClick={() => setSelectedId(s.id)}
-                      className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-60 ${
+                      className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition ${
                         isSel ? 'border-sea-500 bg-sea-50 ring-2 ring-sea-200' : 'border-slate-200 hover:border-sea-300'
                       }`}
                     >
                       <span className="block font-semibold text-brand-700">{formatDate(s.departureDate, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
-                      <span className={`block text-xs ${s.isFull ? 'text-accent-700' : s.availableSlots <= 5 ? 'text-amber-700' : 'text-slate-500'}`}>
-                        {s.isFull ? 'Fully booked' : `${s.availableSlots} seat${s.availableSlots === 1 ? '' : 's'} left`}
-                      </span>
+                      {s.departureTime && <span className="block text-xs text-slate-500">Pick-up {formatTime(s.departureTime)}</span>}
                     </button>
                   </li>
                 )

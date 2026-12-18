@@ -79,18 +79,18 @@ Tour detail → [Book] → 1 Schedule → 2 Travelers (count) → 3 Traveler det
 ### 3.1 `POST /api/bookings` (auth optional) runs in one Prisma transaction
 1. **Idempotency.** The client sends an `Idempotency-Key` (a UUID made once per wizard session). If a booking with that key already exists, the API returns that booking instead of creating another. This, plus a submit button that disables itself, prevents duplicate submissions.
 2. Load the schedule and package. Reject unless the schedule is `OPEN`, the package and destination are `ACTIVE`, the departure date is in the future, and the traveler count is within the package's min/max.
-3. **Atomic seat reservation** (race-safe, so it can't overbook):
+3. **Atomic traveler count** (race-safe, no lost updates). There is **no seat limit for customers**: when a departure has more travelers than the agency can take, staff pass the extra travelers to a partner (sister) agency.
    ```sql
    UPDATE tour_schedules SET reserved_slots = reserved_slots + :n
-    WHERE id = :id AND status = 'OPEN' AND reserved_slots + :n <= max_capacity;
+    WHERE id = :id AND status = 'OPEN';
    ```
-   If 0 rows are updated, the API returns **409 "Not enough available slots"**.
+   If 0 rows are updated (staff closed the date meanwhile), the API returns **409 "This schedule is no longer open for reservations"**.
 4. `unitPrice = schedule.priceOverride ?? package.price` and `total = unitPrice × travelers`. Both are computed on the server and stored as a snapshot. Client totals are ignored.
 5. Insert the booking with its reference (`OIP-YYMMDD-XXXXXX`, unique and retried on collision), its guests, and the first status-history row.
 6. Generate a 32-byte random tracking token. Store only its SHA-256 hash.
 7. Commit. **After** commit, email the traveler (with the private tracking link), email `ADMIN_NOTIFY_EMAILS`, and create in-app notifications for ADMIN and STAFF. A mail failure never rolls back a reservation.
 
-Seats are held from the moment of submission while the booking is `PENDING`, and stay held while it is `CONFIRMED`. They are released in a transaction on `REJECTED` and `CANCELLED`. Admins can't lower `max_capacity` below `reserved_slots`. Available slots are always `max_capacity − reserved_slots` (derived, never stored).
+Seats are held from the moment of submission while the booking is `PENDING`, and stay held while it is `CONFIRMED`. They are released in a transaction on `REJECTED` and `CANCELLED`. `max_capacity` is the agency's own planning number ("seats we can take"): customers never see it or any seat count, and reservations may go over it. Staff see `reserved_slots` against it in the admin, and departures above it are flagged **Over capacity** with the number to transfer (`overCapacityBy`). Staff stop bookings on a date by **closing** it.
 
 ### 3.2 Status machine
 ```

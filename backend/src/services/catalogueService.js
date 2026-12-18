@@ -10,11 +10,13 @@ const { today, ymdOf, dateOnly } = require('../utils/dates');
 /** Packages a visitor may see. */
 const visiblePackage = () => ({ status: 'ACTIVE', destination: { status: 'ACTIVE' }, category: { status: 'ACTIVE' } });
 
-/** Schedules that can still be booked: OPEN, in the future, with at least one free seat. */
+/**
+ * Schedules that can still be booked: OPEN and in the future. There is no seat limit for customers:
+ * when a departure has more travelers than the agency can take, staff pass them to a partner agency.
+ */
 const bookableSchedule = (extra = {}) => ({
   status: 'OPEN',
   departureDate: { gt: today() },
-  reservedSlots: { lt: prisma.tourSchedule.fields.maxCapacity },
   ...extra,
 });
 
@@ -97,7 +99,7 @@ async function getTour(slug) {
   };
 }
 
-/** Future OPEN schedules (including full ones, flagged isFull, so the calendar can show "sold out"). */
+/** Future OPEN schedules for the public calendar (no seat counts: customers are never limited by capacity). */
 async function upcomingSchedules(tourPackageId, { from, to, limit = 120 } = {}) {
   const rows = await prisma.tourSchedule.findMany({
     where: {
@@ -109,7 +111,7 @@ async function upcomingSchedules(tourPackageId, { from, to, limit = 120 } = {}) 
     take: limit,
   });
   const pkg = await prisma.tourPackage.findUnique({ where: { id: tourPackageId }, select: { price: true } });
-  return rows.map((r) => ({ ...s.schedule(r), price: (r.priceOverride ?? pkg.price).toFixed(2) }));
+  return rows.map((r) => ({ ...s.publicSchedule(r), price: (r.priceOverride ?? pkg.price).toFixed(2) }));
 }
 
 async function tourSchedules(slug, q) {

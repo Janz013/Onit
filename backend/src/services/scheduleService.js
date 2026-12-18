@@ -1,6 +1,6 @@
 /**
- * Departure schedules. Capacity changes use guarded UPDATEs so max_capacity can never drop below
- * the seats already reserved, even if a booking lands at the same moment.
+ * Departure schedules. max_capacity is the agency's planned capacity: customers are never refused
+ * because of it, and reserved_slots may go over it (staff pass extra travelers to a partner agency).
  */
 const prisma = require('../config/prisma');
 const ApiError = require('../utils/ApiError');
@@ -136,15 +136,8 @@ async function update(id, data, req) {
   }
 
   await prisma.$transaction(async (tx) => {
-    if (data.maxCapacity !== undefined && data.maxCapacity !== current.maxCapacity) {
-      const n = await tx.$executeRaw`
-        UPDATE tour_schedules SET max_capacity = ${data.maxCapacity}, updated_at = NOW(3)
-         WHERE id = ${id} AND reserved_slots <= ${data.maxCapacity}`;
-      if (n === 0) {
-        const fresh = await tx.tourSchedule.findUnique({ where: { id } });
-        throw ApiError.conflict(`Capacity cannot be lower than the ${fresh.reservedSlots} seat(s) already reserved`);
-      }
-    }
+    // Capacity is the agency's own planning number; reservations may go over it (extra travelers go to a partner agency).
+    if (data.maxCapacity !== undefined && data.maxCapacity !== current.maxCapacity) patch.maxCapacity = data.maxCapacity;
     if (Object.keys(patch).length) await tx.tourSchedule.update({ where: { id }, data: patch });
   });
   await activity.log(req, 'SCHEDULE_UPDATED', 'TourSchedule', id, { ...data });

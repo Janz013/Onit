@@ -99,7 +99,7 @@ function StepDate({ schedules, errors, selectedId, onPick }) {
             return (
               <label
                 key={s.id}
-                className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition has-[:disabled]:cursor-not-allowed has-[:disabled]:bg-slate-50 has-[:disabled]:opacity-60 ${
+                className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition ${
                   checked ? 'border-sea-500 bg-sea-50 ring-2 ring-sea-200' : 'border-slate-200 hover:border-sea-300'
                 }`}
               >
@@ -109,11 +109,8 @@ function StepDate({ schedules, errors, selectedId, onPick }) {
                     {s.departureTime && `Pick-up from ${formatTime(s.departureTime)} · `}
                     {peso(s.price)} per person
                   </span>
-                  <span className={`block text-xs font-medium ${s.isFull ? 'text-accent-700' : s.availableSlots <= 5 ? 'text-amber-700' : 'text-sea-700'}`}>
-                    {s.isFull ? 'Fully booked' : `${s.availableSlots} seat${s.availableSlots === 1 ? '' : 's'} left`}
-                  </span>
                 </span>
-                <input type="radio" name="scheduleId" value={s.id} disabled={s.isFull} checked={checked} className="h-5 w-5 accent-sea-600" onChange={() => onPick(s.id)} />
+                <input type="radio" name="scheduleId" value={s.id} checked={checked} className="h-5 w-5 accent-sea-600" onChange={() => onPick(s.id)} />
               </label>
             )
           })}
@@ -128,7 +125,7 @@ function StepDate({ schedules, errors, selectedId, onPick }) {
   )
 }
 
-function StepCount({ register, errors, min, max, value, setCount, schedule }) {
+function StepCount({ register, errors, min, max, value, setCount }) {
   return (
     <div>
       <Field label="How many travelers?" htmlFor="numTravelers" error={errors.numTravelers?.message} hint={`Between ${min} and ${max} per reservation.`}>
@@ -150,7 +147,7 @@ function StepCount({ register, errors, min, max, value, setCount, schedule }) {
               validate: (v) => {
                 if (!Number.isInteger(v)) return 'Please enter a whole number'
                 if (v < min) return `This tour needs at least ${min} traveler${min === 1 ? '' : 's'}`
-                if (v > max) return schedule && v > schedule.availableSlots ? `Only ${schedule.availableSlots} seat${schedule.availableSlots === 1 ? '' : 's'} left on this date` : `At most ${max} travelers per reservation`
+                if (v > max) return `At most ${max} travelers per reservation. For a bigger group, make another reservation or contact us.`
                 return true
               },
             })}
@@ -301,9 +298,9 @@ export default function BookingWizardPage() {
   const schedules = useMemo(() => tour?.schedules ?? [], [tour])
   const schedule = schedules.find((s) => s.id === values.scheduleId) ?? null
   const minTravelers = Math.max(1, tour?.minTravelers ?? 1)
-  // A restored draft may point at a date that has since filled up or closed: start again from the date.
-  const step = stepState > DATE && (!schedule || schedule.isFull) && tour ? DATE : stepState
-  const maxTravelers = Math.max(minTravelers, Math.min(tour?.maxTravelersPerBooking ?? 50, 50, schedule?.availableSlots ?? 50))
+  // A restored draft may point at a date that has since closed: start again from the date.
+  const step = stepState > DATE && !schedule && tour ? DATE : stepState
+  const maxTravelers = Math.max(minTravelers, Math.min(tour?.maxTravelersPerBooking ?? 50, 50))
 
   // Save progress (this tab only) so a refresh does not lose what was typed.
   useEffect(() => {
@@ -341,8 +338,6 @@ export default function BookingWizardPage() {
 
   const pickSchedule = (id) => {
     setValue('scheduleId', id, { shouldValidate: true })
-    const s = schedules.find((x) => x.id === id)
-    if (s && getValues('numTravelers') > s.availableSlots) setValue('numTravelers', Math.max(minTravelers, s.availableSlots))
   }
 
   const setCount = (n) => setValue('numTravelers', Math.min(maxTravelers, Math.max(minTravelers, n)), { shouldValidate: true })
@@ -351,8 +346,8 @@ export default function BookingWizardPage() {
     clearErrors('root')
     if (step === DATE) {
       const s = schedules.find((x) => x.id === getValues('scheduleId'))
-      if (!s || s.isFull) {
-        setError('scheduleId', { type: 'manual', message: s?.isFull ? 'This date is fully booked. Please choose another date.' : 'Please choose a departure date' })
+      if (!s) {
+        setError('scheduleId', { type: 'manual', message: 'Please choose a departure date' })
         return
       }
     }
@@ -407,10 +402,10 @@ export default function BookingWizardPage() {
       return
     }
     if (err.status === 409 || err.status === 404) {
-      // Seats ran out, the date closed or passed. Show fresh availability and go back to the date step.
+      // The date closed or passed meanwhile. Show the fresh dates and go back to the date step.
       reload()
       setStep(DATE)
-      const advice = /please/i.test(err.message) ? '' : '. Please choose another date or fewer travelers.'
+      const advice = /please/i.test(err.message) ? '' : '. Please choose another date.'
       setError('root', { type: 'server', message: `${err.message}${advice}` })
       return
     }
@@ -446,7 +441,7 @@ export default function BookingWizardPage() {
             </div>
 
             {step === DATE && <StepDate schedules={schedules} errors={errors} selectedId={values.scheduleId} onPick={pickSchedule} />}
-            {step === COUNT && <StepCount register={register} errors={errors} min={minTravelers} max={maxTravelers} value={values.numTravelers} setCount={setCount} schedule={schedule} />}
+            {step === COUNT && <StepCount register={register} errors={errors} min={minTravelers} max={maxTravelers} value={values.numTravelers} setCount={setCount} />}
             {step === CONTACT && <StepContact register={register} errors={errors} numTravelers={values.numTravelers || 1} requirements={requirements} meetingPoint={tour.meetingPoint} />}
             {step === REVIEW && <StepReview values={values} tour={tour} schedule={schedule} register={register} errors={errors} goTo={goTo} />}
 

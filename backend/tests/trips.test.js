@@ -48,14 +48,15 @@ describe('Trips: several tours in one checkout', () => {
     }
   });
 
-  test('all or nothing: if one date cannot take the group, nothing is booked and that tour is named', async () => {
+  test('all or nothing: if one date cannot be booked, nothing is booked and that tour is named', async () => {
     const a = await newSchedule({ daysAhead: 15 });
     const full = await newSchedule({ daysAhead: 16, capacity: 1 });
+    await prisma.tourSchedule.update({ where: { id: full.id }, data: { status: 'CLOSED' } });
     const before = await prisma.trip.count();
     const res = await postTrip({ items: [{ scheduleId: a.id, numTravelers: 2 }, { scheduleId: full.id, numTravelers: 2 }] });
     expect(res.status).toBe(409);
-    expect(res.body.message).toMatch(/^Underground River Tour on .+: Only 1 slot\(s\) left on this date$/);
-    expect(res.body.errors).toEqual([{ field: 'items[1]', message: 'Only 1 slot(s) left on this date', availableSlots: 1 }]);
+    expect(res.body.message).toMatch(/^Underground River Tour on .+: This schedule is no longer open for reservations$/);
+    expect(res.body.errors).toEqual([{ field: 'items[1]', message: 'This schedule is no longer open for reservations' }]);
     expect(await seats(a.id)).toBe(0); // the first tour's seats were rolled back too
     expect(await prisma.trip.count()).toBe(before);
     expect(await prisma.booking.count({ where: { scheduleId: { in: [a.id, full.id] } } })).toBe(0);

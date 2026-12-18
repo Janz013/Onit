@@ -80,33 +80,28 @@ describe('BookingWizardPage', () => {
     expect(loadDraft(SLUG)).toBeNull()
   })
 
-  it('blocks fully booked dates and caps travelers at the seats left', async () => {
+  it('every open date can be picked; travelers are limited only per reservation', async () => {
     const user = userEvent.setup()
     renderWizard(`/book/${SLUG}`)
     await screen.findByRole('heading', { name: 'Choose your departure date' })
-    expect(screen.getAllByRole('radio')[0]).toBeDisabled() // schedule 2 is full
+    screen.getAllByRole('radio').forEach((r) => expect(r).toBeEnabled())
+    expect(screen.queryByText(/seats? left|fully booked/i)).not.toBeInTheDocument()
     await cont(user)
     expect(await screen.findByText('Please choose a departure date')).toBeInTheDocument()
 
-    await user.click(screen.getAllByRole('radio')[1]) // schedule 3: 3 seats left
+    await user.click(screen.getAllByRole('radio')[0])
     await cont(user)
     await screen.findByRole('heading', { name: 'How many are travelling?' })
-    const add = screen.getByRole('button', { name: 'Add a traveler' })
-    await user.click(add)
-    await user.click(add)
-    expect(screen.getByLabelText('How many travelers?')).toHaveValue(3)
-    expect(add).toBeDisabled()
-    // The seat count is not shown on this step any more, only the per-reservation limit.
-    expect(screen.queryByText(/seats? left/)).not.toBeInTheDocument()
-    expect(screen.getByText('Between 1 and 3 per reservation.')).toBeInTheDocument()
-
-    // Typing more than the seats left is refused too.
+    expect(screen.getByText('Between 1 and 20 per reservation.')).toBeInTheDocument()
     const input = screen.getByLabelText('How many travelers?')
     await user.clear(input)
-    await user.type(input, '5')
+    await user.type(input, '25')
     await cont(user)
-    expect(await screen.findByText('Only 3 seats left on this date')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'How many are travelling?' })).toBeInTheDocument()
+    expect(await screen.findByText(/At most 20 travelers per reservation/)).toBeInTheDocument()
+    await user.clear(input)
+    await user.type(input, '20')
+    await cont(user)
+    expect(await screen.findByRole('heading', { name: 'Lead traveler details' })).toBeInTheDocument()
   })
 
   it('sends the meeting place the customer typed', async () => {
@@ -151,16 +146,16 @@ describe('BookingWizardPage', () => {
     expect(screen.getByRole('heading', { name: 'Lead traveler details' })).toBeInTheDocument()
   })
 
-  it('goes back to the date step with fresh seats when the date filled up meanwhile', async () => {
+  it('goes back to the date step with fresh dates when the date closed meanwhile', async () => {
     const user = userEvent.setup()
-    api.post.mockRejectedValue(apiError(409, 'Only 1 slot(s) left on this date', { availableSlots: 1 }))
+    api.post.mockRejectedValue(apiError(409, 'This schedule is no longer open for reservations'))
     renderWizard()
     await fillUpToReview(user)
     const getsBefore = api.get.mock.calls.length
     await user.click(screen.getByRole('checkbox', { name: /I agree/ }))
     await user.click(screen.getByRole('button', { name: 'Send reservation' }))
     expect(await screen.findByRole('heading', { name: 'Choose your departure date' })).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('Only 1 slot(s) left on this date. Please choose another date or fewer travelers.')
+    expect(screen.getByRole('alert')).toHaveTextContent('This schedule is no longer open for reservations. Please choose another date.')
     expect(api.get.mock.calls.length).toBeGreaterThan(getsBefore)
   })
 

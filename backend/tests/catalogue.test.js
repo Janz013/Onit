@@ -31,7 +31,7 @@ describe('Public catalogue', () => {
     expect(res.status).toBe(422);
   });
 
-  test('tour detail has gallery, inclusions, itinerary, requirements, schedules with available slots', async () => {
+  test('tour detail has gallery, inclusions, itinerary, requirements, schedules without seat counts', async () => {
     const res = await request(app).get('/api/tours/underground-river-tour');
     expect(res.status).toBe(200);
     const t = res.body.data;
@@ -40,7 +40,8 @@ describe('Public catalogue', () => {
     expect(t.itinerary[0].dayNumber).toBe(1);
     expect(t.travelRequirements).toMatch(/valid ID/);
     expect(t.schedules.length).toBeGreaterThan(0);
-    expect(t.schedules[0]).toMatchObject({ availableSlots: expect.any(Number), maxCapacity: expect.any(Number), price: '2500.00' });
+    expect(t.schedules[0]).toMatchObject({ departureDate: expect.any(String), price: '2500.00' });
+    expect(t.schedules[0]).not.toHaveProperty('availableSlots');
     expect(JSON.stringify(t)).not.toMatch(/coverPublicId/);
   });
 
