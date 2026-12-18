@@ -4,6 +4,13 @@ const prisma = require('./src/config/prisma');
 
 const server = app.listen(env.PORT, () => {
   console.log(`API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+  // Say at startup whether booking emails can actually go out, instead of failing silently later.
+  if (env.smtpConfigured && env.NODE_ENV !== 'test') {
+    require('./src/config/mailer')
+      .transporter.verify()
+      .then(() => console.log(`[mailer] SMTP ready (${env.SMTP_HOST}): booking emails will be sent.`))
+      .catch((err) => console.error(`[mailer] SMTP login FAILED (${err.code ?? 'error'}): emails will not arrive. Run: node scripts/test-email.js you@example.com`));
+  }
 });
 
 async function shutdown(signal) {
