@@ -7,6 +7,8 @@ import { PAYMENT_METHOD } from '../../lib/bookingStatus'
 import { peso } from '../../lib/format'
 import { todayYmd } from '../../lib/dates'
 import { applyServerErrors } from '../../lib/formErrors'
+import Select from '../ui/Select'
+import DateInput from '../ui/DateInput'
 
 const FIELDS = ['amount', 'method', 'paymentDate', 'transactionReference', 'notes']
 const MONEY = /^\d{1,8}(\.\d{1,2})?$/
@@ -87,17 +89,17 @@ export function PaymentDialog({ booking, type = 'PAYMENT', payment, onClose, onD
             />
           </Field>
           <Field label="Method" htmlFor="method" error={errors.method?.message}>
-            <select id="method" className={inputCls(errors.method)} aria-invalid={errors.method ? true : undefined} {...register('method', { required: 'Choose a method' })}>
+            <Select id="method" className={inputCls(errors.method)} aria-invalid={errors.method ? true : undefined} {...register('method', { required: 'Choose a method' })}>
               <option value="">Choose…</option>
               {Object.entries(PAYMENT_METHOD).map(([value, l]) => (
                 <option key={value} value={value}>
                   {l}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label={`Date ${refund ? 'refunded' : 'received'}`} htmlFor="paymentDate" error={errors.paymentDate?.message}>
-            <input id="paymentDate" type="date" max={today} className={inputCls(errors.paymentDate)} {...register('paymentDate', { required: 'Choose a date', validate: (d) => d <= today || 'Cannot be in the future' })} />
+            <DateInput id="paymentDate" max={today} className={inputCls(errors.paymentDate)} {...register('paymentDate', { required: 'Choose a date', validate: (d) => d <= today || 'Cannot be in the future' })} />
           </Field>
           <Field label="Transaction / receipt no." htmlFor="transactionReference" optional error={errors.transactionReference?.message}>
             <input id="transactionReference" autoComplete="off" className={inputCls(errors.transactionReference)} placeholder="e.g. GCash ref no." {...register('transactionReference', { maxLength: { value: 100, message: 'Use 100 characters or fewer' } })} />

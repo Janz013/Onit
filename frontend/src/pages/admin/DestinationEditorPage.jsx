@@ -13,6 +13,7 @@ import { inputCls } from '../../components/ui/inputCls'
 import { ErrorState, Loading } from '../../components/ui/States'
 import AdminNotFound from './AdminNotFound'
 import { applyServerErrors } from '../../lib/formErrors'
+import Select from '../../components/ui/Select'
 
 const toForm = (d) => ({
   name: d?.name ?? '',
@@ -115,11 +116,11 @@ function DestinationForm({ destination }) {
               </Field>
             </div>
             <Field label="Status" htmlFor="d-status">
-              <select id="d-status" className={inputCls(false)} {...register('status')}>
+              <Select id="d-status" className={inputCls(false)} {...register('status')}>
                 <option value="ACTIVE">Active: shown on the website</option>
                 <option value="INACTIVE">Inactive: hidden</option>
                 <option value="ARCHIVED">Archived</option>
-              </select>
+              </Select>
             </Field>
             <label className="flex items-center gap-2 self-end pb-2.5 text-sm text-slate-700 md:col-span-2">
               <input type="checkbox" className="h-4 w-4 accent-sea-600" {...register('isFeatured')} /> Feature on the home page

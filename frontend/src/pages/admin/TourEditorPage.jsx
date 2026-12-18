@@ -14,6 +14,7 @@ import { ErrorState, Loading } from '../../components/ui/States'
 import AdminNotFound from './AdminNotFound'
 import { lines } from '../../lib/format'
 import { applyServerErrors } from '../../lib/formErrors'
+import Select from '../../components/ui/Select'
 
 const toForm = (t) => ({
   title: t?.title ?? '',
@@ -129,24 +130,24 @@ function TourForm({ tour, destinations, categories }) {
               </Field>
             </div>
             <Field label="Destination" htmlFor="t-dest" error={e.destinationId?.message}>
-              <select id="t-dest" className={inputCls(e.destinationId)} {...register('destinationId', { required: 'Choose a destination' })}>
+              <Select id="t-dest" className={inputCls(e.destinationId)} {...register('destinationId', { required: 'Choose a destination' })}>
                 <option value="">Choose…</option>
                 {destinations.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Category" htmlFor="t-cat" error={e.categoryId?.message}>
-              <select id="t-cat" className={inputCls(e.categoryId)} {...register('categoryId', { required: 'Choose a category' })}>
+              <Select id="t-cat" className={inputCls(e.categoryId)} {...register('categoryId', { required: 'Choose a category' })}>
                 <option value="">Choose…</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <div className="md:col-span-2">
               <Field label="Short description" htmlFor="t-short" optional error={e.shortDescription?.message} hint="One or two sentences shown on tour cards.">
@@ -257,11 +258,11 @@ function TourForm({ tour, destinations, categories }) {
         <Panel title="Visibility">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Status" htmlFor="t-status">
-              <select id="t-status" className={inputCls(false)} {...register('status')}>
+              <Select id="t-status" className={inputCls(false)} {...register('status')}>
                 <option value="ACTIVE">Active: shown on the website and bookable</option>
                 <option value="INACTIVE">Inactive: hidden from the website</option>
                 <option value="ARCHIVED">Archived: retired, history kept</option>
-              </select>
+              </Select>
             </Field>
             <label className="flex items-center gap-2 self-end pb-2.5 text-sm text-slate-700">
               <input type="checkbox" className="h-4 w-4 accent-sea-600" {...register('isFeatured')} /> Feature on the home page

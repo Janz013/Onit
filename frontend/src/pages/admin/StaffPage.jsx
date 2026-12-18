@@ -12,6 +12,7 @@ import { Field, FormAlert, PasswordInput } from '../../components/ui/Form'
 import { inputCls } from '../../components/ui/inputCls'
 import { ErrorState, Loading } from '../../components/ui/States'
 import { EMAIL_RULES, PASSWORD_RULES, PHONE_PATTERN, applyServerErrors } from '../../lib/formErrors'
+import Select from '../../components/ui/Select'
 
 const NAME_RULES = (label) => ({ required: `Enter the ${label}`, maxLength: { value: 100, message: 'Use 100 characters or fewer' } })
 
@@ -71,17 +72,17 @@ function StaffForm({ member, isSelf, onClose, onSaved }) {
           <input id="st-phone" type="tel" className={inputCls(e.phone)} {...register('phone', { pattern: PHONE_PATTERN })} />
         </Field>
         <Field label="Role" htmlFor="st-role" hint={isSelf ? 'You cannot change your own role.' : 'Admins can also manage staff, settings and reports, and void payments.'}>
-          <select id="st-role" disabled={isSelf} className={inputCls(false)} {...register('role')}>
+          <Select id="st-role" disabled={isSelf} className={inputCls(false)} {...register('role')}>
             <option value="STAFF">Staff</option>
             <option value="ADMIN">Admin</option>
-          </select>
+          </Select>
         </Field>
         {editing && (
           <Field label="Account" htmlFor="st-status" hint={isSelf ? 'You cannot deactivate your own account.' : 'Inactive accounts are logged out and cannot log in.'}>
-            <select id="st-status" disabled={isSelf} className={inputCls(false)} {...register('status')}>
+            <Select id="st-status" disabled={isSelf} className={inputCls(false)} {...register('status')}>
               <option value="ACTIVE">Active</option>
               <option value="INACTIVE">Inactive</option>
-            </select>
+            </Select>
           </Field>
         )}
         <div className="sm:col-span-2">

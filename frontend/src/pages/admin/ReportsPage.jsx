@@ -11,6 +11,7 @@ import { ErrorState, Loading } from '../../components/ui/States'
 import { BOOKING_STATUS, PAYMENT_METHOD } from '../../lib/bookingStatus'
 import { formatDate, peso } from '../../lib/format'
 import { todayYmd } from '../../lib/dates'
+import DateInput from '../../components/ui/DateInput'
 
 /** Every report the API offers, and which filters each one understands. */
 const REPORTS = [
@@ -125,11 +126,11 @@ export default function ReportsPage() {
                 <>
                   <label className="flex items-center gap-2 text-sm">
                     <span className="text-slate-500">From</span>
-                    <input type="date" className={dateInput} value={filters.from ?? `${thisYear}-01-01`} max={today} onChange={(e) => setFilters({ from: e.target.value })} />
+                    <DateInput className={dateInput} value={filters.from ?? `${thisYear}-01-01`} max={today} onChange={(e) => setFilters({ from: e.target.value })} />
                   </label>
                   <label className="flex items-center gap-2 text-sm">
                     <span className="text-slate-500">to</span>
-                    <input type="date" className={dateInput} value={filters.to ?? today} onChange={(e) => setFilters({ to: e.target.value })} />
+                    <DateInput className={dateInput} value={filters.to ?? today} onChange={(e) => setFilters({ to: e.target.value })} />
                   </label>
                 </>
               )}

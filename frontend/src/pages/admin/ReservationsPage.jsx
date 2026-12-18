@@ -11,6 +11,7 @@ import Pagination from '../../components/ui/Pagination'
 import { ErrorState, Loading } from '../../components/ui/States'
 import { BOOKING_STATUS, PAYMENT_STATUS } from '../../lib/bookingStatus'
 import { formatDate, peso } from '../../lib/format'
+import DateInput from '../../components/ui/DateInput'
 
 const KEYS = ['q', 'status', 'paymentStatus', 'tourPackageId', 'scheduleId', 'travelFrom', 'travelTo', 'sort']
 const toOptions = (map) => Object.entries(map).map(([value, v]) => ({ value, label: v.label }))
@@ -39,11 +40,11 @@ export default function ReservationsPage() {
           <FilterSelect label="Tour" value={filters.tourPackageId} onChange={(tourPackageId) => setFilters({ tourPackageId })} options={(tours ?? []).map((t) => ({ value: String(t.id), label: t.title }))} />
           <label className="flex items-center gap-2 text-sm">
             <span className="text-slate-500">Travel from</span>
-            <input type="date" className={dateInput} value={filters.travelFrom ?? ''} onChange={(e) => setFilters({ travelFrom: e.target.value })} />
+            <DateInput className={dateInput} value={filters.travelFrom ?? ''} onChange={(e) => setFilters({ travelFrom: e.target.value })} />
           </label>
           <label className="flex items-center gap-2 text-sm">
             <span className="text-slate-500">to</span>
-            <input type="date" className={dateInput} value={filters.travelTo ?? ''} onChange={(e) => setFilters({ travelTo: e.target.value })} />
+            <DateInput className={dateInput} value={filters.travelTo ?? ''} onChange={(e) => setFilters({ travelTo: e.target.value })} />
           </label>
           <FilterSelect label="Sort" value={filters.sort ?? 'newest'} onChange={(sort) => setFilters({ sort })} options={SORTS} allLabel="Newest first" />
           {filters.scheduleId && (
@@ -65,7 +66,7 @@ export default function ReservationsPage() {
             {data?.map((b) => (
               <tr key={b.id} className="hover:bg-slate-50">
                 <td className="px-4 py-3">
-                  <Link to={`/admin/reservations/${b.id}`} className="font-mono font-semibold text-brand-700 hover:underline">
+                  <Link to={`/admin/reservations/${b.id}`} className="whitespace-nowrap font-mono text-[13px] font-semibold text-brand-700 hover:underline">
                     {b.referenceNo}
                   </Link>
                   <span className="block text-xs text-slate-500">{formatDate(b.createdAt?.slice(0, 10))}</span>

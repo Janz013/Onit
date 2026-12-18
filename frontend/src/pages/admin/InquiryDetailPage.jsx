@@ -13,6 +13,7 @@ import { ErrorState, Loading } from '../../components/ui/States'
 import AdminNotFound from './AdminNotFound'
 import { INQUIRY_STATUS } from '../../lib/adminStatus'
 import { applyServerErrors } from '../../lib/formErrors'
+import Select from '../../components/ui/Select'
 
 const when = (iso) => new Date(iso).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })
 
@@ -142,24 +143,24 @@ export default function InquiryDetailPage() {
             <div className="space-y-4">
               <label className="block text-sm">
                 <span className="mb-1 block font-medium text-slate-700">Status</span>
-                <select className={selectCls} value={i.status} disabled={busy} onChange={(e) => save({ status: e.target.value }, 'Status updated')}>
+                <Select className={selectCls} value={i.status} disabled={busy} onChange={(e) => save({ status: e.target.value }, 'Status updated')}>
                   {Object.entries(INQUIRY_STATUS).map(([value, s]) => (
                     <option key={value} value={value}>
                       {s.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label className="block text-sm">
                 <span className="mb-1 block font-medium text-slate-700">Assigned to</span>
-                <select className={selectCls} value={i.assignedTo?.id ?? ''} disabled={busy} onChange={(e) => save({ assignedToId: e.target.value ? Number(e.target.value) : null }, e.target.value ? 'Inquiry assigned' : 'Unassigned')}>
+                <Select className={selectCls} value={i.assignedTo?.id ?? ''} disabled={busy} onChange={(e) => save({ assignedToId: e.target.value ? Number(e.target.value) : null }, e.target.value ? 'Inquiry assigned' : 'Unassigned')}>
                   <option value="">Unassigned</option>
                   {assignable.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.fullName}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             </div>
           </Panel>

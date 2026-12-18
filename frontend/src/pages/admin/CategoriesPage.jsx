@@ -12,6 +12,7 @@ import { inputCls } from '../../components/ui/inputCls'
 import { ErrorState, Loading } from '../../components/ui/States'
 import { STATUS_TONE, titleCase } from '../../lib/adminStatus'
 import { applyServerErrors } from '../../lib/formErrors'
+import Select from '../../components/ui/Select'
 
 function CategoryForm({ category, onClose, onSaved }) {
   const editing = Boolean(category)
@@ -51,11 +52,11 @@ function CategoryForm({ category, onClose, onSaved }) {
           <textarea id="c-desc" rows={2} className={inputCls(e.description)} {...register('description', { maxLength: { value: 500, message: 'Use 500 characters or fewer' } })} />
         </Field>
         <Field label="Status" htmlFor="c-status">
-          <select id="c-status" className={inputCls(false)} {...register('status')}>
+          <Select id="c-status" className={inputCls(false)} {...register('status')}>
             <option value="ACTIVE">Active</option>
             <option value="INACTIVE">Inactive</option>
             <option value="ARCHIVED">Archived</option>
-          </select>
+          </Select>
         </Field>
       </form>
     </Modal>

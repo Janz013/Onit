@@ -17,6 +17,8 @@ import { STATUS_TONE, titleCase } from '../../lib/adminStatus'
 import { formatDate, formatTime, peso } from '../../lib/format'
 import { addDaysYmd, todayYmd } from '../../lib/dates'
 import { applyServerErrors } from '../../lib/formErrors'
+import Select from '../../components/ui/Select'
+import DateInput from '../../components/ui/DateInput'
 
 const STATUSES = ['OPEN', 'CLOSED', 'CANCELLED', 'COMPLETED'].map((v) => ({ value: v, label: titleCase(v) }))
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -72,18 +74,18 @@ function ScheduleForm({ tours, schedule, onClose, onSaved }) {
         {!editing && (
           <div className="sm:col-span-2">
             <Field label="Tour" htmlFor="s-tour" error={e.tourPackageId?.message}>
-              <select id="s-tour" className={inputCls(e.tourPackageId)} {...register('tourPackageId', { required: 'Choose a tour' })}>
+              <Select id="s-tour" className={inputCls(e.tourPackageId)} {...register('tourPackageId', { required: 'Choose a tour' })}>
                 {tours.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.title}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
           </div>
         )}
         <Field label="Departure date" htmlFor="s-date" error={e.departureDate?.message} hint={dateLocked ? 'Locked: this departure has reservations.' : undefined}>
-          <input id="s-date" type="date" min={tomorrow} disabled={dateLocked} className={inputCls(e.departureDate)} {...register('departureDate', { required: 'Choose a date' })} />
+          <DateInput id="s-date" min={tomorrow} disabled={dateLocked} className={inputCls(e.departureDate)} {...register('departureDate', { required: 'Choose a date' })} />
         </Field>
         <Field label="Pick-up time" htmlFor="s-time" optional error={e.departureTime?.message}>
           <input id="s-time" type="time" className={inputCls(e.departureTime)} {...register('departureTime', TIME_RULE)} />
@@ -96,10 +98,10 @@ function ScheduleForm({ tours, schedule, onClose, onSaved }) {
         </Field>
         {editing && (
           <Field label="Status" htmlFor="s-status" hint="Closed departures stay on the calendar but take no new reservations.">
-            <select id="s-status" className={inputCls(false)} {...register('status')}>
+            <Select id="s-status" className={inputCls(false)} {...register('status')}>
               <option value="OPEN">Open for reservations</option>
               <option value="CLOSED">Closed</option>
-            </select>
+            </Select>
           </Field>
         )}
         <div className="sm:col-span-2">
@@ -157,20 +159,20 @@ function BulkForm({ tours, onClose, onSaved }) {
         </div>
         <div className="sm:col-span-2">
           <Field label="Tour" htmlFor="b-tour" error={e.tourPackageId?.message}>
-            <select id="b-tour" className={inputCls(e.tourPackageId)} {...register('tourPackageId', { required: 'Choose a tour' })}>
+            <Select id="b-tour" className={inputCls(e.tourPackageId)} {...register('tourPackageId', { required: 'Choose a tour' })}>
               {tours.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.title}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
         </div>
         <Field label="From" htmlFor="b-start" error={e.startDate?.message}>
-          <input id="b-start" type="date" min={tomorrow} className={inputCls(e.startDate)} {...register('startDate', { required: 'Choose a start date' })} />
+          <DateInput id="b-start" min={tomorrow} className={inputCls(e.startDate)} {...register('startDate', { required: 'Choose a start date' })} />
         </Field>
         <Field label="To" htmlFor="b-end" error={e.endDate?.message}>
-          <input id="b-end" type="date" min={tomorrow} className={inputCls(e.endDate)} {...register('endDate', { required: 'Choose an end date', validate: (v, all) => v >= all.startDate || 'Must be on or after the start date' })} />
+          <DateInput id="b-end" min={tomorrow} className={inputCls(e.endDate)} {...register('endDate', { required: 'Choose an end date', validate: (v, all) => v >= all.startDate || 'Must be on or after the start date' })} />
         </Field>
         <fieldset className="sm:col-span-2">
           <legend className="mb-1 text-sm font-medium text-slate-700">
@@ -325,11 +327,11 @@ export default function SchedulesPage() {
           <FilterSelect label="Status" value={filters.status} onChange={(status) => setFilters({ status })} options={STATUSES} />
           <label className="flex items-center gap-2 text-sm">
             <span className="text-slate-500">From</span>
-            <input type="date" className={dateInput} value={filters.from ?? ''} onChange={(e) => setFilters({ from: e.target.value })} />
+            <DateInput className={dateInput} value={filters.from ?? ''} onChange={(e) => setFilters({ from: e.target.value })} />
           </label>
           <label className="flex items-center gap-2 text-sm">
             <span className="text-slate-500">to</span>
-            <input type="date" className={dateInput} value={filters.to ?? ''} onChange={(e) => setFilters({ to: e.target.value })} />
+            <DateInput className={dateInput} value={filters.to ?? ''} onChange={(e) => setFilters({ to: e.target.value })} />
           </label>
           <label className="flex items-center gap-2 text-sm text-slate-600">
             <input type="checkbox" className="accent-sea-600" checked={Boolean(filters.past)} onChange={(e) => setFilters({ past: e.target.checked ? '1' : '' })} /> Include past dates

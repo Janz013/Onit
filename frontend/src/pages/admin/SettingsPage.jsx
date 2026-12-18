@@ -13,6 +13,7 @@ import { ErrorState, Loading } from '../../components/ui/States'
 import { lines } from '../../lib/format'
 import { isWiseLink } from '../../lib/wiseLink'
 import { EMAIL_RULES, PHONE_PATTERN } from '../../lib/formErrors'
+import Select from '../../components/ui/Select'
 
 const URL_RULE = { pattern: { value: /^https:\/\/\S+$/i, message: 'Use a full link starting with https://' } }
 
@@ -199,13 +200,13 @@ function PaymentInstructionsForm({ value, onSaved }) {
               <li key={f.id} className="rounded-xl border border-slate-200 p-4">
                 <div className="grid gap-3 md:grid-cols-3">
                   <Field label="Method" htmlFor={id('method')}>
-                    <select id={id('method')} className={inputCls(false)} {...register(`options.${i}.method`)}>
+                    <Select id={id('method')} className={inputCls(false)} {...register(`options.${i}.method`)}>
                       {METHODS.map((m) => (
                         <option key={m.value} value={m.value}>
                           {m.label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </Field>
                   <Field label="Label shown" htmlFor={id('label')} optional>
                     <input id={id('label')} className={inputCls(false)} {...register(`options.${i}.label`, { maxLength: 100 })} />

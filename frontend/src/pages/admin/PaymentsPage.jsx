@@ -15,6 +15,7 @@ import Pagination from '../../components/ui/Pagination'
 import { ErrorState, Loading } from '../../components/ui/States'
 import { PAYMENT_METHOD } from '../../lib/bookingStatus'
 import { formatDate, peso } from '../../lib/format'
+import DateInput from '../../components/ui/DateInput'
 
 const KEYS = ['tab', 'reference', 'method', 'type', 'from', 'to', 'includeVoided', 'tourPackageId']
 const dateInput = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-sea-400 focus:ring-2 focus:ring-sea-100'
@@ -28,11 +29,11 @@ function DateRange({ filters, setFilters, label }) {
     <>
       <label className="flex items-center gap-2 text-sm">
         <span className="text-slate-500">{label} from</span>
-        <input type="date" className={dateInput} value={filters.from ?? ''} onChange={(e) => setFilters({ from: e.target.value })} />
+        <DateInput className={dateInput} value={filters.from ?? ''} onChange={(e) => setFilters({ from: e.target.value })} />
       </label>
       <label className="flex items-center gap-2 text-sm">
         <span className="text-slate-500">to</span>
-        <input type="date" className={dateInput} value={filters.to ?? ''} onChange={(e) => setFilters({ to: e.target.value })} />
+        <DateInput className={dateInput} value={filters.to ?? ''} onChange={(e) => setFilters({ to: e.target.value })} />
       </label>
     </>
   )
@@ -90,7 +91,7 @@ function Received({ filters, setFilters }) {
               <tr key={p.id} className={p.isVoided ? 'bg-slate-50 text-slate-400' : 'hover:bg-slate-50'}>
                 <td className="whitespace-nowrap px-4 py-3">{formatDate(p.paymentDate)}</td>
                 <td className="px-4 py-3">
-                  <Link to={`/admin/reservations/${p.booking?.id}`} className="font-mono font-semibold text-brand-700 hover:underline">
+                  <Link to={`/admin/reservations/${p.booking?.id}`} className="whitespace-nowrap font-mono text-[13px] font-semibold text-brand-700 hover:underline">
                     {p.booking?.referenceNo}
                   </Link>
                   <span className="block text-xs text-slate-500">{p.booking?.contactName}</span>
@@ -165,7 +166,7 @@ function Outstanding({ filters, setFilters }) {
               <tr key={b.id} className="hover:bg-slate-50">
                 <td className="whitespace-nowrap px-4 py-3">{formatDate(b.travelDate)}</td>
                 <td className="px-4 py-3">
-                  <Link to={`/admin/reservations/${b.id}`} className="font-mono font-semibold text-brand-700 hover:underline">
+                  <Link to={`/admin/reservations/${b.id}`} className="whitespace-nowrap font-mono text-[13px] font-semibold text-brand-700 hover:underline">
                     {b.referenceNo}
                   </Link>
                   <span className="block text-xs text-slate-500">

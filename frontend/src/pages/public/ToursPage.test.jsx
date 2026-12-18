@@ -48,11 +48,11 @@ describe('ToursPage', () => {
     const user = userEvent.setup()
     renderTours()
     await screen.findByText('1 tour found')
-    await user.selectOptions(screen.getByLabelText('Destination'), 'puerto-princesa')
+    await user.selectOptions(screen.getByLabelText(/^Destination/, { selector: 'select' }), 'puerto-princesa')
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/tours?destination=puerto-princesa'))
     await waitFor(() => expect(tourCalls().at(-1)).toMatchObject({ destination: 'puerto-princesa' }))
 
-    await user.selectOptions(screen.getByLabelText(/sort by/i), 'price_asc')
+    await user.selectOptions(screen.getByLabelText(/sort by/i, { selector: 'select' }), 'price_asc')
     await waitFor(() => expect(tourCalls().at(-1)).toMatchObject({ destination: 'puerto-princesa', sort: 'price_asc' }))
   })
 

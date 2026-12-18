@@ -10,6 +10,8 @@ import useApi from '../../hooks/useApi'
 import usePageTitle from '../../hooks/usePageTitle'
 import { addDaysYmd, todayYmd } from '../../lib/dates'
 import { FILTER_KEYS, SORTS, toApiParams } from '../../lib/tourFilters'
+import Select from '../../components/ui/Select'
+import DateInput from '../../components/ui/DateInput'
 
 const inputCls = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-sea-400 focus:ring-2 focus:ring-sea-100'
 
@@ -26,29 +28,29 @@ function Filters({ sp, update, destinations, categories, onClose }) {
       </div>
       <label className="block">
         <span className="mb-1 block text-sm font-medium text-slate-700">Destination</span>
-        <select className={inputCls} value={sp.get('destination') ?? ''} onChange={(e) => update({ destination: e.target.value })}>
+        <Select className={inputCls} value={sp.get('destination') ?? ''} onChange={(e) => update({ destination: e.target.value })}>
           <option value="">All destinations</option>
           {destinations?.map((d) => (
             <option key={d.slug} value={d.slug}>
               {d.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="block">
         <span className="mb-1 block text-sm font-medium text-slate-700">Tour type</span>
-        <select className={inputCls} value={sp.get('category') ?? ''} onChange={(e) => update({ category: e.target.value })}>
+        <Select className={inputCls} value={sp.get('category') ?? ''} onChange={(e) => update({ category: e.target.value })}>
           <option value="">All types</option>
           {categories?.map((c) => (
             <option key={c.slug} value={c.slug}>
               {c.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="block">
         <span className="mb-1 block text-sm font-medium text-slate-700">Travel date</span>
-        <input type="date" min={minDate} className={inputCls} value={sp.get('date') ?? ''} onChange={(e) => update({ date: e.target.value })} />
+        <DateInput min={minDate} className={inputCls} value={sp.get('date') ?? ''} onChange={(e) => update({ date: e.target.value })} />
       </label>
       <fieldset>
         <legend className="mb-1 block text-sm font-medium text-slate-700">Price per person (₱)</legend>
@@ -123,13 +125,13 @@ export default function ToursPage() {
             </button>
             <label className="flex items-center gap-2">
               <span className="sr-only sm:not-sr-only sm:whitespace-nowrap sm:text-sm sm:text-slate-600">Sort by</span>
-              <select className={`${inputCls} py-2.5`} value={params.sort ?? 'featured'} onChange={(e) => update({ sort: e.target.value === 'featured' ? '' : e.target.value })}>
+              <Select className={`${inputCls} py-2.5`} value={params.sort ?? 'featured'} onChange={(e) => update({ sort: e.target.value === 'featured' ? '' : e.target.value })}>
                 {SORTS.map((s) => (
                   <option key={s.value} value={s.value}>
                     {s.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </div>
         </div>

@@ -16,6 +16,7 @@ import { inputCls } from '../../components/ui/inputCls'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
 import { STATUS_TONE, titleCase } from '../../lib/adminStatus'
 import { applyServerErrors } from '../../lib/formErrors'
+import Select from '../../components/ui/Select'
 
 const STATUSES = [
   { value: 'PENDING', label: 'Waiting for approval' },
@@ -66,25 +67,25 @@ function TestimonialForm({ review, tours, onClose, onSaved }) {
             <input id="r-name" className={inputCls(e.reviewerName)} {...register('reviewerName', { required: 'Enter the guest’s name', maxLength: { value: 150, message: 'Use 150 characters or fewer' } })} />
           </Field>
           <Field label="Rating" htmlFor="r-rating">
-            <select id="r-rating" className={inputCls(false)} {...register('rating')}>
+            <Select id="r-rating" className={inputCls(false)} {...register('rating')}>
               {[5, 4, 3, 2, 1].map((n) => (
                 <option key={n} value={n}>
                   {n} star{n === 1 ? '' : 's'}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
         </div>
         {!editing && (
           <Field label="Tour" htmlFor="r-tour" optional>
-            <select id="r-tour" className={inputCls(false)} {...register('tourPackageId')}>
+            <Select id="r-tour" className={inputCls(false)} {...register('tourPackageId')}>
               <option value="">General (no specific tour)</option>
               {tours.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.title}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
         )}
         <Field label="Title" htmlFor="r-title" optional error={e.title?.message}>
@@ -213,7 +214,7 @@ export default function ReviewsPage() {
                     {r.bookingReference && (
                       <>
                         {' · '}
-                        <Link to={`/admin/reservations/${r.bookingId}`} className="font-mono text-sea-700 hover:underline">
+                        <Link to={`/admin/reservations/${r.bookingId}`} className="whitespace-nowrap font-mono text-sea-700 hover:underline">
                           {r.bookingReference}
                         </Link>
                       </>

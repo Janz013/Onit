@@ -2,7 +2,7 @@ import { ArrowRight, BadgeCheck, CalendarCheck, ClipboardList, Search, Wallet, S
 import Container from '../../components/ui/Container'
 import SectionHeading from '../../components/ui/SectionHeading'
 import Button from '../../components/ui/Button'
-import HeroScenery from '../../components/ui/HeroScenery'
+import HeroScenery, { HeroSky } from '../../components/ui/HeroScenery'
 import HeroPhotoStack from '../../components/home/HeroPhotoStack'
 import { CardSkeletons, ErrorState } from '../../components/ui/States'
 import TourCard from '../../components/catalogue/TourCard'
@@ -37,6 +37,7 @@ export default function HomePage() {
       <section className="relative overflow-hidden bg-brand-900">
         <HeroScenery className="absolute inset-0 h-full w-full" />
         <div className="absolute inset-0 bg-gradient-to-r from-brand-950/85 via-brand-900/65 to-brand-900/40 sm:via-brand-900/55 sm:to-transparent" />
+        <HeroSky className="absolute inset-x-0 top-0 aspect-[16/3] w-full" />
         <Container className="relative flex items-center justify-between gap-10 py-20 sm:py-28 lg:py-36">
           <div className="max-w-2xl">
             <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm font-medium text-sea-200 ring-1 ring-white/20">

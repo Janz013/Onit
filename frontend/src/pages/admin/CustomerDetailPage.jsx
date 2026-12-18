@@ -40,7 +40,7 @@ export default function CustomerDetailPage() {
           {c.bookings.map((b) => (
             <tr key={b.id} className="hover:bg-slate-50">
               <td className="px-4 py-3">
-                <Link to={`/admin/reservations/${b.id}`} className="font-mono font-semibold text-brand-700 hover:underline">
+                <Link to={`/admin/reservations/${b.id}`} className="whitespace-nowrap font-mono text-[13px] font-semibold text-brand-700 hover:underline">
                   {b.referenceNo}
                 </Link>
               </td>

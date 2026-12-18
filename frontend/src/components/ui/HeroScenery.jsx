@@ -21,10 +21,10 @@ function karst(x, top, w) {
           C${x + w * 0.05} ${top - 3} ${r - w * 0.2} ${top + 4} ${r - w * 0.1} ${top + 14} L${r} ${SEA + 1} Z`
 }
 
-function Cloud({ x, y, s = 1, className }) {
+function Cloud({ x, y, s = 1, className, opacity = 0.5 }) {
   return (
-    <g className={className} opacity="0.5">
-      <g transform={`translate(${x} ${y}) scale(${s})`} fill="#d6e6f0">
+    <g className={className} opacity={opacity}>
+      <g transform={`translate(${x} ${y}) scale(${s})`} fill="#e8f1f7">
         <ellipse cx="0" cy="0" rx="9" ry="2.6" />
         <ellipse cx="-3" cy="-1.8" rx="4.5" ry="2.6" />
         <ellipse cx="3" cy="-2.2" rx="5" ry="3" />
@@ -34,7 +34,27 @@ function Cloud({ x, y, s = 1, className }) {
 }
 
 function Bird({ x, y, s = 1 }) {
-  return <path d={`M${x - 1.6 * s} ${y} q${0.8 * s} ${-0.9 * s} ${1.6 * s} 0 q${0.8 * s} ${-0.9 * s} ${1.6 * s} 0`} stroke="#0b3049" strokeWidth="0.35" fill="none" strokeLinecap="round" />
+  return <path d={`M${x - 1.6 * s} ${y} q${0.8 * s} ${-0.9 * s} ${1.6 * s} 0 q${0.8 * s} ${-0.9 * s} ${1.6 * s} 0`} stroke="#eef5f9" strokeWidth="0.32" fill="none" strokeLinecap="round" />
+}
+
+/**
+ * Drifting clouds and birds. Drawn as their own layer, pinned to the top of the banner and placed above
+ * its dark text-shading, so they stay visible whatever the banner's height (the scenery below is cropped
+ * to fit, which used to cut the sky off on short or wide banners).
+ */
+export function HeroSky({ className = '' }) {
+  return (
+    <svg viewBox="0 0 160 30" preserveAspectRatio="xMidYMin slice" className={`scenery pointer-events-none ${className}`} aria-hidden="true">
+      <Cloud className="sc-drift sc-slow" x={22} y={9} s={0.6} opacity={0.4} />
+      <Cloud className="sc-drift sc-slower" x={96} y={6} s={0.45} opacity={0.32} />
+      <Cloud className="sc-drift sc-slowest" x={140} y={12} s={0.55} opacity={0.36} />
+      <g className="sc-birds" opacity="0.8">
+        <Bird x={60} y={13} />
+        <Bird x={64} y={11} s={0.8} />
+        <Bird x={67} y={14.5} s={0.7} />
+      </g>
+    </svg>
+  )
 }
 
 export default function HeroScenery({ className = '' }) {
@@ -63,15 +83,7 @@ export default function HeroScenery({ className = '' }) {
       <circle className="sc-glow" cx="122" cy="24" r="22" fill="url(#hs-glow)" />
       <circle cx="122" cy="24" r="9" fill="url(#hs-sun)" />
 
-      {/* Clouds and birds drift across */}
-      <Cloud className="sc-drift sc-slow" x={20} y={14} s={1.2} />
-      <Cloud className="sc-drift sc-slower" x={80} y={8} s={0.8} />
-      <Cloud className="sc-drift sc-slowest" x={140} y={18} s={1} />
-      <g className="sc-birds">
-        <Bird x={60} y={22} />
-        <Bird x={64} y={20} s={0.8} />
-        <Bird x={67} y={23.5} s={0.7} />
-      </g>
+      {/* Clouds and birds: see HeroSky, a separate layer pinned to the top so they are never cropped */}
 
       {/* Far karsts (hazy), then near ones */}
       <g fill="#2c6189" opacity="0.55">
