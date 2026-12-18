@@ -58,7 +58,7 @@ export default function DestinationDetailPage() {
         <div className="mt-14">
           <SectionHeading eyebrow="Tours" title={`Tours in ${d.name}`} />
           {d.packages?.length ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {d.packages.map((t, i) => (
                 <TourCard key={t.id} tour={t} index={i} />
               ))}
