@@ -1,6 +1,4 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ArrowRight, BadgeCheck, CalendarCheck, CalendarDays, ClipboardList, Search, Wallet, MapPin, ShieldCheck } from 'lucide-react'
+import { ArrowRight, BadgeCheck, CalendarCheck, ClipboardList, Search, Wallet, ShieldCheck } from 'lucide-react'
 import Container from '../../components/ui/Container'
 import SectionHeading from '../../components/ui/SectionHeading'
 import Button from '../../components/ui/Button'
@@ -12,7 +10,6 @@ import DestinationCard from '../../components/catalogue/DestinationCard'
 import ReviewCard from '../../components/catalogue/ReviewCard'
 import useApi from '../../hooks/useApi'
 import usePageTitle from '../../hooks/usePageTitle'
-import { addDaysYmd, todayYmd } from '../../lib/dates'
 
 const STEPS = [
   { icon: Search, title: 'Choose a tour', text: 'Browse our packages and pick a departure date with open seats.' },
@@ -20,46 +17,6 @@ const STEPS = [
   { icon: CalendarCheck, title: 'We confirm', text: 'Our team reviews your reservation and emails you the confirmation.' },
   { icon: Wallet, title: 'Pay us directly', text: 'Pay by cash, GCash, Maya or bank transfer, then enjoy your trip.' },
 ]
-
-function HeroSearch({ destinations }) {
-  const navigate = useNavigate()
-  const [destination, setDestination] = useState('')
-  const [date, setDate] = useState('')
-  const minDate = addDaysYmd(todayYmd(), 1)
-
-  const submit = (e) => {
-    e.preventDefault()
-    const params = new URLSearchParams()
-    if (destination) params.set('destination', destination)
-    if (date) params.set('date', date)
-    navigate(`/tours${params.size ? `?${params}` : ''}`)
-  }
-
-  return (
-    <form onSubmit={submit} className="mt-8 grid gap-3 rounded-2xl bg-white p-3 shadow-xl sm:grid-cols-[1fr_1fr_auto] sm:p-4" aria-label="Find a tour">
-      <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 focus-within:border-sea-400">
-        <MapPin size={18} className="shrink-0 text-sea-600" aria-hidden />
-        <span className="sr-only">Destination</span>
-        <select value={destination} onChange={(e) => setDestination(e.target.value)} className="w-full bg-transparent py-1 text-sm text-slate-700 outline-none">
-          <option value="">All destinations</option>
-          {destinations?.map((d) => (
-            <option key={d.slug} value={d.slug}>
-              {d.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 focus-within:border-sea-400">
-        <CalendarDays size={18} className="shrink-0 text-sea-600" aria-hidden />
-        <span className="sr-only">Travel date</span>
-        <input type="date" min={minDate} value={date} onChange={(e) => setDate(e.target.value)} className="w-full bg-transparent py-1 text-sm text-slate-700 outline-none" />
-      </label>
-      <Button type="submit" size="lg">
-        <Search size={18} aria-hidden /> Find tours
-      </Button>
-    </form>
-  )
-}
 
 export default function HomePage() {
   usePageTitle()
@@ -91,7 +48,9 @@ export default function HomePage() {
             <p className="mt-5 text-lg text-brand-100">
               Day tours to the Underground River and beyond, with licensed guides, hotel pick-up and fees included. Reserve your seats online in minutes.
             </p>
-            <HeroSearch destinations={data?.featuredDestinations} />
+            <Button to="/tours" size="lg" className="mt-8 shadow-xl">
+              <Search size={18} aria-hidden /> Find tours
+            </Button>
           </div>
           <HeroPhotoStack photos={heroPhotos} className="hidden shrink-0 xl:block" />
         </Container>

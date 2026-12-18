@@ -37,43 +37,97 @@ const STATUS_LABEL = {
 
 async function getCompany() {
   try {
-    const row = await prisma.websiteSetting.findUnique({ where: { key: 'company' } });
-    return { ...FALLBACK_COMPANY, ...(row?.value ?? {}) };
+    const rows = await prisma.websiteSetting.findMany({ where: { key: { in: ['company', 'branding', 'social'] } } });
+    const v = (k) => rows.find((r) => r.key === k)?.value ?? {};
+    return { ...FALLBACK_COMPANY, ...v('company'), logoUrl: v('branding').logoUrl ?? null, facebook: v('social').facebook ?? null };
   } catch {
     return FALLBACK_COMPANY;
   }
 }
 
-function layout(company, title, bodyHtml) {
-  const contact = [company.email, company.phone].filter(Boolean).map(esc).join(' · ');
-  return `<!doctype html><html><body style="margin:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#334155">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden">
-    <tr><td style="background:${BRAND.navy};padding:20px 28px;color:#ffffff;font-size:18px;font-weight:bold">${esc(company.name)}</td></tr>
-    <tr><td style="height:4px;background:${BRAND.sea}"></td></tr>
-    <tr><td style="padding:28px">
-      <h1 style="margin:0 0 16px;font-size:20px;color:${BRAND.navy}">${esc(title)}</h1>
-      ${bodyHtml}
-    </td></tr>
-    <tr><td style="padding:16px 28px;background:#f8fafc;font-size:12px;color:#64748b">${contact || esc(company.name)}<br>This is an automated message. Please do not reply directly to this email.</td></tr>
-  </table></td></tr></table></body></html>`;
+/** "07:00" → "7:00 AM". */
+function formatTime(hhmm) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm ?? ''));
+  if (!m) return '';
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** An image URL mail apps can load: only https (a localhost link would show as a broken image). */
+function publicImageUrl(url) {
+  if (!url) return null;
+  if (/^https:\/\//.test(url)) return url;
+  if (url.startsWith('/') && /^https:\/\//.test(env.CLIENT_URL)) return `${env.CLIENT_URL.replace(/\/$/, '')}${url}`;
+  return null;
+}
+
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
+function layout(company, title, bodyHtml, preheader = '') {
+  const logo = publicImageUrl(company.logoUrl);
+  const place = [company.city, company.country].filter(Boolean).join(', ') || company.address || '';
+  const site = env.CLIENT_URL.replace(/\/$/, '');
+  const contactLine = [company.phone, company.email].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
+  const brand = logo
+    ? `<img src="${esc(logo)}" alt="${esc(company.name)}" height="44" style="display:block;height:44px;width:auto;border:0">`
+    : `<div style="font-size:20px;font-weight:700;color:${BRAND.navy};letter-spacing:-0.2px">${esc(company.shortName || company.name)}</div>
+       ${place ? `<div style="font-size:13px;color:#64748b;margin-top:2px">Travel and Tours · ${esc(place)}</div>` : ''}`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title></head>
+<body style="margin:0;padding:0;background:#f4f6f8;font-family:${FONT};color:#1e293b;-webkit-font-smoothing:antialiased">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(preheader)}&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8"><tr><td align="center" style="padding:32px 12px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
+      <tr><td style="padding:0 4px 16px">${brand}</td></tr>
+      <tr><td style="background:#ffffff;border-radius:14px;border:1px solid #e2e8f0;border-top:4px solid ${BRAND.sea};padding:32px 32px 28px">
+        <h1 style="margin:0 0 20px;font-size:22px;line-height:1.3;font-weight:700;color:${BRAND.navy}">${esc(title)}</h1>
+        <div style="font-size:15px;line-height:1.6;color:#334155">${bodyHtml}</div>
+      </td></tr>
+      <tr><td style="padding:24px 8px 8px;font-size:12px;line-height:1.6;color:#64748b;text-align:center">
+        <strong style="color:#475569">${esc(company.name)}</strong><br>
+        ${company.address ? `${esc(company.address)}<br>` : ''}
+        ${contactLine ? `${contactLine}<br>` : ''}
+        <a href="${esc(site)}" style="color:#0f766e;text-decoration:none">${esc(site.replace(/^https?:\/\//, ''))}</a>${company.facebook ? ` &nbsp;·&nbsp; <a href="${esc(company.facebook)}" style="color:#0f766e;text-decoration:none">Facebook</a>` : ''}
+        <br><br>You received this email because of a reservation or message made with this email address on our website. Questions? Just reply to this email.
+      </td></tr>
+    </table>
+  </td></tr></table>
+</body></html>`;
 }
 
 const button = (url, label) =>
-  `<p style="margin:24px 0"><a href="${esc(url)}" style="background:${BRAND.navy};color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;display:inline-block">${esc(label)}</a></p>`;
+  `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 8px"><tr><td style="border-radius:8px;background:${BRAND.coral}">
+    <a href="${esc(url)}" style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">${esc(label)}</a>
+  </td></tr></table>`;
+
+/** Small muted note under a button or at the end of an email. */
+const note = (html) => `<p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:#64748b">${html}</p>`;
+
+/** Numbered "what happens next" list. */
+const steps = (items) =>
+  `<h2 style="margin:28px 0 10px;font-size:16px;color:${BRAND.navy}">What happens next</h2>
+  <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%">${items
+    .map(
+      (t, i) => `<tr><td valign="top" style="width:30px;padding:0 0 10px"><div style="width:22px;height:22px;border-radius:11px;background:#e6f7f5;color:#0f766e;font-size:12px;font-weight:700;text-align:center;line-height:22px">${i + 1}</div></td>
+      <td style="padding:1px 0 10px;font-size:14px;line-height:1.5;color:#334155">${t}</td></tr>`
+    )
+    .join('')}</table>`;
 
 function bookingSummary(b) {
+  const time = formatTime(b.schedule?.departureTime);
   const rows = [
-    ['Reference no.', `<strong>${esc(b.referenceNo)}</strong>`],
-    ['Tour', esc(b.tourPackage?.title)],
-    ['Travel date', `${esc(formatDate(b.travelDate))}${b.schedule?.departureTime ? ` · ${esc(b.schedule.departureTime)}` : ''}`],
+    ['Tour', `<strong>${esc(b.tourPackage?.title)}</strong>`],
+    ['Date', `${esc(formatDate(b.travelDate))}${time ? `<br><span style="color:#64748b">Pick-up from ${esc(time)}</span>` : ''}`],
     ['Travelers', esc(b.numTravelers)],
     ...(b.meetingPlace ? [['Meeting place', esc(b.meetingPlace)]] : []),
-    ['Total amount', esc(peso(b.totalAmount))],
     ['Status', esc(STATUS_LABEL[b.status] ?? b.status)],
   ];
-  return `<table role="presentation" cellpadding="6" cellspacing="0" style="width:100%;border:1px solid #e2e8f0;border-radius:8px;font-size:14px">
-    ${rows.map(([k, v]) => `<tr><td style="color:#64748b;width:40%">${k}</td><td>${v}</td></tr>`).join('')}
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:20px 0 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">
+    <tr><td colspan="2" style="padding:14px 18px;border-bottom:1px solid #e2e8f0">
+      <span style="font-size:12px;text-transform:uppercase;letter-spacing:0.6px;color:#64748b">Reference number</span><br>
+      <span style="font-size:18px;font-weight:700;letter-spacing:0.5px;color:${BRAND.navy}">${esc(b.referenceNo)}</span>
+    </td></tr>
+    ${rows.map(([k, v]) => `<tr><td valign="top" style="padding:9px 18px;width:34%;font-size:13px;color:#64748b">${k}</td><td style="padding:9px 18px 9px 0;font-size:14px;color:#1e293b">${v}</td></tr>`).join('')}
+    <tr><td style="padding:12px 18px;border-top:1px solid #e2e8f0;font-size:13px;color:#64748b">Total</td><td style="padding:12px 18px 12px 0;border-top:1px solid #e2e8f0;font-size:17px;font-weight:700;color:${BRAND.navy}">${esc(peso(b.totalAmount))}</td></tr>
   </table>`;
 }
 
@@ -81,11 +135,42 @@ function dispatch(promise, label) {
   return promise.catch((err) => console.error(`[email] ${label} failed:`, err.message));
 }
 
-async function send(to, subject, title, bodyHtml) {
+/** Plain-text copy of an email (mail apps and spam filters expect one next to the HTML). */
+function toText(title, bodyHtml, company) {
+  const text = bodyHtml
+    .replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, href, label) => `${label.replace(/<[^>]+>/g, '').trim()}: ${href.replace(/&amp;/g, '&')}`)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h1|h2|tr|table)>/gi, '\n')
+    .replace(/<\/td>/gi, '  ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#8203;/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .split('\n')
+    .map((l) => l.replace(/[ \t]{2,}/g, '  ').trim())
+    .join('\n')
+    .replace(/^(\d+)\n+(?=\S)/gm, '$1. ') // numbered steps: "1\n\ntext" → "1. text"
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  const contact = [company.phone, company.email].filter(Boolean).join(' · ');
+  return `${title}\n\n${text}\n\n--\n${company.name}${contact ? `\n${contact}` : ''}\n${env.CLIENT_URL}`;
+}
+
+async function send(to, subject, title, bodyHtml, { preheader = '' } = {}) {
   const company = await getCompany();
   const recipients = Array.isArray(to) ? to.filter(Boolean) : [to].filter(Boolean);
   if (!recipients.length) return null;
-  return mailer.sendMail({ to: recipients.join(', '), subject: `${subject} | ${company.name}`, html: layout(company, title, bodyHtml) });
+  return mailer.sendMail({
+    to: recipients.join(', '),
+    subject,
+    html: layout(company, title, bodyHtml, preheader),
+    text: toText(title, bodyHtml, company),
+    // Replies go back to the sending account (MAIL_FROM), which is known to work.
+  });
 }
 
 // ─────────────────────────────── Links ───────────────────────────────
@@ -98,13 +183,20 @@ const trackingUrl = (ref, token) => `${env.CLIENT_URL}/bookings/track/${encodeUR
 function bookingReceived(b, { guestToken } = {}) {
   const link = trackingUrl(b.referenceNo, guestToken);
   const body = `
-    <p>Hi ${esc(b.contactName)},</p>
-    <p>Thank you! We received your reservation. Our team will review it and email you once it is confirmed.</p>
+    <p style="margin:0 0 12px">Hi ${esc(b.contactName)},</p>
+    <p style="margin:0">Thank you for choosing us! We have received your reservation and your seats are on hold while our team reviews it.</p>
     ${bookingSummary(b)}
-    <p style="margin-top:16px"><strong>No payment is taken online.</strong> Once your reservation is confirmed, you can pay us directly (cash, GCash, Maya or bank transfer). Payment details are on your reservation page.</p>
-    ${button(link, 'Track your reservation')}
-    <p style="font-size:12px;color:#64748b">Keep this email: the link above is your private access to this reservation.</p>`;
-  return dispatch(send(b.contactEmail, `Reservation received (${b.referenceNo})`, 'Reservation received', body), 'bookingReceived');
+    ${steps([
+      'Our team checks the details and emails you as soon as your reservation is <strong>confirmed</strong>.',
+      'After confirmation, you pay us directly. You will find the payment options on your reservation page. Nothing is charged online.',
+      `On the day of the tour, please be ready${b.meetingPlace ? ` at <strong>${esc(b.meetingPlace)}</strong>` : ''}${formatTime(b.schedule?.departureTime) ? ` from ${esc(formatTime(b.schedule.departureTime))}` : ''}.${b.meetingPlace ? '' : ' You can add your hotel or meeting place on your reservation page.'}`,
+    ])}
+    ${button(link, 'View your reservation')}
+    ${note('This button is your private link to the reservation. Please keep this email and do not share the link.')}`;
+  return dispatch(
+    send(b.contactEmail, `Reservation received (${b.referenceNo})`, 'We received your reservation', body, { preheader: `${b.tourPackage?.title ?? 'Your tour'} on ${formatDate(b.travelDate)}. We will email you once it is confirmed.` }),
+    'bookingReceived'
+  );
 }
 
 /** A "Pay with Wise" button for a confirmed booking with a balance, when the agency set up a Wise link. */
@@ -130,15 +222,15 @@ function bookingStatusChanged(b, { remarks } = {}) {
   }[b.status] ?? `Your reservation status is now ${esc(b.status)}.`;
   const link = `${env.CLIENT_URL}/bookings/track`;
   const compose = async () => `
-    <p>Hi ${esc(b.contactName)},</p>
-    <p>${intro}</p>
+    <p style="margin:0 0 12px">Hi ${esc(b.contactName)},</p>
+    <p style="margin:0">${intro}</p>
     ${remarks ? `<p><strong>Note from our team:</strong> ${esc(remarks)}</p>` : ''}
     ${bookingSummary(b)}
     ${await wisePayBlock(b)}
     ${button(link, 'Check your reservation')}
-    <p style="font-size:12px;color:#64748b">Use the tracking link from your first email, or enter your reference number and email on the page above to receive a new link.</p>`;
+    ${note('Open it with the private link from your first email, or enter your reference number and email on that page to get a new link.')}`;
   return dispatch(
-    compose().then((body) => send(b.contactEmail, `Reservation ${STATUS_LABEL[b.status]?.toLowerCase() ?? 'updated'} (${b.referenceNo})`, `Reservation ${STATUS_LABEL[b.status] ?? 'update'}`, body)),
+    compose().then((body) => send(b.contactEmail, `Reservation ${STATUS_LABEL[b.status]?.toLowerCase() ?? 'updated'} (${b.referenceNo})`, `Reservation ${STATUS_LABEL[b.status]?.toLowerCase() ?? 'update'}`, body, { preheader: `${b.tourPackage?.title ?? 'Your tour'} on ${formatDate(b.travelDate)}` })),
     'bookingStatusChanged'
   );
 }
@@ -159,7 +251,7 @@ function guestTrackingLink(b, token) {
     <p>Hi ${esc(b.contactName)},</p>
     <p>Here is your new private link to view reservation <strong>${esc(b.referenceNo)}</strong>. Earlier links no longer work.</p>
     ${button(trackingUrl(b.referenceNo, token), 'View your reservation')}
-    <p style="font-size:12px;color:#64748b">If you did not request this, you can ignore this email.</p>`;
+    ${note('If you did not ask for this, you can ignore this email.')}`;
   return dispatch(send(b.contactEmail, `Your reservation link (${b.referenceNo})`, 'Your reservation link', body), 'guestTrackingLink');
 }
 
@@ -172,10 +264,10 @@ function tripReceived(t, { guestToken } = {}) {
     <p>Hi ${esc(t.contactName)},</p>
     <p>Thank you! We received your trip <strong>${esc(t.referenceNo)}</strong> with ${t.bookings.length} tour reservation(s). Our team reviews each one and emails you once it is confirmed.</p>
     ${t.bookings.map((b) => `<div style="margin-top:12px">${bookingSummary(b)}</div>`).join('')}
-    <p style="margin-top:16px"><strong>Estimated total: ${esc(peso(tripTotal(t)))}</strong></p>
-    <p><strong>No payment is taken online.</strong> Once a reservation is confirmed, you can pay us directly (cash, GCash, Maya or bank transfer).</p>
+    <p style="margin:18px 0 0;font-size:16px"><strong>Estimated total: ${esc(peso(tripTotal(t)))}</strong></p>
+    ${steps(['Our team reviews each tour and emails you as each one is <strong>confirmed</strong>.', 'After confirmation, you pay us directly. Nothing is charged online.'])}
     ${button(tripUrl(t.referenceNo, guestToken), 'View your trip')}
-    <p style="font-size:12px;color:#64748b">Keep this email: the link above is your private access to all the reservations in this trip.</p>`;
+    ${note('This button is your private link to every reservation in this trip. Please keep this email and do not share the link.')}`;
   return dispatch(send(t.contactEmail, `Trip received (${t.referenceNo})`, 'Trip received', body), 'tripReceived');
 }
 
@@ -185,7 +277,7 @@ function tripLink(t, token) {
     <p>Hi ${esc(t.contactName)},</p>
     <p>Here is your new private link to view trip <strong>${esc(t.referenceNo)}</strong>. Earlier links no longer work.</p>
     ${button(tripUrl(t.referenceNo, token), 'View your trip')}
-    <p style="font-size:12px;color:#64748b">If you did not request this, you can ignore this email.</p>`;
+    ${note('If you did not ask for this, you can ignore this email.')}`;
   return dispatch(send(t.contactEmail, `Your trip link (${t.referenceNo})`, 'Your trip link', body), 'tripLink');
 }
 
@@ -228,7 +320,7 @@ function passwordReset(u, token) {
     <p>Hi ${esc(u.firstName)},</p>
     <p>We received a request to reset your password. This link expires in ${env.PASSWORD_RESET_TOKEN_TTL_MINUTES} minutes.</p>
     ${button(url, 'Reset password')}
-    <p style="font-size:12px;color:#64748b">If you did not request this, you can ignore this email. Your password stays the same.</p>`;
+    ${note('If you did not request this, you can ignore this email. Your password stays the same.')}`;
   return dispatch(send(u.email, 'Reset your password', 'Reset your password', body), 'passwordReset');
 }
 

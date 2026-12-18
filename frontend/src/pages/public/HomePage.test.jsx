@@ -27,12 +27,13 @@ describe('HomePage', () => {
     expect(screen.queryByText('What our guests say')).not.toBeInTheDocument()
   })
 
-  it('hero search sends the visitor to filtered tours', async () => {
+  it('the hero button takes the visitor to all tours', async () => {
     const user = userEvent.setup()
     renderAt('/', <Route path="/" element={<HomePage />} />)
     await screen.findByRole('heading', { name: 'Underground River Tour' })
-    await user.selectOptions(screen.getByLabelText('Destination'), 'puerto-princesa')
-    await user.click(screen.getByRole('button', { name: /find tours/i }))
-    expect(screen.getByTestId('location')).toHaveTextContent('/tours?destination=puerto-princesa')
+    expect(screen.queryByLabelText('Destination')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Travel date')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: /find tours/i }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/tours')
   })
 })
