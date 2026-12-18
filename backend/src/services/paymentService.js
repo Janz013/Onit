@@ -124,7 +124,13 @@ async function update(paymentId, data, req) {
 
   const { payment, booking } = await prisma.$transaction(async (tx) => {
     const b = await lockBooking(tx, existing.bookingId);
-    if (patch.amount !== undefined) assertAmounts(b, { type: existing.type, amount: patch.amount }, existing.id);
+    if (patch.amount !== undefined) {
+      assertAmounts(b, { type: existing.type, amount: patch.amount }, existing.id);
+      // Lowering a payment must not leave more refunded than received (same rule as voiding).
+      if (existing.type === 'PAYMENT' && netOf(b.payments, existing.id).net.add(D(patch.amount)).lt(0)) {
+        throw ApiError.unprocessable('This would leave more refunded than received. Change the refund first.', [{ field: 'amount', message: 'Lower than the amount already refunded' }]);
+      }
+    }
     const p = await tx.manualPayment.update({ where: { id: paymentId }, data: { ...patch, updatedById: req.user.id }, include: PAYMENT_INCLUDE });
     return { payment: p, booking: await recompute(tx, existing.bookingId) };
   });

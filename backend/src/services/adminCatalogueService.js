@@ -11,6 +11,12 @@ const upload = require('./uploadService');
 const activity = require('./activityLogService');
 
 const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => obj[k] !== undefined).map((k) => [k, obj[k]]));
+/** Destination fields; a blank country (sent as null or '') falls back to the column default. */
+const destFields = (data) => {
+  const out = pick(data, DEST_FIELDS);
+  if ('country' in out && !out.country) out.country = 'Philippines';
+  return out;
+};
 
 // ─────────────────────────────── Destinations ───────────────────────────────
 
@@ -36,7 +42,7 @@ async function getDestination(id) {
 }
 
 async function createDestination(data, req) {
-  const d = await prisma.destination.create({ data: { ...pick(data, DEST_FIELDS), slug: await uniqueSlug(prisma.destination, data.name) } });
+  const d = await prisma.destination.create({ data: { ...destFields(data), slug: await uniqueSlug(prisma.destination, data.name) } });
   await activity.log(req, 'DESTINATION_CREATED', 'Destination', d.id, { name: d.name });
   return getDestination(d.id);
 }
@@ -44,7 +50,7 @@ async function createDestination(data, req) {
 async function updateDestination(id, data, req) {
   const current = await prisma.destination.findUnique({ where: { id } });
   if (!current) throw ApiError.notFound('Destination not found');
-  const patch = pick(data, DEST_FIELDS);
+  const patch = destFields(data);
   if (data.name && data.name !== current.name) patch.slug = await uniqueSlug(prisma.destination, data.name, id);
   await prisma.destination.update({ where: { id }, data: patch });
   await activity.log(req, data.status && data.status !== current.status ? `DESTINATION_${data.status}` : 'DESTINATION_UPDATED', 'Destination', id, patch);

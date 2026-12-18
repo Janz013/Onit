@@ -1,11 +1,11 @@
 import Container from './Container'
-import Scenery from './Scenery'
+import HeroScenery from './HeroScenery'
 
 /** Navy banner at the top of inner pages. */
 export default function PageHeader({ eyebrow, title, subtitle, children }) {
   return (
     <section className="relative overflow-hidden bg-brand-800 text-white">
-      <Scenery className="absolute inset-0 h-full w-full opacity-40" variant={2} />
+      <HeroScenery className="absolute inset-0 h-full w-full opacity-50" />
       <div className="absolute inset-0 bg-gradient-to-r from-brand-900/90 via-brand-800/70 to-brand-800/30" />
       <Container className="relative py-14 sm:py-20">
         {eyebrow && <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-sea-300">{eyebrow}</p>}

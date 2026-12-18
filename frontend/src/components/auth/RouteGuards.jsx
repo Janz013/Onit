@@ -10,7 +10,8 @@ export function RequireAuth({ roles, children }) {
   const location = useLocation()
   if (status === 'loading') return <Loading className="min-h-[60vh]" label="Checking your session…" />
   if (!user) return <Navigate to={loginUrl(location)} replace />
-  if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />
+  // Logged in but not allowed here (e.g. staff on an admin-only page): back to their dashboard.
+  if (roles && !roles.includes(user.role)) return <Navigate to={location.pathname === homeFor(user) ? '/' : homeFor(user)} replace />
   return children ?? <Outlet />
 }
 

@@ -4,7 +4,7 @@ import { ArrowRight, BadgeCheck, CalendarCheck, CalendarDays, ClipboardList, Sea
 import Container from '../../components/ui/Container'
 import SectionHeading from '../../components/ui/SectionHeading'
 import Button from '../../components/ui/Button'
-import Scenery from '../../components/ui/Scenery'
+import HeroScenery from '../../components/ui/HeroScenery'
 import { CardSkeletons, ErrorState } from '../../components/ui/States'
 import TourCard from '../../components/catalogue/TourCard'
 import DestinationCard from '../../components/catalogue/DestinationCard'
@@ -71,7 +71,7 @@ export default function HomePage() {
     <>
       {/* Hero */}
       <section className="relative overflow-hidden bg-brand-900">
-        <Scenery className="absolute inset-0 h-full w-full" variant={0} />
+        <HeroScenery className="absolute inset-0 h-full w-full" />
         <div className="absolute inset-0 bg-gradient-to-r from-brand-950/85 via-brand-900/65 to-brand-900/40 sm:via-brand-900/55 sm:to-transparent" />
         <Container className="relative py-20 sm:py-28 lg:py-36">
           <div className="max-w-2xl">
@@ -120,7 +120,7 @@ export default function HomePage() {
 
           {/* Why choose us */}
           {why.length > 0 && (
-            <section className="bg-white py-16 sm:py-20">
+            <section className="bg-white/60 py-16 sm:py-20">
               <Container>
                 <SectionHeading eyebrow="Why On-It Palawan" title="Travel with a local team you can trust" align="center" />
                 <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">

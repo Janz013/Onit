@@ -50,7 +50,10 @@ src/
   pages/public/           Home, About, Tours, TourDetail, Destinations, DestinationDetail, Gallery, Contact
   pages/booking/          Reservation wizard, tracking page (view, cancel, review), find my reservation
   pages/auth/             Staff login, ForgotPassword, ResetPassword
-  pages/admin/            Staff profile & security (the dashboard comes in Phase 7)
+  pages/admin/            Staff dashboard: overview, reservations, payments, schedules, catalogue, customers,
+                          gallery, reviews, inquiries, reports / staff accounts / website settings
+                          (ADMIN only), profile
+  components/admin/       Admin layout (sidebar), tables, modals, toasts, image manager, chart
   test/                   test setup, fixtures and API mocks
 ```
 
@@ -78,3 +81,21 @@ After login, staff go to `?next=` (only paths on this site are accepted), otherw
   link (`?t=`) is kept in `sessionStorage` and removed from the address bar.
 - `/bookings/track`: enter reference + email to get a new link (the answer is the same whether or not
   they match).
+
+## Staff dashboard
+
+- `/admin/*` has its own layout and is loaded only when a staff member opens it.
+- ADMIN and STAFF share reservations, schedules, catalogue, customers, gallery and reviews.
+  Staff accounts, website settings and reports are ADMIN only: hidden from STAFF in the menu,
+  redirected in the browser, and refused by the API (403) regardless of the UI.
+- Photo uploads need Cloudinary configured in `backend/.env`; without it the upload shows an error
+  and nothing else is affected.
+- Payments: there is no online payment. Staff record money received outside the website (cash,
+  GCash, Maya, bank) on the reservation page: **Record payment** / **Record refund**, **Edit**.
+  Wrong entries are never deleted: an ADMIN voids them with a reason, and they stay visible.
+  `/admin/payments` lists every entry with totals, and a **Balances due** tab.
+- Inquiries (`/admin/inquiries`): contact-form messages. Reply by email from the page (needs SMTP in
+  `backend/.env`; without it the reply is saved and the email only logged), assign, resolve, archive.
+- Reports (`/admin/reports`, ADMIN): preview on screen, download as CSV, Excel or PDF.
+- The bell in the top bar shows new reservations, cancellations, inquiries and reviews to approve;
+  it checks every minute while the tab is open.

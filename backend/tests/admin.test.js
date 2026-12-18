@@ -100,6 +100,9 @@ describe('Schedules', () => {
     expect(single.body.data).toMatchObject({ availableSlots: 12, departureTime: '06:30', returnDate: ymdOf(addDays(start, 1)) });
     const bulk = await admin.post('/api/admin/schedules/bulk').send({ tourPackageId: t.body.data.id, startDate: ymdOf(start), endDate: ymdOf(addDays(start, 13)), departureTime: '06:30', maxCapacity: 12 });
     expect(bulk.body.data).toEqual({ created: 13, skipped: 1 });
+    // Unticked weekdays are not "skipped": only dates that already had this departure are.
+    const weekly = await admin.post('/api/admin/schedules/bulk').send({ tourPackageId: t.body.data.id, startDate: ymdOf(addDays(start, 14)), endDate: ymdOf(addDays(start, 20)), weekdays: [addDays(start, 14).getUTCDay()], departureTime: '06:30', maxCapacity: 12 });
+    expect(weekly.body.data).toEqual({ created: 1, skipped: 0 });
     expect((await admin.post('/api/admin/schedules').send({ tourPackageId: t.body.data.id, departureDate: ymdOf(today()), maxCapacity: 5 })).status).toBe(422);
     expect((await admin.post('/api/admin/schedules').send({ tourPackageId: t.body.data.id, departureDate: ymdOf(start), departureTime: '25:00', maxCapacity: 5 })).status).toBe(422);
   });
@@ -208,6 +211,9 @@ describe('Reservation management', () => {
     expect((await staff.get(`/api/admin/bookings/${booking.id}`)).body.data.adminNotes).toBe('VIP, needs wheelchair');
     const guestView = await request(app).get(`/api/bookings/track/${booking.referenceNo}`).set('X-Booking-Token', guestAccessToken);
     expect(JSON.stringify(guestView.body)).not.toContain('wheelchair');
+    // Sending null clears the field (it used to be silently ignored).
+    await staff.patch(`/api/admin/bookings/${booking.id}/notes`).send({ adminNotes: null });
+    expect((await staff.get(`/api/admin/bookings/${booking.id}`)).body.data.adminNotes).toBeNull();
   });
 
   test('printable reservation slip is a PDF', async () => {
@@ -285,6 +291,32 @@ describe('Manual payments', () => {
     const p = (await pay(staff, booking.id, { amount: '1000' })).body.data.payment;
     await pay(staff, booking.id, { type: 'REFUND', amount: '500', method: 'CASH' });
     expect((await admin.post(`/api/admin/payments/${p.id}/void`).send({ reason: 'x' })).status).toBe(409);
+  });
+
+  test('clearing a payment\'s reference and notes with null; blank destination country → default', async () => {
+    const sch = await newSchedule();
+    const { booking } = await book(sch, 1);
+    const p = (await pay(staff, booking.id, { amount: '100', transactionReference: 'GC-1', notes: 'n' })).body.data.payment;
+    const e = await staff.patch(`/api/admin/payments/${p.id}`).send({ transactionReference: null, notes: null });
+    expect(e.status).toBe(200);
+    expect(e.body.data.payment).toMatchObject({ transactionReference: null, notes: null, amount: '100.00' });
+    const d = await admin.post('/api/admin/destinations').send({ name: `Null Country ${unique()}`, country: null });
+    expect(d.status).toBe(201);
+    expect(d.body.data.country).toBe('Philippines');
+    const u = await admin.patch(`/api/admin/destinations/${d.body.data.id}`).send({ country: null, region: null });
+    expect(u.body.data.country).toBe('Philippines');
+    await prisma.destination.delete({ where: { id: d.body.data.id } });
+  });
+
+  test('lowering a payment below what was already refunded is refused', async () => {
+    const sch = await newSchedule();
+    const { booking } = await book(sch, 1);
+    const p = (await pay(staff, booking.id, { amount: '2000' })).body.data.payment;
+    await pay(staff, booking.id, { type: 'REFUND', amount: '1500', method: 'CASH' });
+    const res = await staff.patch(`/api/admin/payments/${p.id}`).send({ amount: '500' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors).toEqual([{ field: 'amount', message: 'Lower than the amount already refunded' }]);
+    expect((await staff.patch(`/api/admin/payments/${p.id}`).send({ amount: '1500' })).status).toBe(200); // exactly the refund is fine
   });
 
   test('edit a payment: recomputed, audited with before/after', async () => {
@@ -365,6 +397,21 @@ describe('Inquiries', () => {
     } finally {
       mail.restore();
     }
+  });
+
+  test('assign to an active staff member only; unassign with null', async () => {
+    const i = await prisma.inquiry.create({ data: { name: 'Ana', email: 'ana@example.com', subject: `Assign ${unique()}`, message: 'Hi' } });
+    const { user: active } = await createUser('STAFF');
+    const { user: gone } = await createUser('STAFF', { status: 'INACTIVE' });
+    const { user: guest } = await createUser('CUSTOMER');
+    const ok = await staff.patch(`/api/admin/inquiries/${i.id}`).send({ assignedToId: active.id });
+    expect(ok.body.data.assignedTo.id).toBe(active.id);
+    for (const id of [gone.id, guest.id]) {
+      const res = await staff.patch(`/api/admin/inquiries/${i.id}`).send({ assignedToId: id });
+      expect(res.status).toBe(422);
+      expect(res.body.errors[0].field).toBe('assignedToId');
+    }
+    expect((await staff.patch(`/api/admin/inquiries/${i.id}`).send({ assignedToId: null })).body.data.assignedTo).toBeNull();
   });
 
   test('honeypot field blocks bots; missing fields → 422', async () => {

@@ -46,8 +46,8 @@ async function update(id, data, req) {
   const current = await prisma.inquiry.findUnique({ where: { id } });
   if (!current) throw ApiError.notFound('Inquiry not found');
   if (data.assignedToId) {
-    const staff = await prisma.user.findFirst({ where: { id: data.assignedToId, role: { name: { in: ['ADMIN', 'STAFF'] } } } });
-    if (!staff) throw ApiError.unprocessable('Assignee must be a staff member', [{ field: 'assignedToId', message: 'Choose a staff member' }]);
+    const staff = await prisma.user.findFirst({ where: { id: data.assignedToId, status: 'ACTIVE', role: { name: { in: ['ADMIN', 'STAFF'] } } } });
+    if (!staff) throw ApiError.unprocessable('Assignee must be an active staff member', [{ field: 'assignedToId', message: 'Choose an active staff member' }]);
   }
   const patch = {};
   if (data.status) patch.status = data.status;

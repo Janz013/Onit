@@ -1,0 +1,214 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import api from '../../lib/api'
+import { fakeAuth, renderAt, Route } from '../../test/renderWithRouter'
+import { apiError, mockGet } from '../../test/mockApi'
+import { adminUser, staffUser, trackedBooking, tourDetail } from '../../test/fixtures'
+import { RequireAuth } from '../../components/auth/RouteGuards'
+import AdminLayout from '../../components/admin/AdminLayout'
+import ReservationDetailPage from './ReservationDetailPage'
+import SchedulesPage from './SchedulesPage'
+import TourEditorPage from './TourEditorPage'
+import SettingsPage from './SettingsPage'
+import { addDaysYmd, todayYmd } from '../../lib/dates'
+
+vi.mock('../../lib/api', async () => (await import('../../test/mockApi')).createApiMock())
+
+const inDays = (n) => addDaysYmd(todayYmd(), n)
+const location = () => screen.getByTestId('location').textContent
+
+describe('Admin layout and roles', () => {
+  const layout = (user, url = '/admin') =>
+    renderAt(
+      url,
+      <Route path="/admin" element={<RequireAuth roles={['ADMIN', 'STAFF']}><AdminLayout /></RequireAuth>}>
+        <Route index element={<p>Overview body</p>} />
+        <Route path="settings" element={<RequireAuth roles={['ADMIN']}><p>Settings body</p></RequireAuth>} />
+      </Route>,
+      { auth: fakeAuth(user) },
+    )
+
+  it('staff do not see admin-only areas', () => {
+    layout(staffUser)
+    const nav = screen.getAllByRole('navigation', { name: 'Admin' })[0]
+    expect(within(nav).getByRole('link', { name: /Reservations/ })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: /Staff accounts/ })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: /Website settings/ })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: /Reports/ })).not.toBeInTheDocument()
+  })
+
+  it('staff opening an admin-only page go back to the overview', () => {
+    layout(staffUser, '/admin/settings')
+    expect(screen.queryByText('Settings body')).not.toBeInTheDocument()
+    expect(location()).toBe('/admin')
+    expect(screen.getByText('Overview body')).toBeInTheDocument()
+  })
+
+  it('admins see everything', () => {
+    layout(adminUser, '/admin/settings')
+    expect(screen.getByText('Settings body')).toBeInTheDocument()
+    const nav = screen.getAllByRole('navigation', { name: 'Admin' })[0]
+    expect(within(nav).getByRole('link', { name: /Staff accounts/ })).toBeInTheDocument()
+  })
+
+  it('logged-out visitors go to the staff login', () => {
+    layout(null)
+    expect(location()).toBe('/admin/login?next=%2Fadmin')
+  })
+})
+
+describe('ReservationDetailPage', () => {
+  const adminBooking = (o = {}) => ({ ...trackedBooking({ travelDate: inDays(10), ...o }), adminNotes: null, statusHistory: [{ fromStatus: null, toStatus: 'PENDING', remarks: null, createdAt: '2026-12-16T02:00:00.000Z', changedBy: null }] })
+  const open = (booking) => {
+    mockGet(api, { '/admin/bookings/10': { data: booking } })
+    return renderAt('/admin/reservations/10', <Route path="/admin/reservations/:id" element={<ReservationDetailPage />} />, { auth: fakeAuth(adminUser) })
+  }
+  beforeEach(() => vi.clearAllMocks())
+
+  it('offers confirm / reject / cancel for a pending reservation and confirms it', async () => {
+    const user = userEvent.setup()
+    api.patch.mockResolvedValue({ data: { success: true, data: adminBooking({ status: 'CONFIRMED' }), message: 'Reservation confirmed' } })
+    open(adminBooking())
+    await screen.findByText('OIP-261216-AB12CD')
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel reservation' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mark completed' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/bookings/10/status', { status: 'CONFIRMED' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getAllByText('Confirmed').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument()
+  })
+
+  it('needs a reason to reject', async () => {
+    const user = userEvent.setup()
+    open(adminBooking())
+    await user.click(await screen.findByRole('button', { name: 'Reject' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Reject' }))
+    expect(await within(dialog).findByText('Please give a reason')).toBeInTheDocument()
+    expect(api.patch).not.toHaveBeenCalled()
+  })
+
+  it('only allows completing on or after the travel date', async () => {
+    open(adminBooking({ status: 'CONFIRMED' }))
+    await screen.findByText('OIP-261216-AB12CD')
+    expect(screen.queryByRole('button', { name: 'Mark completed' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Can be marked completed from/)).toBeInTheDocument()
+  })
+
+  it('shows travelers and the print link', async () => {
+    open(adminBooking())
+    expect(await screen.findByText('Juan Santos')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Print slip/ })).toHaveAttribute('href', '/api/admin/bookings/10/print')
+  })
+})
+
+describe('SchedulesPage', () => {
+  const sched = { id: 5, tourPackageId: 1, departureDate: inDays(-1), departureTime: '07:00', maxCapacity: 20, reservedSlots: 3, availableSlots: 17, isFull: false, priceOverride: null, status: 'OPEN', notes: null, bookingCount: 1, tourPackage: { id: 1, title: 'Underground River Tour' } }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGet(api, { '/admin/tours': { data: [{ id: 1, title: 'Underground River Tour' }] }, '/admin/schedules': { data: [sched], meta: { page: 1, totalPages: 1, total: 1 } } })
+  })
+  const open = () => renderAt('/admin/schedules', <Route path="/admin/schedules" element={<SchedulesPage />} />, { auth: fakeAuth(adminUser) })
+
+  it('lists upcoming departures by default', async () => {
+    open()
+    expect(await screen.findByText('3 reserved')).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledWith('/admin/schedules', { params: { limit: 31, upcoming: true } })
+  })
+
+  it('adds a departure', async () => {
+    const user = userEvent.setup()
+    api.post.mockResolvedValue({ data: { success: true, data: {} } })
+    open()
+    await user.click(await screen.findByRole('button', { name: /Add departure/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.clear(within(dialog).getByLabelText('Seats'))
+    await user.type(within(dialog).getByLabelText('Seats'), '12')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    expect(api.post.mock.calls[0]).toEqual(['/admin/schedules', { tourPackageId: 1, departureDate: inDays(1), departureTime: '07:00', maxCapacity: 12, priceOverride: null, notes: null }])
+  })
+
+  it('editing does not resend an unchanged (past) date and keeps seats above the reserved count', async () => {
+    const user = userEvent.setup()
+    api.patch.mockResolvedValue({ data: { success: true, data: {} } })
+    open()
+    await user.click(await screen.findByRole('button', { name: /Actions for/ }))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    const seats = within(dialog).getByLabelText('Seats')
+    await user.clear(seats)
+    await user.type(seats, '2')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByText('At least 3 (already reserved)')).toBeInTheDocument()
+    await user.clear(seats)
+    await user.type(seats, '25')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.patch).toHaveBeenCalled())
+    const [path, body] = api.patch.mock.calls[0]
+    expect(path).toBe('/admin/schedules/5')
+    expect(body).not.toHaveProperty('departureDate')
+    expect(body).toMatchObject({ maxCapacity: 25, status: 'OPEN' })
+  })
+})
+
+describe('TourEditorPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGet(api, { '/admin/destinations': { data: [{ id: 1, name: 'Puerto Princesa' }] }, '/admin/categories': { data: [{ id: 1, name: 'Day tours' }] }, '/admin/tours/1': { data: { ...tourDetail, destinationId: 1, categoryId: 1, minTravelers: 1, status: 'ACTIVE', bookingCount: 2, scheduleCount: 3 } } })
+  })
+
+  it('creates a tour, turning one-per-line lists into arrays', async () => {
+    const user = userEvent.setup()
+    api.post.mockResolvedValue({ data: { success: true, data: { id: 9 } } })
+    renderAt('/admin/tours/new', <><Route path="/admin/tours/new" element={<TourEditorPage />} /><Route path="/admin/tours/:id" element={<p>Editor 9</p>} /></>, { auth: fakeAuth(adminUser) })
+    await user.type(await screen.findByLabelText('Title', { selector: '#t-title' }), 'Honda Bay Island Hopping')
+    await user.selectOptions(screen.getByLabelText('Destination'), '1')
+    await user.selectOptions(screen.getByLabelText('Category'), '1')
+    await user.type(screen.getByLabelText('Price per person (₱)'), '1800')
+    await user.type(screen.getByLabelText(/Inclusions/), 'Lunch\n\n  Boat  \nGuide')
+    await user.click(screen.getByRole('button', { name: /Add day/ }))
+    await user.type(screen.getByLabelText('Title', { selector: '#it-0-title' }), 'Island hopping')
+    await user.click(screen.getByRole('button', { name: 'Create tour' }))
+    await waitFor(() => expect(location()).toBe('/admin/tours/9'))
+    const body = api.post.mock.calls[0][1]
+    expect(body).toMatchObject({ title: 'Honda Bay Island Hopping', destinationId: 1, categoryId: 1, price: '1800', inclusions: ['Lunch', 'Boat', 'Guide'], exclusions: [], status: 'INACTIVE' })
+    expect(body.itinerary).toEqual([{ dayNumber: 1, title: 'Island hopping', description: null, meals: null, accommodation: null }])
+  })
+
+  it('a booked tour cannot be deleted, only archived', async () => {
+    renderAt('/admin/tours/1', <Route path="/admin/tours/:id" element={<TourEditorPage />} />, { auth: fakeAuth(adminUser) })
+    expect(await screen.findByText(/can be archived but not deleted/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Delete tour/ })).not.toBeInTheDocument()
+  })
+
+  it('shows server validation next to the field', async () => {
+    const user = userEvent.setup()
+    api.patch.mockRejectedValue(apiError(422, 'Please check the highlighted fields', [{ field: 'minTravelers', message: 'Must be ≤ max travelers per booking' }]))
+    renderAt('/admin/tours/1', <Route path="/admin/tours/:id" element={<TourEditorPage />} />, { auth: fakeAuth(adminUser) })
+    const title = await screen.findByLabelText('Title', { selector: '#t-title' })
+    await user.type(title, '!')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByText('Must be ≤ max travelers per booking')).toBeInTheDocument()
+  })
+})
+
+describe('SettingsPage', () => {
+  it('saves payment account details', async () => {
+    const user = userEvent.setup()
+    vi.clearAllMocks()
+    mockGet(api, { '/admin/settings': { data: { payment_instructions: { value: { intro: 'Pay us directly.', options: [{ method: 'GCASH', label: 'GCash', accountName: null, accountNumber: null }] }, updatedAt: null } } } })
+    api.put.mockImplementation(async (_p, body) => ({ data: { success: true, data: body } }))
+    renderAt('/admin/settings?tab=payment_instructions', <Route path="/admin/settings" element={<SettingsPage />} />, { auth: fakeAuth(adminUser) })
+    await user.type(await screen.findByLabelText(/^Account name/), 'On-It Palawan')
+    await user.type(screen.getByLabelText(/^Mobile number/), '0917 000 0000')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.put).toHaveBeenCalled())
+    expect(api.put.mock.calls[0]).toEqual(['/admin/settings/payment_instructions', { intro: 'Pay us directly.', options: [{ method: 'GCASH', label: 'GCash', details: null, bankName: null, accountName: 'On-It Palawan', accountNumber: '0917 000 0000' }] }])
+  })
+})

@@ -148,7 +148,7 @@ module.exports = {
 
   reviewList: [...c.pageQuery, query('status').optional().isIn(['PENDING', 'APPROVED', 'HIDDEN']), optInt('tourPackageId'), query('featured').optional().isBoolean().toBoolean(), query('source').optional().isIn(['ADMIN', 'BOOKING'])],
   testimonialCreate: [c.requiredText('reviewerName', 'Name', 150), body('rating').isInt({ min: 1, max: 5 }).toInt(), c.optionalText('title', 200), c.optionalText('comment', 3000), body('tourPackageId').optional({ values: 'null' }).isInt({ min: 1 }).toInt(), c.bool('isFeatured').optional()],
-  reviewUpdate: [c.idParam(), body('status').optional().isIn(['PENDING', 'APPROVED', 'HIDDEN']), c.bool('isFeatured').optional(), c.optionalText('adminReply', 3000), c.optionalText('reviewerName', 150), body('rating').optional().isInt({ min: 1, max: 5 }).toInt(), c.optionalText('title', 200), c.optionalText('comment', 3000)],
+  reviewUpdate: [c.idParam(), body('status').optional().isIn(['PENDING', 'APPROVED', 'HIDDEN']), c.bool('isFeatured').optional(), c.optionalText('adminReply', 3000), body('reviewerName').optional().isString().withMessage('Name is required').trim().isLength({ min: 1, max: 150 }).withMessage('Use 1–150 characters'), body('rating').optional().isInt({ min: 1, max: 5 }).toInt(), c.optionalText('title', 200), c.optionalText('comment', 3000)],
 
   settingUpdate: [param('key').isIn(['company', 'social', 'branding', 'about', 'homepage', 'cancellation_policy', 'payment_instructions', 'booking']), body().isObject()],
 

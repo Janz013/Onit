@@ -93,10 +93,14 @@ async function createBulk(data, req) {
   });
   const taken = new Set(existing.map((e) => ymdOf(e.departureDate)));
   const rows = [];
+  let skipped = 0; // dates that already had a departure at this time (unticked weekdays don't count)
   for (let i = 0; i < days; i++) {
     const d = addDays(start, i);
     if (weekdays && !weekdays.has(d.getUTCDay())) continue;
-    if (taken.has(ymdOf(d))) continue;
+    if (taken.has(ymdOf(d))) {
+      skipped++;
+      continue;
+    }
     rows.push({
       tourPackageId: pkg.id,
       departureDate: d,
@@ -108,8 +112,8 @@ async function createBulk(data, req) {
     });
   }
   if (rows.length) await prisma.tourSchedule.createMany({ data: rows });
-  await activity.log(req, 'SCHEDULES_BULK_CREATED', 'TourPackage', pkg.id, { from: data.startDate, to: data.endDate, created: rows.length, skipped: days - rows.length });
-  return { created: rows.length, skipped: days - rows.length };
+  await activity.log(req, 'SCHEDULES_BULK_CREATED', 'TourPackage', pkg.id, { from: data.startDate, to: data.endDate, created: rows.length, skipped });
+  return { created: rows.length, skipped };
 }
 
 async function update(id, data, req) {

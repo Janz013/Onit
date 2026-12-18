@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import Navbar from './Navbar'
 import Footer from './Footer'
+import AmbientBackground from './AmbientBackground'
 
 /** Scroll to the top on page change, or to #anchor when the URL has one. */
 function ScrollManager() {
@@ -21,7 +22,8 @@ function ScrollManager() {
 
 export default function SiteLayout() {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="relative isolate flex min-h-screen flex-col">
+      <AmbientBackground />
       <ScrollManager />
       <Navbar />
       <main id="main" className="flex-1">

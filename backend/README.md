@@ -45,3 +45,14 @@ The suite covers:
 |---|---|---|
 | Cloudinary (`CLOUDINARY_*`) | Uploading destination, tour and site images | Image uploads return a clear 503 error; everything else works |
 | SMTP (`SMTP_HOST` + `SMTP_USER`) | Sending emails | Emails are logged to the console instead of sent |
+
+## Forgot the admin password?
+
+Until email sending (SMTP) is set up, "Forgot password" cannot deliver its link. From this folder:
+
+```
+npm run set-password -- on.it.palawan.travelanstours@gmail.com
+```
+
+It asks for the new password twice (hidden), checks the rules (8+ characters with a letter and a
+number), saves only its hash and logs that account out everywhere. Works for STAFF accounts too.

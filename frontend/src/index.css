@@ -62,3 +62,79 @@
     @apply font-display text-brand-700;
   }
 }
+
+/* ── Scenery motion (HeroScenery + AmbientBackground) ──
+ * Transforms and opacity only, so it stays smooth on phones. Everything holds still when the
+ * visitor's device asks for reduced motion. */
+.scenery * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.sc-wave { animation: sc-wave linear infinite; }
+.sc-wave-1 { animation-duration: 18s; }
+.sc-wave-2 { animation-duration: 26s; animation-direction: reverse; }
+.sc-wave-3 { animation-duration: 34s; }
+.sc-wave-4 { animation-duration: 44s; animation-direction: reverse; }
+@keyframes sc-wave { to { transform: translateX(-160px); } }
+
+.sc-drift { animation: sc-drift linear infinite; }
+.sc-slow { animation-duration: 90s; animation-delay: -30s; }
+.sc-slower { animation-duration: 130s; animation-delay: -90s; }
+.sc-slowest { animation-duration: 160s; animation-delay: -20s; }
+@keyframes sc-drift {
+  from { transform: translateX(-180px); }
+  to { transform: translateX(180px); }
+}
+
+.sc-birds { animation: sc-birds 40s linear infinite; animation-delay: -12s; }
+@keyframes sc-birds {
+  0% { transform: translate(-90px, 4px); }
+  50% { transform: translate(10px, -3px); }
+  100% { transform: translate(120px, 2px); }
+}
+
+.sc-boat { animation: sc-boat 5s ease-in-out infinite; }
+@keyframes sc-boat {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(0.9px) rotate(1.5deg); }
+}
+
+.sc-glow { animation: sc-glow 6s ease-in-out infinite; }
+@keyframes sc-glow {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+
+.sc-shimmer { animation: sc-shimmer 4s ease-in-out infinite; }
+@keyframes sc-shimmer {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(0.7); }
+}
+
+.sc-sparkle { opacity: 0; animation: sc-sparkle 4.5s ease-in-out infinite; }
+@keyframes sc-sparkle {
+  0%, 100% { opacity: 0; transform: scaleX(0.4); }
+  40% { opacity: 0.8; transform: scaleX(1); }
+  70% { opacity: 0; }
+}
+
+/* Soft colour glows drifting behind the light sections of the site. */
+.ambient-blob {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+  animation: ambient-float 28s ease-in-out infinite alternate;
+}
+@keyframes ambient-float {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(6vw, 4vh) scale(1.1); }
+  100% { transform: translate(-4vw, 8vh) scale(0.95); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scenery *,
+  .ambient-blob {
+    animation: none !important;
+  }
+  .sc-sparkle { opacity: 0.5; }
+}

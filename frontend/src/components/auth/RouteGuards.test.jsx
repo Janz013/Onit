@@ -35,9 +35,10 @@ describe('RequireAuth', () => {
     expect(screen.getByText('Admin area')).toBeInTheDocument()
   })
 
-  it('keeps staff out of admin-only pages; admins get in', () => {
+  it('keeps staff out of admin-only pages (back to their dashboard)', () => {
     renderAt('/admin/settings', routes, { auth: fakeAuth(staffUser) })
-    expect(screen.getByText('Home page')).toBeInTheDocument()
+    expect(screen.getByText('Admin area')).toBeInTheDocument()
+    expect(screen.queryByText('Settings')).not.toBeInTheDocument()
   })
 
   it('admins can open admin-only pages', () => {
