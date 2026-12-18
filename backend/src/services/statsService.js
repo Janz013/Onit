@@ -86,7 +86,13 @@ async function overview() {
       outstanding: outstandingRows.reduce((sum, b) => sum.add(D(b.totalAmount).sub(b.amountPaid)), D(0)).toFixed(2),
       note: 'Based on payments recorded manually by staff (no online payments).',
     },
-    attention: { pendingReservations: byStatus.PENDING ?? 0, newInquiries, pendingReviews },
+    attention: {
+      pendingReservations: byStatus.PENDING ?? 0,
+      newInquiries,
+      pendingReviews,
+      paymentClaims: await prisma.booking.count({ where: { paymentClaimedAt: { not: null } } }),
+      cancelRequests: await prisma.booking.count({ where: { cancelRequestedAt: { not: null } } }),
+    },
     recentBookings: recent.map((b) => s.booking(b, { admin: true })),
     popularPackages: popular.map((p) => ({
       tourPackage: pkgTitles.get(p.tourPackageId) ?? { id: p.tourPackageId },

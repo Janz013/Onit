@@ -148,3 +148,24 @@
 /* Scrolls, but without a visible scrollbar (admin sidebar) */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Admin tables: on phones, each row is a card with "COLUMN  value" lines. */
+@media (max-width: 639px) {
+  .rtable thead { display: none; }
+  .rtable, .rtable tbody, .rtable tr, .rtable td { display: block; width: 100%; }
+  .rtable tbody > tr { padding: 0.75rem 1rem; }
+  .rtable tbody > tr > td { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.3rem 0 !important; text-align: right; }
+  .rtable tbody > tr > td > * { min-width: 0; }
+  .rtable tbody > tr > td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-slate-400);
+    text-align: left;
+  }
+  .rtable tbody > tr > td[data-label='']::before { content: none; }
+  .rtable tbody > tr > td:first-child { padding-top: 0 !important; }
+}

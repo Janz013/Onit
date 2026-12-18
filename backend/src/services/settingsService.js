@@ -6,7 +6,7 @@ const { isWiseLink } = require('../utils/wiseLink');
 
 /** Keys the admin can edit. Each value is a JSON object (structure validated loosely per key). */
 const EDITABLE = {
-  company: ['name', 'shortName', 'tagline', 'email', 'phone', 'businessHours', 'address', 'city', 'country', 'currency', 'currencySymbol', 'mapEmbedUrl', 'mapUrl'],
+  company: ['name', 'shortName', 'tagline', 'email', 'phone', 'businessHours', 'address', 'city', 'country', 'currency', 'currencySymbol', 'mapEmbedUrl', 'mapUrl', 'exchangeRates'],
   social: ['facebook', 'instagram', 'tiktok', 'youtube', 'messenger', 'whatsapp', 'viber'],
   branding: ['logoUrl', 'logoSquareUrl', 'colors'],
   about: ['background', 'history', 'mission', 'vision', 'services', 'whyChooseUs', 'imageUrl'],
@@ -36,6 +36,19 @@ function checkPaymentOptions(options) {
   });
 }
 
+const CURRENCY_CODES = ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'SGD', 'JPY', 'KRW', 'CNY', 'HKD', 'AED', 'CHF', 'NZD'];
+
+/** Display-only prices in other currencies: [{ code: 'USD', rate: 58.5 }] means 1 USD = ₱58.50. */
+function checkExchangeRates(rates) {
+  if (!Array.isArray(rates) || rates.length > 5) throw ApiError.unprocessable('Add up to 5 currencies', [{ field: 'exchangeRates', message: 'Up to 5 currencies' }]);
+  const seen = new Set();
+  rates.forEach((r, i) => {
+    if (!CURRENCY_CODES.includes(r?.code) || seen.has(r.code)) throw ApiError.unprocessable('Choose a currency', [{ field: `exchangeRates[${i}].code`, message: 'Choose a different currency' }]);
+    seen.add(r.code);
+    if (!(Number(r.rate) > 0 && Number(r.rate) < 100000)) throw ApiError.unprocessable('Enter how many pesos one unit is worth', [{ field: `exchangeRates[${i}].rate`, message: 'Enter a rate above 0' }]);
+  });
+}
+
 /** Merge-update one key. Unknown fields are rejected so typos don't silently vanish. */
 async function update(key, value, req) {
   const allowed = EDITABLE[key];
@@ -45,6 +58,10 @@ async function update(key, value, req) {
   if (unknown.length) throw ApiError.unprocessable(`Unknown field(s): ${unknown.join(', ')}`);
   if (key === 'booking' && value.onlinePayments === true) throw ApiError.unprocessable('Online payments are not supported on this website');
   if (key === 'payment_instructions' && value.options !== undefined) checkPaymentOptions(value.options);
+  if (key === 'company' && value.exchangeRates !== undefined) {
+    checkExchangeRates(value.exchangeRates);
+    value = { ...value, exchangeRates: value.exchangeRates.map((r) => ({ code: r.code, rate: Number(r.rate) })) };
+  }
   if (JSON.stringify(value).length > 50_000) throw ApiError.unprocessable('Setting is too large');
 
   const current = await prisma.websiteSetting.findUnique({ where: { key } });
@@ -61,4 +78,4 @@ async function uploadAsset(file, req) {
   return img;
 }
 
-module.exports = { getAll, update, uploadAsset, EDITABLE };
+module.exports = { getAll, update, uploadAsset, EDITABLE, CURRENCY_CODES };

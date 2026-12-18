@@ -30,6 +30,8 @@ const toForm = (t) => ({
   shortDescription: t?.shortDescription ?? '',
   description: t?.description ?? '',
   travelRequirements: t?.travelRequirements ?? '',
+  whatToBring: t?.whatToBring ?? '',
+  faqs: (t?.faqs ?? []).map((f) => ({ question: f.question, answer: f.answer })),
   inclusions: (t?.inclusions ?? []).join('\n'),
   exclusions: (t?.exclusions ?? []).join('\n'),
   itinerary: (t?.itinerary ?? []).map((d) => ({ title: d.title, description: d.description ?? '', meals: d.meals ?? '', accommodation: d.accommodation ?? '' })),
@@ -37,7 +39,7 @@ const toForm = (t) => ({
   status: t?.status ?? 'INACTIVE',
 })
 
-const FIELDS = ['title', 'destinationId', 'categoryId', 'price', 'durationDays', 'durationNights', 'minTravelers', 'maxTravelersPerBooking', 'cancellationCutoffDays', 'meetingPoint', 'shortDescription', 'description', 'travelRequirements', 'status']
+const FIELDS = ['title', 'destinationId', 'categoryId', 'price', 'durationDays', 'durationNights', 'minTravelers', 'maxTravelersPerBooking', 'cancellationCutoffDays', 'meetingPoint', 'shortDescription', 'description', 'travelRequirements', 'whatToBring', 'status']
 const num = (label, min, max) => ({ required: `Enter ${label}`, min: { value: min, message: `At least ${min}` }, max: { value: max, message: `At most ${max}` } })
 
 function TourForm({ tour, destinations, categories }) {
@@ -47,6 +49,7 @@ function TourForm({ tour, destinations, categories }) {
   const [current, setCurrent] = useState(tour)
   const { register, control, handleSubmit, setError, reset, formState } = useForm({ defaultValues: toForm(tour) })
   const { fields, append, remove, move } = useFieldArray({ control, name: 'itinerary' })
+  const faq = useFieldArray({ control, name: 'faqs' })
   const e = formState.errors
 
   const onSubmit = async (v) => {
@@ -64,6 +67,8 @@ function TourForm({ tour, destinations, categories }) {
       shortDescription: v.shortDescription.trim() || null,
       description: v.description.trim() || null,
       travelRequirements: v.travelRequirements.trim() || null,
+      whatToBring: v.whatToBring.trim() || null,
+      faqs: v.faqs.map((f) => ({ question: f.question.trim(), answer: f.answer.trim() })).filter((f) => f.question && f.answer),
       inclusions: lines(v.inclusions),
       exclusions: lines(v.exclusions),
       itinerary: v.itinerary.map((d, i) => ({ dayNumber: i + 1, title: d.title.trim(), description: d.description.trim() || null, meals: d.meals.trim() || null, accommodation: d.accommodation.trim() || null })),
@@ -203,6 +208,11 @@ function TourForm({ tour, destinations, categories }) {
                 <textarea id="t-req" rows={4} className={inputCls(e.travelRequirements)} {...register('travelRequirements', { maxLength: { value: 5000, message: 'Too long' } })} />
               </Field>
             </div>
+            <div className="md:col-span-2">
+              <Field label="What to bring" htmlFor="t-bring" optional hint="One per line, e.g. Valid ID, Sunscreen, Swimwear. Shown on the tour page." error={e.whatToBring?.message}>
+                <textarea id="t-bring" rows={4} className={inputCls(e.whatToBring)} {...register('whatToBring', { maxLength: { value: 3000, message: 'Too long' } })} />
+              </Field>
+            </div>
           </div>
         </Panel>
 
@@ -248,6 +258,37 @@ function TourForm({ tour, destinations, categories }) {
                   </Field>
                   <Field label="Accommodation" htmlFor={`it-${i}-acc`} optional>
                     <input id={`it-${i}-acc`} className={inputCls(false)} {...register(`itinerary.${i}.accommodation`, { maxLength: 200 })} />
+                  </Field>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </Panel>
+
+        <Panel
+          title="Frequently asked questions"
+          actions={
+            <Btn variant="outline" size="sm" onClick={() => faq.append({ question: '', answer: '' })} disabled={faq.fields.length >= 30}>
+              <Plus size={14} aria-hidden /> Add question
+            </Btn>
+          }
+        >
+          {faq.fields.length === 0 && <p className="text-sm text-slate-500">No questions yet. Common ones: Is lunch included? Is it suitable for kids? What if it rains?</p>}
+          <ol className="space-y-4">
+            {faq.fields.map((f, i) => (
+              <li key={f.id} className="rounded-xl border border-slate-200 p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <p className="font-semibold text-brand-700">Question {i + 1}</p>
+                  <Btn variant="ghost" size="sm" onClick={() => faq.remove(i)} aria-label={`Remove question ${i + 1}`}>
+                    <Trash2 size={14} aria-hidden />
+                  </Btn>
+                </div>
+                <div className="space-y-3">
+                  <Field label="Question" htmlFor={`faq-${i}-q`} error={e.faqs?.[i]?.question?.message}>
+                    <input id={`faq-${i}-q`} className={inputCls(e.faqs?.[i]?.question)} {...register(`faqs.${i}.question`, { required: 'Enter the question', maxLength: { value: 300, message: 'Use 300 characters or fewer' } })} />
+                  </Field>
+                  <Field label="Answer" htmlFor={`faq-${i}-a`} error={e.faqs?.[i]?.answer?.message}>
+                    <textarea id={`faq-${i}-a`} rows={2} className={inputCls(e.faqs?.[i]?.answer)} {...register(`faqs.${i}.answer`, { required: 'Enter the answer', maxLength: { value: 3000, message: 'Use 3000 characters or fewer' } })} />
                   </Field>
                 </div>
               </li>

@@ -1,5 +1,6 @@
 const svc = require('../services/bookingService');
 const trips = require('../services/tripService');
+const followups = require('../services/bookingFollowupService');
 const { ok, created } = require('../utils/respond');
 const s = require('../utils/serializers');
 
@@ -25,6 +26,16 @@ module.exports = {
   async trackMeetingPlace(req, res) {
     const b = await svc.setMeetingPlaceByGuest(req.data.referenceNo, req.data['x-booking-token'], req.data.meetingPlace);
     ok(res, s.booking(b), { message: 'Meeting place saved' });
+  },
+
+  async trackPaymentClaim(req, res) {
+    const b = await followups.claimPayment(req.data.referenceNo, req.data['x-booking-token'], { reference: req.data.reference, amount: req.data.amount ?? null, note: req.data.note });
+    ok(res, s.booking(b), { message: 'Thank you! We will check your payment and confirm it by email.' });
+  },
+
+  async trackCancelRequest(req, res) {
+    const b = await followups.requestCancellation(req.data.referenceNo, req.data['x-booking-token'], req.data.reason);
+    ok(res, s.booking(b), { message: 'Cancellation request sent' });
   },
 
   async createTrip(req, res) {

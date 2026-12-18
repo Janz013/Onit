@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import Navbar from './Navbar'
 import Footer from './Footer'
 import AmbientBackground from './AmbientBackground'
+import ChatButton from './ChatButton'
 
 /** Scroll to the top on page change, or to #anchor when the URL has one. */
 function ScrollManager() {
@@ -30,6 +31,7 @@ export default function SiteLayout() {
         <Outlet />
       </main>
       <Footer />
+      <ChatButton />
     </div>
   )
 }

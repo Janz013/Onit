@@ -215,6 +215,10 @@ model TourPackage {
   shortDescription       String?      @map("short_description") @db.VarChar(500)
   description            String?      @db.Text
   travelRequirements     String?      @map("travel_requirements") @db.Text
+  /// One item per line, shown as "What to bring".
+  whatToBring            String?      @map("what_to_bring") @db.Text
+  /// Frequently asked questions: [{ question, answer }].
+  faqs                   Json?
   price                  Decimal      @db.Decimal(12, 2)
   durationDays           Int          @map("duration_days")
   durationNights         Int          @default(0) @map("duration_nights")
@@ -363,6 +367,24 @@ model Booking {
   idempotencyKey       String?       @unique @map("idempotency_key") @db.VarChar(64)
   /// Set when the reservation was sent together with others in one trip (several tours, one checkout).
   tripId               Int?          @map("trip_id")
+  /// Pick-up time for this reservation ("HH:MM", Manila time), set by staff. Falls back to the departure time.
+  pickupTime           String?       @map("pickup_time") @db.VarChar(5)
+  /// "I've paid": the customer's own note of a payment made outside the website, for staff to check and record.
+  paymentClaimReference String?      @map("payment_claim_reference") @db.VarChar(120)
+  paymentClaimAmount   Decimal?      @map("payment_claim_amount") @db.Decimal(12, 2)
+  paymentClaimNote     String?       @map("payment_claim_note") @db.VarChar(500)
+  paymentClaimedAt     DateTime?     @map("payment_claimed_at")
+  /// Customer asked to cancel after the online-cancellation cutoff; staff decide.
+  cancelRequestedAt    DateTime?     @map("cancel_requested_at")
+  cancelRequestReason  String?       @map("cancel_request_reason") @db.VarChar(500)
+  /// Travelers passed to a partner agency (e.g. when a departure is over capacity).
+  transferredTo        String?       @map("transferred_to") @db.VarChar(150)
+  transferredTravelers Int?          @map("transferred_travelers")
+  transferNote         String?       @map("transfer_note") @db.VarChar(500)
+  transferredAt        DateTime?     @map("transferred_at")
+  /// Automatic reminder emails (sent once each).
+  tripReminderSentAt   DateTime?     @map("trip_reminder_sent_at")
+  paymentReminderSentAt DateTime?    @map("payment_reminder_sent_at")
   cancellationReason   String?       @map("cancellation_reason") @db.VarChar(500)
   cancelledAt          DateTime?     @map("cancelled_at")
   confirmedAt          DateTime?     @map("confirmed_at")
@@ -388,6 +410,8 @@ model Booking {
   @@index([travelDate])
   @@index([createdAt])
   @@index([contactEmail])
+  @@index([paymentClaimedAt])
+  @@index([cancelRequestedAt])
   @@map("bookings")
 }
 

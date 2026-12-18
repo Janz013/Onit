@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, X } from 'lucide-react'
 
@@ -153,9 +153,15 @@ export function BtnLink({ to, variant = 'primary', className = '', children }) {
 
 /** Table wrapper that scrolls sideways on small screens. */
 export function Table({ head, children, empty, caption }) {
+  const ref = useRef(null)
+  const labels = head.map((h) => (typeof h === 'string' ? h : typeof h?.label === 'string' ? h.label : ''))
+  // On phones each row becomes a card; every cell shows its column name (see .rtable in index.css).
+  useLayoutEffect(() => {
+    ref.current?.querySelectorAll('tbody > tr').forEach((tr) => [...tr.children].forEach((td, i) => td.setAttribute('data-label', labels[i] ?? '')))
+  })
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-left text-sm">
+      <table ref={ref} className="rtable w-full text-left text-sm sm:min-w-[640px]">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="border-y border-slate-200/80 bg-slate-50/70 text-[11px] uppercase tracking-wider text-slate-500">
           <tr>

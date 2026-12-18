@@ -17,6 +17,7 @@
     "prisma:studio": "prisma studio",
     "db:seed": "node prisma/seed.js",
     "set-password": "node scripts/set-password.js",
+    "backup": "node scripts/backup-db.js",
     "test": "jest --runInBand"
   },
   "prisma": {

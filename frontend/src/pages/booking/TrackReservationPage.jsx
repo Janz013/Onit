@@ -6,12 +6,13 @@ import api from '../../lib/api'
 import Container from '../../components/ui/Container'
 import { Field, FormAlert } from '../../components/ui/Form'
 import { inputCls } from '../../components/ui/inputCls'
-import { ErrorState, Loading } from '../../components/ui/States'
+import { ErrorState, PageSkeleton } from '../../components/ui/States'
 import StatusBadge from '../../components/booking/StatusBadge'
 import PaymentInstructions from '../../components/booking/PaymentInstructions'
 import CancellationPolicy from '../../components/booking/CancellationPolicy'
 import LookupForm from '../../components/booking/LookupForm'
 import MeetingPlace from '../../components/booking/MeetingPlace'
+import PaymentClaim from '../../components/booking/PaymentClaim'
 import { todayYmd } from '../../lib/dates'
 import usePageTitle from '../../hooks/usePageTitle'
 import { formatDate, formatLongDate, formatTime, peso } from '../../lib/format'
@@ -73,11 +74,15 @@ function CancelPanel({ booking, token, onChanged }) {
   const { register, handleSubmit, setError, formState } = useForm({ defaultValues: { reason: '' } })
   const info = cancellationInfo(booking)
   if (!['PENDING', 'CONFIRMED'].includes(booking.status)) return null
+  // Past the online cutoff: the customer can still ask, and our team decides.
+  const canRequest = !info.allowed && booking.travelDate >= todayYmd()
 
   const onSubmit = async ({ reason }) => {
     try {
-      const res = await api.post(`/bookings/track/${booking.referenceNo}/cancel`, reason.trim() ? { reason: reason.trim() } : {}, { headers: { 'X-Booking-Token': token } })
-      onChanged(res.data.data, 'Your reservation was cancelled.')
+      const body = reason.trim() ? { reason: reason.trim() } : {}
+      const res = await api.post(`/bookings/track/${booking.referenceNo}/${canRequest ? 'cancel-request' : 'cancel'}`, body, { headers: { 'X-Booking-Token': token } })
+      setOpen(false)
+      onChanged(res.data.data, canRequest ? 'Your cancellation request was sent. Our team will reply by email.' : 'Your reservation was cancelled.')
     } catch (err) {
       applyServerErrors(err, setError, ['reason'])
     }
@@ -85,13 +90,24 @@ function CancelPanel({ booking, token, onChanged }) {
 
   return (
     <Card title="Need to cancel?">
-      {!info.allowed ? (
+      {booking.cancelRequest ? (
+        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200" role="status">
+          You asked to cancel on {new Date(booking.cancelRequest.requestedAt).toLocaleDateString('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' })}. Our team will reply by email.
+        </p>
+      ) : !info.allowed && !canRequest ? (
         <p className="text-sm text-slate-600">
           {info.reason}{' '}
           <Link to="/contact" className="font-semibold text-sea-700 underline">
             Contact us
           </Link>
         </p>
+      ) : canRequest && !open ? (
+        <>
+          <p className="text-sm text-slate-600">{info.reason} You can still send a cancellation request and our team will decide.</p>
+          <button type="button" onClick={() => setOpen(true)} className="mt-4 rounded-lg border border-accent-300 px-4 py-2 text-sm font-semibold text-accent-700 hover:bg-accent-50">
+            Request cancellation
+          </button>
+        </>
       ) : !open ? (
         <>
           <p className="text-sm text-slate-600">You can cancel this reservation online. Payments already made are refunded only in the cases in our policy.</p>
@@ -108,7 +124,7 @@ function CancelPanel({ booking, token, onChanged }) {
           </Field>
           <div className="flex flex-wrap gap-3">
             <button type="submit" disabled={formState.isSubmitting} className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-semibold text-white hover:bg-accent-700 disabled:opacity-60">
-              {formState.isSubmitting ? 'Cancelling…' : 'Yes, cancel my reservation'}
+              {formState.isSubmitting ? 'Sending…' : canRequest ? 'Send cancellation request' : 'Yes, cancel my reservation'}
             </button>
             <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">
               Keep my reservation
@@ -247,7 +263,7 @@ export default function TrackReservationPage() {
       />
     )
   }
-  if (state.loading) return <Loading className="min-h-[60vh]" />
+  if (state.loading) return <PageSkeleton />
   if (state.error) {
     return (
       <Container className="py-20">
@@ -310,7 +326,7 @@ export default function TrackReservationPage() {
               <ul className="mt-3 space-y-2 text-sm text-slate-700">
                 <li className="flex items-center gap-2">
                   <CalendarDays size={16} className="text-sea-600" aria-hidden /> {formatLongDate(b.travelDate)}
-                  {b.schedule?.departureTime && ` · pick-up from ${formatTime(b.schedule.departureTime)}`}
+                  {b.pickupTime ? ` · pick-up at ${formatTime(b.pickupTime)}` : b.schedule?.departureTime && ` · pick-up from ${formatTime(b.schedule.departureTime)}`}
                 </li>
                 {b.tourPackage?.meetingPoint && (
                   <li className="flex items-center gap-2">
@@ -425,6 +441,8 @@ export default function TrackReservationPage() {
                 with your reference number.
               </p>
             </Card>
+
+            <PaymentClaim booking={b} token={token} onChanged={onChanged} />
 
             <CancelPanel booking={b} token={token} onChanged={onChanged} />
           </div>

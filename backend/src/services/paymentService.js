@@ -105,6 +105,10 @@ async function record(bookingId, data, req) {
       },
       include: PAYMENT_INCLUDE,
     });
+    // The customer's "I've paid" note has now been handled.
+    if (data.type === 'PAYMENT' && b.paymentClaimedAt) {
+      await tx.booking.update({ where: { id: bookingId }, data: { paymentClaimReference: null, paymentClaimAmount: null, paymentClaimNote: null, paymentClaimedAt: null } });
+    }
     return { payment: p, booking: await recompute(tx, bookingId) };
   });
   await activity.log(req, data.type === 'REFUND' ? 'REFUND_RECORDED' : 'PAYMENT_RECORDED', 'ManualPayment', payment.id, {

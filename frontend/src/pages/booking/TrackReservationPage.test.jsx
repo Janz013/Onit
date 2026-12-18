@@ -115,8 +115,58 @@ describe('TrackReservationPage', () => {
     respond(trackedBooking({ status: 'CONFIRMED', paymentStatus: 'PARTIALLY_PAID', travelDate: inDays(30), amountPaid: '1500.00', balance: '3500.00', payments: [{ id: 1, type: 'PAYMENT', amount: '1500.00', method: 'GCASH', paymentDate: '2026-12-16', isVoided: false }] }))
     renderAt(`/bookings/track/${REF}`, routes)
     expect(await screen.findByText('Partially paid')).toBeInTheDocument()
-    expect(screen.getByText(/GCash/)).toBeInTheDocument()
+    expect(screen.getByText(/· GCash/)).toBeInTheDocument()
     expect(screen.getByTestId('balance')).toHaveTextContent('₱3,500')
+  })
+
+  describe('After booking', () => {
+    it('"I\'ve paid": sends the payment reference and shows that it is being checked', async () => {
+      const user = userEvent.setup()
+      saveToken(REF, TOKEN)
+      const booking = trackedBooking({ status: 'CONFIRMED', travelDate: inDays(30), balance: '5000.00', paymentClaim: null })
+      respond(booking)
+      api.post.mockResolvedValue({ data: { success: true, message: 'Thank you! We will check your payment.', data: { ...booking, paymentClaim: { reference: 'WISE-778', amount: '5000.00', note: null, claimedAt: '2026-12-19T03:00:00.000Z' } } } })
+      renderAt(`/bookings/track/${REF}`, routes)
+      await user.click(await screen.findByRole('button', { name: 'I’ve paid' }))
+      await user.click(screen.getByRole('button', { name: 'Send to our team' }))
+      expect(await screen.findByText('Enter the reference of your payment')).toBeInTheDocument()
+      expect(api.post).not.toHaveBeenCalled()
+      await user.type(screen.getByLabelText(/Payment reference/), ' WISE-778 ')
+      await user.type(screen.getByLabelText(/Amount paid/), '5000')
+      await user.click(screen.getByRole('button', { name: 'Send to our team' }))
+      expect(api.post).toHaveBeenCalledWith(`/bookings/track/${REF}/payment-claim`, { reference: 'WISE-778', amount: 5000 }, { headers: { 'X-Booking-Token': TOKEN } })
+      expect(await screen.findByText('We are checking your payment')).toBeInTheDocument()
+    })
+
+    it('is not offered once fully paid', async () => {
+      saveToken(REF, TOKEN)
+      respond(trackedBooking({ status: 'CONFIRMED', paymentStatus: 'PAID', travelDate: inDays(30), amountPaid: '5000.00', balance: '0.00' }))
+      renderAt(`/bookings/track/${REF}`, routes)
+      expect(await screen.findByTestId('balance')).toHaveTextContent('₱0')
+      expect(screen.queryByRole('button', { name: 'I’ve paid' })).not.toBeInTheDocument()
+    })
+
+    it('after the cutoff, offers a cancellation request instead', async () => {
+      const user = userEvent.setup()
+      saveToken(REF, TOKEN)
+      const booking = trackedBooking({ status: 'CONFIRMED', travelDate: inDays(1), tourPackage: { ...trackedBooking().tourPackage, cancellationCutoffDays: 2 } })
+      respond(booking)
+      api.post.mockResolvedValue({ data: { success: true, data: { ...booking, cancelRequest: { requestedAt: '2026-12-19T03:00:00.000Z', reason: 'Flight moved' } } } })
+      renderAt(`/bookings/track/${REF}`, routes)
+      await user.click(await screen.findByRole('button', { name: 'Request cancellation' }))
+      await user.type(screen.getByLabelText(/Reason/), 'Flight moved')
+      await user.click(screen.getByRole('button', { name: 'Send cancellation request' }))
+      expect(api.post).toHaveBeenCalledWith(`/bookings/track/${REF}/cancel-request`, { reason: 'Flight moved' }, { headers: { 'X-Booking-Token': TOKEN } })
+      expect(await screen.findByText(/You asked to cancel on/)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Request cancellation' })).not.toBeInTheDocument()
+    })
+
+    it('shows the pick-up time staff set', async () => {
+      saveToken(REF, TOKEN)
+      respond(trackedBooking({ travelDate: inDays(30), pickupTime: '06:45' }))
+      renderAt(`/bookings/track/${REF}`, routes)
+      expect(await screen.findByText(/pick-up at 6:45 AM/)).toBeInTheDocument()
+    })
   })
 
   describe('Meeting place', () => {

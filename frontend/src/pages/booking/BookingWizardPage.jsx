@@ -364,6 +364,7 @@ export default function BookingWizardPage() {
       contact: { name: v.contact.name.trim(), email: v.contact.email.trim(), phone: v.contact.phone.trim() },
       ...(v.specialRequests?.trim() && { specialRequests: v.specialRequests.trim() }),
       ...(v.meetingPlace?.trim() && { meetingPlace: v.meetingPlace.trim() }),
+      ...(v.website && { website: v.website }),
     }
     try {
       const res = await api.post('/bookings', body, { headers: { 'Idempotency-Key': idempotencyKey } })
@@ -433,6 +434,12 @@ export default function BookingWizardPage() {
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
           <form onSubmit={step === REVIEW ? handleSubmit(onSubmit) : onContinue} noValidate className="rounded-2xl bg-white p-6 ring-1 ring-slate-200 sm:p-8">
+            {/* Honeypot: hidden from people, filled in by bots. */}
+            <div className="hidden" aria-hidden>
+              <label>
+                Website <input tabIndex={-1} autoComplete="off" {...register('website')} />
+              </label>
+            </div>
             <h2 ref={headingRef} tabIndex={-1} className="mb-5 text-xl font-bold outline-none">
               {STEP_TITLES[step]}
             </h2>

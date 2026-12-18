@@ -14,6 +14,7 @@ import { lines } from '../../lib/format'
 import { isWiseLink } from '../../lib/wiseLink'
 import { EMAIL_RULES, PHONE_PATTERN } from '../../lib/formErrors'
 import Select from '../../components/ui/Select'
+import { CURRENCIES, approxPrices } from '../../lib/currency'
 
 const URL_RULE = { pattern: { value: /^https:\/\/\S+$/i, message: 'Use a full link starting with https://' } }
 
@@ -264,6 +265,58 @@ function PaymentInstructionsForm({ value, onSaved }) {
   )
 }
 
+/** Display-only prices in other currencies on tour pages: 1 unit = N pesos. */
+function ExchangeRatesForm({ value, onSaved }) {
+  const toForm = (v) => ({ rates: (v?.exchangeRates ?? []).map((r) => ({ code: r.code, rate: String(r.rate) })) })
+  const { register, control, handleSubmit, setError, reset, formState } = useForm({ defaultValues: toForm(value) })
+  const { fields, append, remove } = useFieldArray({ control, name: 'rates' })
+  const rates = useWatch({ control, name: 'rates' })
+  const save = useSave('company', (saved) => {
+    reset(toForm(saved))
+    onSaved()
+  })
+  const e = formState.errors
+  const sample = approxPrices(2500, (rates ?? []).map((r) => ({ code: r.code, rate: Number(r.rate) })))
+  return (
+    <Panel title="Prices in other currencies" className="mt-6">
+      <p className="mb-4 text-sm text-slate-600">
+        Foreign visitors see an estimate next to the peso price on tour pages, for example “About US$43”. They still pay in pesos. Update the rates now and then; leave the list empty to hide estimates.
+      </p>
+      <form onSubmit={handleSubmit((v) => save({ exchangeRates: v.rates.map((r) => ({ code: r.code, rate: Number(r.rate) })) }, setError))} noValidate className="space-y-3">
+        <FormAlert>{e.root?.message}</FormAlert>
+        {fields.map((f, i) => (
+          <div key={f.id} className="flex flex-wrap items-end gap-3">
+            <Field label="Currency" htmlFor={`fx-${i}-code`}>
+              <Select id={`fx-${i}-code`} className={`${inputCls(false)} w-56`} {...register(`rates.${i}.code`)}>
+                {Object.entries(CURRENCIES).map(([code, c]) => (
+                  <option key={code} value={code}>
+                    {code} · {c.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="1 unit is worth (₱)" htmlFor={`fx-${i}-rate`} error={e.rates?.[i]?.rate?.message}>
+              <input id={`fx-${i}-rate`} inputMode="decimal" className={`${inputCls(e.rates?.[i]?.rate)} w-40`} {...register(`rates.${i}.rate`, { required: 'Enter the rate', validate: (v) => Number(v) > 0 || 'Enter a rate above 0' })} />
+            </Field>
+            <Btn variant="ghost" onClick={() => remove(i)} aria-label={`Remove currency ${i + 1}`}>
+              <Trash2 size={16} aria-hidden />
+            </Btn>
+          </div>
+        ))}
+        {sample.length > 0 && <p className="text-xs text-slate-500">A ₱2,500 tour shows as: About {sample.map((s) => s.label).join(' · ')}</p>}
+        <div className="flex flex-wrap justify-between gap-2 pt-2">
+          <Btn variant="outline" onClick={() => append({ code: Object.keys(CURRENCIES).find((c) => !(rates ?? []).some((r) => r.code === c)) ?? 'USD', rate: '' })} disabled={fields.length >= 5}>
+            <Plus size={16} aria-hidden /> Add a currency
+          </Btn>
+          <Btn type="submit" disabled={formState.isSubmitting || !formState.isDirty}>
+            {formState.isSubmitting ? 'Saving…' : 'Save rates'}
+          </Btn>
+        </div>
+      </form>
+    </Panel>
+  )
+}
+
 export default function SettingsPage() {
   usePageTitle('Website settings')
   const [filters, setFilters] = useUrlFilters(['tab'])
@@ -277,9 +330,9 @@ export default function SettingsPage() {
   return (
     <>
       <AdminHeader title="Website settings" subtitle="Text and details shown on the public website." />
-      <div className="mb-6 flex gap-1 overflow-x-auto rounded-xl bg-white p-1 ring-1 ring-slate-200" role="tablist" aria-label="Settings sections">
+      <div className="no-scrollbar mb-6 flex gap-1 overflow-x-auto rounded-xl border border-slate-200/80 bg-white p-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]" role="tablist" aria-label="Settings sections">
         {TABS.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setFilters({ tab: k })} className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setFilters({ tab: k })} className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm transition ${tab === k ? 'bg-sea-50 font-semibold text-brand-800 ring-1 ring-inset ring-sea-200' : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}>
             {label}
           </button>
         ))}
@@ -297,6 +350,7 @@ export default function SettingsPage() {
             </p>
           )}
           {tab === 'payment_instructions' ? <PaymentInstructionsForm key={tab} value={data[tab]?.value} onSaved={onSaved} /> : <SectionForm key={tab} sectionKey={tab} value={data[tab]?.value} onSaved={onSaved} />}
+          {tab === 'company' && <ExchangeRatesForm key="fx" value={data.company?.value} onSaved={onSaved} />}
         </div>
       )}
     </>

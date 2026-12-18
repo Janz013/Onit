@@ -22,6 +22,8 @@ const create = [
   c.phone('contact.phone').optional({ values: 'falsy' }),
   c.optionalText('specialRequests', 1000),
   c.optionalText('meetingPlace', 255),
+  // Honeypot: a hidden field people never fill in.
+  body('website').optional().isEmpty().withMessage('Spam detected'),
 ];
 
 /** Several tours in one checkout. Only the lead traveler's contact details are needed. */
@@ -36,6 +38,7 @@ const tripCreate = [
   c.email('contact.email').optional({ values: 'falsy' }),
   c.phone('contact.phone').optional({ values: 'falsy' }),
   c.optionalText('specialRequests', 1000),
+  body('website').optional().isEmpty().withMessage('Spam detected'),
 ];
 
 module.exports = {
@@ -46,6 +49,14 @@ module.exports = {
   trackGet: [reference(), header('x-booking-token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Missing access token')],
   trackCancel: [reference(), header('x-booking-token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Missing access token'), c.optionalText('reason', 500)],
   lookup: [reference(body), c.email()],
+  trackPaymentClaim: [
+    reference(),
+    header('x-booking-token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Missing access token'),
+    body('reference').isString().trim().notEmpty().withMessage('Enter the reference or transaction number of your payment').bail().isLength({ max: 120 }).withMessage('Must be 120 characters or fewer'),
+    body('amount').optional({ values: 'falsy' }).isFloat({ gt: 0, max: 100000000 }).withMessage('Enter the amount you paid').toFloat(),
+    c.optionalText('note', 500),
+  ],
+  trackCancelRequest: [reference(), header('x-booking-token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Missing access token'), c.optionalText('reason', 500)],
   trackMeetingPlace: [
     reference(),
     header('x-booking-token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Missing access token'),

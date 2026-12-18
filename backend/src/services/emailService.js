@@ -112,11 +112,18 @@ const steps = (items) =>
     )
     .join('')}</table>`;
 
+/** "Pick-up at 7:30 AM" when staff set this reservation's time, otherwise "Pick-up from" the departure time. */
+function pickupLine(b) {
+  if (b.pickupTime) return `Pick-up at ${formatTime(b.pickupTime)}`;
+  const t = formatTime(b.schedule?.departureTime);
+  return t ? `Pick-up from ${t}` : '';
+}
+
 function bookingSummary(b) {
-  const time = formatTime(b.schedule?.departureTime);
+  const pickup = pickupLine(b);
   const rows = [
     ['Tour', `<strong>${esc(b.tourPackage?.title)}</strong>`],
-    ['Date', `${esc(formatDate(b.travelDate))}${time ? `<br><span style="color:#64748b">Pick-up from ${esc(time)}</span>` : ''}`],
+    ['Date', `${esc(formatDate(b.travelDate))}${pickup ? `<br><span style="color:#64748b">${esc(pickup)}</span>` : ''}`],
     ['Travelers', esc(b.numTravelers)],
     ...(b.meetingPlace ? [['Meeting place', esc(b.meetingPlace)]] : []),
     ['Status', esc(STATUS_LABEL[b.status] ?? b.status)],
@@ -314,6 +321,62 @@ function inquiryResponse(i) {
   return dispatch(send(i.email, `Re: ${i.subject}`, 'Reply to your inquiry', body), 'inquiryResponse');
 }
 
+const trackPage = () => `${env.CLIENT_URL}/bookings/track`;
+const openNote = () => note('Open it with the private link from your first email, or enter your reference number and email on that page to get a new link.');
+
+/** The day before the tour. */
+function tripReminder(b) {
+  const pickup = pickupLine(b);
+  const body = `
+    <p style="margin:0 0 12px">Hi ${esc(b.contactName)},</p>
+    <p style="margin:0">Your tour is <strong>tomorrow</strong>! Here are your details.</p>
+    ${bookingSummary(b)}
+    ${steps([
+      `${pickup ? `<strong>${esc(pickup)}</strong>` : 'Be ready early'}${b.meetingPlace ? ` at <strong>${esc(b.meetingPlace)}</strong>` : b.tourPackage?.meetingPoint ? ` at <strong>${esc(b.tourPackage.meetingPoint)}</strong>` : ''}. Please be ready 10 minutes early.`,
+      'Bring a valid ID, cash for personal expenses, sunscreen and water.',
+      Number(b.totalAmount) - Number(b.amountPaid ?? 0) > 0 ? `Please settle your remaining balance of <strong>${esc(peso(Number(b.totalAmount) - Number(b.amountPaid ?? 0)))}</strong> before the tour.` : 'Your reservation is fully paid. Enjoy!',
+    ])}
+    ${button(trackPage(), 'View your reservation')}
+    ${openNote()}`;
+  return dispatch(send(b.contactEmail, `Your tour is tomorrow (${b.referenceNo})`, 'See you tomorrow!', body, { preheader: `${b.tourPackage?.title ?? 'Your tour'}: ${pickupLine(b) || 'tomorrow'}` }), 'tripReminder');
+}
+
+/** A few days before the tour, while a balance is unpaid. */
+function paymentReminder(b) {
+  const balance = Number(b.totalAmount) - Number(b.amountPaid ?? 0);
+  const compose = async () => `
+    <p style="margin:0 0 12px">Hi ${esc(b.contactName)},</p>
+    <p style="margin:0">Your tour on <strong>${esc(formatDate(b.travelDate))}</strong> is coming up. A balance of <strong>${esc(peso(balance))}</strong> is still open on your reservation.</p>
+    ${bookingSummary(b)}
+    ${await wisePayBlock(b)}
+    <p style="margin-top:16px">Already paid? Tap <strong>I’ve paid</strong> on your reservation page and enter your payment reference, so our team can match it quickly.</p>
+    ${button(trackPage(), 'View your reservation')}
+    ${openNote()}`;
+  return dispatch(compose().then((body) => send(b.contactEmail, `Payment reminder (${b.referenceNo})`, 'A friendly payment reminder', body, { preheader: `${peso(balance)} still open for ${b.tourPackage?.title ?? 'your tour'}` })), 'paymentReminder');
+}
+
+/** Staff kept the reservation after a cancellation request. */
+function cancelRequestDeclined(b, { remarks } = {}) {
+  const body = `
+    <p style="margin:0 0 12px">Hi ${esc(b.contactName)},</p>
+    <p style="margin:0">We looked at your request to cancel reservation <strong>${esc(b.referenceNo)}</strong>. Your reservation stays <strong>active</strong>.</p>
+    ${remarks ? `<p><strong>Note from our team:</strong> ${esc(remarks)}</p>` : ''}
+    ${bookingSummary(b)}
+    <p style="margin-top:16px">If you have questions, just reply to this email.</p>`;
+  return dispatch(send(b.contactEmail, `About your cancellation request (${b.referenceNo})`, 'Your cancellation request', body), 'cancelRequestDeclined');
+}
+
+/** To the agency: a customer says they paid. */
+function adminPaymentClaim(b) {
+  if (!env.ADMIN_NOTIFY_EMAILS.length) return Promise.resolve();
+  const body = `
+    <p><strong>${esc(b.contactName)}</strong> says they paid for reservation <strong>${esc(b.referenceNo)}</strong>.</p>
+    <p>Reference: <strong>${esc(b.paymentClaimReference)}</strong>${b.paymentClaimAmount != null ? `<br>Amount: <strong>${esc(peso(b.paymentClaimAmount))}</strong>` : ''}${b.paymentClaimNote ? `<br>Note: ${esc(b.paymentClaimNote)}` : ''}</p>
+    <p>Please check your Wise, GCash or bank account, then record the payment.</p>
+    ${button(`${env.CLIENT_URL}/admin/reservations/${b.id}`, 'Open reservation')}`;
+  return dispatch(send(env.ADMIN_NOTIFY_EMAILS, `Payment to check: ${b.referenceNo}`, 'Customer says they paid', body), 'adminPaymentClaim');
+}
+
 function passwordReset(u, token) {
   const url = `${env.CLIENT_URL}/reset-password?token=${encodeURIComponent(token)}`;
   const body = `
@@ -335,6 +398,10 @@ module.exports = {
   adminNewInquiry,
   inquiryResponse,
   passwordReset,
+  tripReminder,
+  paymentReminder,
+  cancelRequestDeclined,
+  adminPaymentClaim,
   // exported for tests
   _internals: { esc, trackingUrl },
 };

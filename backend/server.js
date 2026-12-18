@@ -11,6 +11,11 @@ const server = app.listen(env.PORT, () => {
       .then(() => console.log(`[mailer] SMTP ready (${env.SMTP_HOST}): booking emails will be sent.`))
       .catch((err) => console.error(`[mailer] SMTP login FAILED (${err.code ?? 'error'}): emails will not arrive. Run: node scripts/test-email.js you@example.com`));
   }
+  // Reminder emails (day-before trip reminder, payment reminder). Set REMINDERS_ENABLED=false to turn off.
+  if (env.NODE_ENV !== 'test' && process.env.REMINDERS_ENABLED !== 'false') {
+    require('./src/services/reminderService').start();
+    console.log('[reminders] checking every 30 minutes for trip and payment reminders.');
+  }
 });
 
 async function shutdown(signal) {

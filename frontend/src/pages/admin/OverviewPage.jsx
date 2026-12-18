@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertCircle, ArrowRight, BarChart3, BellRing, CalendarClock, CalendarPlus, CheckCircle2, ChevronRight, ClipboardList, MessageSquare, Package, Star, Trophy, Users, Wallet } from 'lucide-react'
+import { AlertCircle, ArrowRight, BadgeCheck, MessageSquareWarning, BarChart3, BellRing, CalendarClock, CalendarPlus, CheckCircle2, ChevronRight, ClipboardList, MessageSquare, Package, Star, Trophy, Users, Wallet } from 'lucide-react'
 import useApi from '../../hooks/useApi'
 import usePageTitle from '../../hooks/usePageTitle'
 import { useAuth } from '../../context/auth'
@@ -13,6 +13,8 @@ import { formatDate, formatLongDate, formatTime, peso } from '../../lib/format'
 
 function Attention({ attention }) {
   const items = [
+    { n: attention.paymentClaims ?? 0, label: 'customer(s) say they paid: check and record', to: '/admin/reservations?flag=payment_claim', icon: BadgeCheck },
+    { n: attention.cancelRequests ?? 0, label: 'cancellation request(s) to decide', to: '/admin/reservations?flag=cancel_request', icon: MessageSquareWarning },
     { n: attention.pendingReservations, label: 'reservation(s) waiting for confirmation', to: '/admin/reservations?status=PENDING', icon: ClipboardList },
     { n: attention.newInquiries, label: 'new inquiry(ies)', to: '/admin/inquiries', icon: MessageSquare },
     { n: attention.pendingReviews, label: 'review(s) to approve', to: '/admin/reviews?status=PENDING', icon: Star },

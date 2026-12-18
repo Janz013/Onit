@@ -246,6 +246,7 @@ function RowMenu({ s, onEdit, onCancel, onComplete, onDelete }) {
   const [open, setOpen] = useState(false)
   const today = todayYmd()
   const items = [
+    s.bookingCount > 0 && ['Print manifest', () => window.open(`${api.defaults.baseURL ?? '/api'}/admin/schedules/${s.id}/manifest`, '_blank', 'noopener')],
     ['OPEN', 'CLOSED'].includes(s.status) && ['Edit', onEdit],
     ['OPEN', 'CLOSED'].includes(s.status) && s.departureDate <= today && ['Mark completed', onComplete],
     ['OPEN', 'CLOSED'].includes(s.status) && ['Cancel departure', onCancel],

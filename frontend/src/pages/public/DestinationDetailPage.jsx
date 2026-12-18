@@ -3,7 +3,7 @@ import { ChevronLeft, Compass } from 'lucide-react'
 import Container from '../../components/ui/Container'
 import Photo from '../../components/ui/Photo'
 import SectionHeading from '../../components/ui/SectionHeading'
-import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
+import { EmptyState, ErrorState, PageSkeleton } from '../../components/ui/States'
 import TourCard from '../../components/catalogue/TourCard'
 import NotFoundPage from './NotFoundPage'
 import useApi from '../../hooks/useApi'
@@ -14,7 +14,7 @@ export default function DestinationDetailPage() {
   const { data: d, loading, error, reload } = useApi(`/destinations/${encodeURIComponent(slug)}`)
   usePageTitle(d?.name)
 
-  if (loading) return <Loading className="min-h-[60vh]" />
+  if (loading) return <PageSkeleton />
   if (error?.status === 404) return <NotFoundPage what="destination" />
   if (error) {
     return (

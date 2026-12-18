@@ -122,6 +122,8 @@ function tourDetail(t, { includeInternal = false } = {}) {
     ...tourCard(t),
     description: t.description,
     travelRequirements: t.travelRequirements,
+    whatToBring: t.whatToBring ?? null,
+    faqs: Array.isArray(t.faqs) ? t.faqs : [],
     minTravelers: t.minTravelers,
     maxTravelersPerBooking: t.maxTravelersPerBooking,
     meetingPoint: t.meetingPoint,
@@ -197,6 +199,9 @@ function booking(b, { admin = false } = {}) {
     contactPhone: b.contactPhone,
     specialRequests: b.specialRequests,
     meetingPlace: b.meetingPlace ?? null,
+    pickupTime: b.pickupTime ?? null,
+    paymentClaim: b.paymentClaimedAt ? { reference: b.paymentClaimReference, amount: b.paymentClaimAmount != null ? money(b.paymentClaimAmount) : null, note: b.paymentClaimNote, claimedAt: b.paymentClaimedAt } : null,
+    cancelRequest: b.cancelRequestedAt ? { requestedAt: b.cancelRequestedAt, reason: b.cancelRequestReason } : null,
     cancellationReason: b.cancellationReason,
     confirmedAt: b.confirmedAt,
     cancelledAt: b.cancelledAt,
@@ -230,6 +235,8 @@ function booking(b, { admin = false } = {}) {
     ...(b.trip !== undefined && { trip: b.trip ? { referenceNo: b.trip.referenceNo } : null }),
     ...(admin && {
       adminNotes: b.adminNotes,
+      transfer: b.transferredTo ? { to: b.transferredTo, travelers: b.transferredTravelers, note: b.transferNote, at: b.transferredAt } : null,
+      reminders: { trip: b.tripReminderSentAt ?? null, payment: b.paymentReminderSentAt ?? null },
       updatedAt: b.updatedAt,
     }),
   };

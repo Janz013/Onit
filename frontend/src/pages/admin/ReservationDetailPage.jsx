@@ -11,6 +11,7 @@ import { PaymentDialog, VoidDialog } from '../../components/admin/PaymentDialogs
 import { AdminHeader, Badge, Btn, Modal, Panel } from '../../components/admin/ui'
 import StatusBadge from '../../components/booking/StatusBadge'
 import MeetingPlace from '../../components/booking/MeetingPlace'
+import { CancelRequestBanner, PaymentClaimBanner, PickupTime, TransferPanel } from '../../components/admin/BookingFollowups'
 import { Field, FormAlert } from '../../components/ui/Form'
 import { inputCls } from '../../components/ui/inputCls'
 import { ErrorState, Loading } from '../../components/ui/States'
@@ -161,7 +162,19 @@ export default function ReservationDetailPage() {
             Part of trip {b.trip.referenceNo}: see all its reservations
           </Link>
         )}
+        {b.transfer && <Badge tone="brand">{b.transfer.travelers} with {b.transfer.to}</Badge>}
       </div>
+
+      {(b.paymentClaim || b.cancelRequest) && (
+        <div className="mb-6 space-y-3">
+          <PaymentClaimBanner
+            booking={b}
+            onChanged={setOverride}
+            onRecord={() => setPayDialog({ mode: 'PAYMENT', prefill: { ...(b.paymentClaim.amount && { amount: b.paymentClaim.amount }), transactionReference: b.paymentClaim.reference, notes: b.paymentClaim.note ?? '' } })}
+          />
+          <CancelRequestBanner booking={b} onChanged={setOverride} />
+        </div>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
@@ -170,7 +183,7 @@ export default function ReservationDetailPage() {
             <ul className="mt-3 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
               <li className="flex items-center gap-2">
                 <CalendarDays size={16} className="text-sea-600" aria-hidden /> {formatLongDate(b.travelDate)}
-                {b.schedule?.departureTime && ` · ${formatTime(b.schedule.departureTime)}`}
+                {b.schedule?.departureTime && ` · departs ${formatTime(b.schedule.departureTime)}`}
               </li>
               <li className="flex items-center gap-2">
                 <Users size={16} className="text-sea-600" aria-hidden /> {b.numTravelers} traveler(s) × {peso(b.unitPrice)}
@@ -181,7 +194,8 @@ export default function ReservationDetailPage() {
                 </li>
               )}
             </ul>
-            <div className="mt-3">
+            <div className="mt-3 space-y-2">
+              <PickupTime key={`pt-${b.pickupTime ?? ''}`} booking={b} onChanged={setOverride} />
               <MeetingPlace
                 key={b.meetingPlace ?? ''}
                 idPrefix="admin-mp"
@@ -347,6 +361,8 @@ export default function ReservationDetailPage() {
             </Link>
           </Panel>
 
+          <TransferPanel key={`tr-${b.transfer?.to ?? ''}`} booking={b} onChanged={setOverride} />
+
           <NotesPanel key={b.id} booking={b} onSaved={(patch) => setOverride({ ...b, ...patch })} />
         </div>
       </div>
@@ -358,6 +374,7 @@ export default function ReservationDetailPage() {
           booking={b}
           type={payDialog.mode === 'edit' ? undefined : payDialog.mode}
           payment={payDialog.payment}
+          prefill={payDialog.prefill}
           onClose={() => setPayDialog(null)}
           onDone={(_, message) => afterPayment(message)}
         />

@@ -115,6 +115,15 @@ PENDING ──► CONFIRMED ──► COMPLETED   (only on or after the travel d
 - One email and one private link (`/trips/:ref?t=…`) cover the whole trip. The same token also opens each reservation. "Find my reservation" accepts a trip reference too.
 - Staff still confirm, reject or cancel **each reservation separately**. The admin list search matches trip references, and each reservation shows "Part of trip TRP-…".
 
+### 3.5 After the reservation
+- **Pick-up time.** Staff can set a pick-up time per reservation (`PATCH /api/admin/bookings/:id/pickup-time`, `HH:MM` or null). It is shown to the customer and in every email as "Pick-up at …"; without it, the departure time is used ("Pick-up from …").
+- **"I've paid".** On the tracking page the customer enters the payment reference (and optionally the amount and a note): `POST /api/bookings/track/:ref/payment-claim`. It is only a note: staff get an in-app notification and an email, then **Record this payment** opens the payment dialog pre-filled, or **Not received** clears it (`POST /api/admin/bookings/:id/payment-claim/dismiss`). Recording any payment clears the note. The amount may not exceed the balance.
+- **Cancellation requests.** After the online-cancellation cutoff the customer can still ask: `POST /api/bookings/track/:ref/cancel-request` (refused with 409 while online cancellation is still allowed). Staff approve (the reservation is cancelled as usual) or decline with a note that is emailed: `POST /api/admin/bookings/:id/cancel-request { approve, remarks }`.
+- **Partner-agency transfer.** Staff record that some or all travelers go with a sister agency: `PATCH /api/admin/bookings/:id/transfer { transferredTo, transferredTravelers, transferNote }` (send `transferredTo: null` to undo). Staff-only; shown on the manifest.
+- **Manifest.** `GET /api/admin/schedules/:id/manifest` is a landscape PDF for the guide or driver: pick-up time and place, lead traveler, phone, pax, status, amount to collect, notes. Sorted by pick-up time.
+- **Reminder emails.** `reminderService` runs 1 minute after start-up and then every 30 minutes (off in tests, or with `REMINDERS_ENABLED=false`). The day before a confirmed tour it sends a trip reminder; up to 3 days before, while a confirmed reservation has a balance and no "I've paid" note, it sends one payment reminder. Each is sent once: `trip_reminder_sent_at` and `payment_reminder_sent_at` are claimed with a conditional update first, so two servers never send the same email.
+- The admin list filters these with `?flag=payment_claim|cancel_request|transferred`, and the dashboard's **Needs attention** counts them.
+
 ---
 
 ## 4. Manual payments

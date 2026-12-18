@@ -217,3 +217,68 @@ describe('NotificationBell', () => {
     expect(location()).toBe('/admin/reservations/10') // off-site links are not followed
   })
 })
+
+describe('Reservation follow-ups (staff)', () => {
+  beforeEach(() => vi.clearAllMocks())
+  const open = (b) => {
+    mockGet(api, { '/admin/bookings/10': { data: b } })
+    return renderAt('/admin/reservations/10', <Route path="/admin/reservations/:id" element={<ReservationDetailPage />} />, { auth: fakeAuth(adminUser) })
+  }
+  const claim = { reference: 'WISE-778', amount: '2000.00', note: 'Paid from Germany', claimedAt: '2026-12-19T03:00:00.000Z' }
+
+  it('"says they paid": Record this payment opens the dialog filled in from the customer note', async () => {
+    const user = userEvent.setup()
+    open(booking({ status: 'CONFIRMED', paymentClaim: claim }))
+    expect(await screen.findByText('The customer says they paid')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Record this payment' }))
+    const dialog = await screen.findByRole('dialog', { name: /Record payment/ })
+    expect(within(dialog).getByLabelText(/Amount/)).toHaveValue('2000.00')
+    expect(within(dialog).getByLabelText(/Transaction/)).toHaveValue('WISE-778')
+  })
+
+  it('"Not received" clears the note', async () => {
+    const user = userEvent.setup()
+    const b = booking({ status: 'CONFIRMED', paymentClaim: claim })
+    api.post.mockResolvedValue({ data: { success: true, message: 'Payment note cleared', data: { ...b, paymentClaim: null } } })
+    open(b)
+    await user.click(await screen.findByRole('button', { name: 'Not received' }))
+    expect(api.post).toHaveBeenCalledWith('/admin/bookings/10/payment-claim/dismiss')
+    await waitFor(() => expect(screen.queryByText('The customer says they paid')).not.toBeInTheDocument())
+  })
+
+  it('decides a cancellation request with a note to the customer', async () => {
+    const user = userEvent.setup()
+    const b = booking({ status: 'CONFIRMED', cancelRequest: { requestedAt: '2026-12-19T03:00:00.000Z', reason: 'Flight moved' } })
+    api.post.mockResolvedValue({ data: { success: true, message: 'Request declined', data: { ...b, cancelRequest: null } } })
+    open(b)
+    expect(await screen.findByText('“Flight moved”')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Decline' }))
+    const dialog = await screen.findByRole('dialog', { name: /Decline the request/ })
+    await user.type(within(dialog).getByLabelText(/Note to the customer/), 'Too close to the tour')
+    await user.click(within(dialog).getByRole('button', { name: 'Decline request' }))
+    expect(api.post).toHaveBeenCalledWith('/admin/bookings/10/cancel-request', { approve: false, remarks: 'Too close to the tour' })
+    await waitFor(() => expect(screen.queryByText('The customer asks to cancel')).not.toBeInTheDocument())
+  })
+
+  it('sets a pick-up time and records a partner-agency transfer', async () => {
+    const user = userEvent.setup()
+    const b = booking({ status: 'CONFIRMED', numTravelers: 3, pickupTime: null, transfer: null })
+    open(b)
+    await user.click(await screen.findByRole('button', { name: 'Set' }))
+    api.patch.mockResolvedValueOnce({ data: { success: true, data: { ...b, pickupTime: '06:45' } } })
+    await user.type(screen.getByLabelText(/Pick-up time/), '06:45')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(api.patch).toHaveBeenCalledWith('/admin/bookings/10/pickup-time', { pickupTime: '06:45' })
+    expect(await screen.findByText('6:45 AM')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Transfer travelers/ }))
+    api.patch.mockResolvedValueOnce({ data: { success: true, data: { ...b, pickupTime: '06:45', transfer: { to: 'Sister Tours', travelers: 2, note: null, at: '2026-12-19T03:00:00.000Z' } } } })
+    await user.type(screen.getByLabelText('Agency'), 'Sister Tours')
+    const n = screen.getByLabelText(/Travelers transferred/)
+    await user.clear(n)
+    await user.type(n, '2')
+    await user.click(screen.getByRole('button', { name: 'Save transfer' }))
+    expect(api.patch).toHaveBeenLastCalledWith('/admin/bookings/10/transfer', { transferredTo: 'Sister Tours', transferredTravelers: 2, transferNote: null })
+    expect(await screen.findByText('2 traveler(s) with Sister Tours')).toBeInTheDocument()
+  })
+})

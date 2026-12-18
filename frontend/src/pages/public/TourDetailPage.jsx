@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
-import { CalendarDays, Check, ChevronLeft, Clock, Info, ListPlus, MapPin, ShieldAlert, Users, X as XIcon } from 'lucide-react'
+import { Backpack, CalendarDays, Check, ChevronDown, ChevronLeft, Clock, Info, ListPlus, MapPin, ShieldAlert, ShieldCheck, Users, X as XIcon } from 'lucide-react'
 import Container from '../../components/ui/Container'
 import Photo from '../../components/ui/Photo'
 import StarRating from '../../components/ui/StarRating'
-import { ErrorState, Loading, EmptyState } from '../../components/ui/States'
+import { ErrorState, EmptyState, PageSkeleton } from '../../components/ui/States'
 import ReviewCard from '../../components/catalogue/ReviewCard'
 import NotFoundPage from './NotFoundPage'
 import useApi from '../../hooks/useApi'
@@ -13,6 +13,7 @@ import { useSettings } from '../../context/settings'
 import { duration, formatDate, formatLongDate, formatTime, lines, peso } from '../../lib/format'
 import useTripCart from '../../hooks/useTripCart'
 import { MAX_TRIP_TOURS, addToTrip, tripItemFrom } from '../../lib/tripCart'
+import { approxPrices } from '../../lib/currency'
 
 function Section({ title, children, id }) {
   return (
@@ -55,6 +56,7 @@ function Gallery({ tour }) {
 /** Departure picker + price box. Reserving continues to the booking wizard (Phase 6). */
 export function BookingCard({ tour }) {
   const navigate = useNavigate()
+  const { settings } = useSettings()
   const schedules = useMemo(() => tour.schedules ?? [], [tour.schedules])
   const [selectedId, setSelectedId] = useState(schedules[0]?.id ?? null)
   const [showAll, setShowAll] = useState(false)
@@ -71,6 +73,16 @@ export function BookingCard({ tour }) {
     <div className="rounded-2xl bg-white p-6 shadow-lg ring-1 ring-slate-200">
       <p className="text-sm text-slate-500">Price per person</p>
       <p className="font-display text-3xl font-bold text-brand-700">{peso(selected?.price ?? tour.price)}</p>
+      {approxPrices(selected?.price ?? tour.price, settings?.company?.exchangeRates).length > 0 && (
+        <p className="mt-0.5 text-xs text-slate-500">
+          About {approxPrices(selected?.price ?? tour.price, settings.company.exchangeRates).map((p) => p.label).join(' · ')} <span className="text-slate-400">(estimate; you pay in pesos)</span>
+        </p>
+      )}
+      {tour.rating?.count > 0 && (
+        <a href="#reviews" className="mt-2 inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-brand-700">
+          <StarRating value={tour.rating.average} count={tour.rating.count} />
+        </a>
+      )}
 
       <div className="mt-5">
         <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-brand-700">
@@ -139,9 +151,20 @@ export function BookingCard({ tour }) {
           <ListPlus size={16} aria-hidden /> Add to my trip
         </button>
       )}
-      <p className="mt-3 text-center text-xs text-slate-500">
-        {tripFull ? `Your trip already has ${MAX_TRIP_TOURS} tours.` : 'Planning more than one tour? Add each to your trip and reserve them together.'} No payment on this website.
-      </p>
+      <ul className="mt-4 space-y-1.5 border-t border-slate-100 pt-4 text-sm text-slate-600">
+        <li className="flex items-start gap-2">
+          <ShieldCheck size={16} className="mt-0.5 shrink-0 text-sea-600" aria-hidden /> Nothing to pay now: you pay after we confirm
+        </li>
+        {tour.cancellationCutoffDays > 0 && (
+          <li className="flex items-start gap-2">
+            <Check size={16} className="mt-0.5 shrink-0 text-sea-600" aria-hidden /> Cancel online up to {tour.cancellationCutoffDays} day{tour.cancellationCutoffDays === 1 ? '' : 's'} before
+          </li>
+        )}
+        <li className="flex items-start gap-2">
+          <Check size={16} className="mt-0.5 shrink-0 text-sea-600" aria-hidden /> Hotel pick-up: tell us where to meet you
+        </li>
+      </ul>
+      <p className="mt-3 text-center text-xs text-slate-500">{tripFull ? `Your trip already has ${MAX_TRIP_TOURS} tours.` : 'Planning more than one tour? Add each to your trip and reserve them together.'}</p>
     </div>
   )
 }
@@ -152,7 +175,7 @@ export default function TourDetailPage() {
   const { settings } = useSettings()
   usePageTitle(tour?.title)
 
-  if (loading) return <Loading className="min-h-[60vh]" />
+  if (loading) return <PageSkeleton />
   if (error?.status === 404) return <NotFoundPage what="tour" />
   if (error) {
     return (
@@ -163,6 +186,7 @@ export default function TourDetailPage() {
   }
 
   const requirements = lines(tour.travelRequirements)
+  const bring = lines(tour.whatToBring)
   const policy = settings?.cancellation_policy
 
   return (
@@ -281,6 +305,34 @@ export default function TourDetailPage() {
               </Section>
             )}
 
+            {bring.length > 0 && (
+              <Section title="What to bring">
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {bring.map((r) => (
+                    <li key={r} className="flex items-start gap-2 text-slate-700">
+                      <Backpack size={18} className="mt-0.5 shrink-0 text-sea-600" aria-hidden /> {r}
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+
+            {tour.faqs?.length > 0 && (
+              <Section title="Questions travelers ask">
+                <div className="divide-y divide-slate-100">
+                  {tour.faqs.map((f) => (
+                    <details key={f.question} className="group py-3">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-brand-700 [&::-webkit-details-marker]:hidden">
+                        {f.question}
+                        <ChevronDown size={18} className="shrink-0 text-slate-400 transition group-open:rotate-180" aria-hidden />
+                      </summary>
+                      <p className="mt-2 whitespace-pre-line text-slate-600">{f.answer}</p>
+                    </details>
+                  ))}
+                </div>
+              </Section>
+            )}
+
             <Section title="Cancellation policy" id="policy">
               {tour.cancellationCutoffDays > 0 && (
                 <p className="mb-3 text-slate-700">
@@ -303,7 +355,7 @@ export default function TourDetailPage() {
               )}
             </Section>
 
-            <Section title="Reviews">
+            <Section title="Reviews" id="reviews">
               {tour.reviews?.length ? (
                 <div className="grid gap-4 md:grid-cols-2">
                   {tour.reviews.map((r) => (

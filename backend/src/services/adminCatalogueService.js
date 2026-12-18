@@ -2,6 +2,7 @@
  * Admin management of destinations, categories, tour packages and their images.
  * Rule: anything referenced by bookings is ARCHIVED, never deleted.
  */
+const { Prisma } = require('@prisma/client');
 const prisma = require('../config/prisma');
 const ApiError = require('../utils/ApiError');
 const s = require('../utils/serializers');
@@ -113,8 +114,16 @@ async function deleteCategory(id, req) {
 const TOUR_FIELDS = [
   'title', 'shortDescription', 'description', 'travelRequirements', 'price', 'durationDays', 'durationNights',
   'minTravelers', 'maxTravelersPerBooking', 'meetingPoint', 'cancellationCutoffDays', 'isFeatured', 'status',
-  'destinationId', 'categoryId',
+  'destinationId', 'categoryId', 'whatToBring', 'faqs',
 ];
+
+/** Prisma needs DbNull (not null) to empty a JSON column. */
+function tourData(data) {
+  const out = pick(data, TOUR_FIELDS);
+  if ('faqs' in out && (!out.faqs || !out.faqs.length)) out.faqs = Prisma.DbNull;
+  else if (out.faqs) out.faqs = out.faqs.map((f) => ({ question: f.question.trim(), answer: f.answer.trim() }));
+  return out;
+}
 
 const FULL_TOUR_INCLUDE = {
   destination: { select: { id: true, name: true, slug: true, status: true } },
@@ -193,7 +202,7 @@ async function createTour(data, req) {
   assertTravelerRange(data.minTravelers, data.maxTravelersPerBooking);
   const slug = await uniqueSlug(prisma.tourPackage, data.title);
   const t = await prisma.$transaction(async (tx) => {
-    const created = await tx.tourPackage.create({ data: { ...pick(data, TOUR_FIELDS), slug } });
+    const created = await tx.tourPackage.create({ data: { ...tourData(data), slug } });
     await writeLists(tx, created.id, data);
     return created;
   });
@@ -206,7 +215,7 @@ async function updateTour(id, data, req) {
   if (!current) throw ApiError.notFound('Tour package not found');
   await assertRefs(data);
   assertTravelerRange(data.minTravelers ?? current.minTravelers, data.maxTravelersPerBooking ?? current.maxTravelersPerBooking);
-  const patch = pick(data, TOUR_FIELDS);
+  const patch = tourData(data);
   if (data.title && data.title !== current.title) patch.slug = await uniqueSlug(prisma.tourPackage, data.title, id);
   await prisma.$transaction(async (tx) => {
     await tx.tourPackage.update({ where: { id }, data: patch });

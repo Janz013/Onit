@@ -27,6 +27,8 @@ const reviews = require('../services/reviewService');
 const settings = require('../services/settingsService');
 const stats = require('../services/statsService');
 const reports = require('../services/reportService');
+const followups = require('../services/bookingFollowupService');
+const manifest = require('../services/manifestService');
 
 const r = Router();
 r.use(authenticate, staffOnly);
@@ -107,6 +109,7 @@ r.post('/schedules/:id/cancel', validate(v.scheduleCancel), async (req, res) => 
   ok(res, result, { message: `Schedule cancelled; ${result.cancelledBookings.length} reservation(s) cancelled and notified` });
 });
 r.post('/schedules/:id/complete', validate(v.id), async (req, res) => ok(res, await schedules.complete(req.data.id, req)));
+r.get('/schedules/:id/manifest', validate(v.id), async (req, res) => manifest.print(req.data.id, res));
 r.delete('/schedules/:id', validate(v.id), async (req, res) => {
   await schedules.remove(req.data.id, req);
   ok(res, null, { message: 'Schedule deleted' });
@@ -125,6 +128,13 @@ r.patch('/bookings/:id/status', validate(v.bookingStatus), async (req, res) => {
 r.patch('/bookings/:id/meeting-place', validate(v.bookingMeetingPlace), async (req, res) => ok(res, await adminBookings.updateMeetingPlace(req.data.id, req.data.meetingPlace, req)));
 r.patch('/bookings/:id/notes', validate(v.bookingNotes), async (req, res) => ok(res, await adminBookings.updateNotes(req.data.id, req.data.adminNotes, req)));
 r.get('/bookings/:id/print', validate(v.id), async (req, res) => adminBookings.printSlip(req.data.id, res));
+r.patch('/bookings/:id/pickup-time', validate(v.bookingPickupTime), async (req, res) => ok(res, await followups.setPickupTime(req.data.id, req.data.pickupTime, req), { message: 'Pick-up time saved' }));
+r.post('/bookings/:id/payment-claim/dismiss', validate(v.id), async (req, res) => ok(res, await followups.dismissPaymentClaim(req.data.id, req), { message: 'Payment note cleared' }));
+r.post('/bookings/:id/cancel-request', validate(v.bookingCancelRequest), async (req, res) => {
+  const data = await followups.resolveCancelRequest(req.data.id, { approve: req.data.approve, remarks: req.data.remarks }, req);
+  ok(res, data, { message: req.data.approve ? 'Reservation cancelled' : 'Request declined; the customer was told' });
+});
+r.patch('/bookings/:id/transfer', validate(v.bookingTransfer), async (req, res) => ok(res, await followups.setTransfer(req.data.id, req.data, req), { message: req.data.transferredTo ? 'Transfer saved' : 'Transfer removed' }));
 
 // ── Manual payments ──
 r.get('/payments', validate(v.paymentList), async (req, res) => {

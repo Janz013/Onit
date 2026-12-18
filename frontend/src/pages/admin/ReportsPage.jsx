@@ -101,25 +101,29 @@ export default function ReportsPage() {
     <>
       <AdminHeader title="Reports" subtitle="Preview a report on screen, then download it as CSV, Excel or PDF. Money figures come from payments recorded by staff." />
       <div className="grid gap-6 lg:grid-cols-4">
-        <nav aria-label="Reports" className="lg:col-span-1">
-          <ul className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
-            {REPORTS.map((r) => (
-              <li key={r.id} className="shrink-0">
-                <button
-                  type="button"
-                  aria-current={r.id === report.id ? 'page' : undefined}
-                  onClick={() => setFilters({ type: r.id === REPORTS[0].id ? '' : r.id, status: '', tourPackageId: '', method: '', includeVoided: '', year: '' })}
-                  className={`w-full rounded-xl px-4 py-3 text-left text-sm transition ${r.id === report.id ? 'bg-brand-700 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-sea-300'}`}
-                >
-                  <span className="block font-semibold">{r.label}</span>
-                  <span className={`mt-0.5 hidden text-xs lg:block ${r.id === report.id ? 'text-brand-100' : 'text-slate-500'}`}>{r.help}</span>
-                </button>
-              </li>
-            ))}
+        <nav aria-label="Reports" className="min-w-0 lg:col-span-1">
+          <ul className="no-scrollbar flex gap-1 overflow-x-auto rounded-xl border border-slate-200/80 bg-white p-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:flex-col lg:overflow-visible">
+            {REPORTS.map((r) => {
+              const on = r.id === report.id
+              return (
+                <li key={r.id} className="shrink-0">
+                  <button
+                    type="button"
+                    aria-current={on ? 'page' : undefined}
+                    onClick={() => setFilters({ type: r.id === REPORTS[0].id ? '' : r.id, status: '', tourPackageId: '', method: '', includeVoided: '', year: '' })}
+                    className={`relative w-full whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition lg:whitespace-normal ${on ? 'bg-sea-50 text-brand-800' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
+                  >
+                    {on && <span className="absolute inset-y-2 left-0 hidden w-1 rounded-r-full bg-sea-500 lg:block" aria-hidden />}
+                    <span className={`block ${on ? 'font-semibold' : 'font-medium'}`}>{r.label}</span>
+                    {on && <span className="mt-0.5 hidden text-xs leading-snug text-sea-800/70 lg:block">{r.help}</span>}
+                  </button>
+                </li>
+              )
+            })}
           </ul>
         </nav>
 
-        <div className="space-y-4 lg:col-span-3">
+        <div className="min-w-0 space-y-4 lg:col-span-3">
           <Panel padded={false}>
             <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
               {has('range') && (
@@ -187,7 +191,7 @@ export default function ReportsPage() {
                         {data.rows.map((r, i) => (
                           <tr key={i} className="hover:bg-slate-50">
                             {data.columns.map((c) => (
-                              <td key={c.key} className={`px-3 py-2 ${c.type === 'money' || c.type === 'int' ? 'whitespace-nowrap text-right tabular-nums' : ''}`}>
+                              <td key={c.key} className={`whitespace-nowrap px-3 py-2 ${c.type === 'money' || c.type === 'int' ? 'whitespace-nowrap text-right tabular-nums' : ''}`}>
                                 {cell(c, r[c.key])}
                               </td>
                             ))}
@@ -198,7 +202,7 @@ export default function ReportsPage() {
                         <tfoot className="sticky bottom-0 border-t-2 border-slate-200 bg-slate-50 font-semibold">
                           <tr>
                             {data.columns.map((c) => (
-                              <td key={c.key} className={`px-3 py-2.5 ${c.type === 'money' || c.type === 'int' ? 'whitespace-nowrap text-right tabular-nums' : ''}`}>
+                              <td key={c.key} className={`whitespace-nowrap px-3 py-2.5 ${c.type === 'money' || c.type === 'int' ? 'whitespace-nowrap text-right tabular-nums' : ''}`}>
                                 {cell(c, data.totals[c.key])}
                               </td>
                             ))}

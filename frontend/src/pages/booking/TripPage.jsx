@@ -146,6 +146,7 @@ export default function TripPage() {
       items: items.map((i) => ({ scheduleId: i.scheduleId, numTravelers: i.numTravelers, ...(i.meetingPlace?.trim() && { meetingPlace: i.meetingPlace.trim() }) })),
       contact: { name: v.contact.name.trim(), email: v.contact.email.trim(), phone: v.contact.phone.trim() },
       ...(v.specialRequests.trim() && { specialRequests: v.specialRequests.trim() }),
+      ...(v.website && { website: v.website }),
     }
     try {
       const res = await api.post('/bookings/trips', body, { headers: { 'Idempotency-Key': idem.key } })
@@ -193,6 +194,12 @@ export default function TripPage() {
       <p className="mt-2 text-slate-600">Reserve all your tours at once. Each tour is confirmed by our team separately, and you pay us directly after it is confirmed.</p>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 grid gap-8 lg:grid-cols-3">
+        {/* Honeypot: hidden from people, filled in by bots. */}
+        <div className="hidden" aria-hidden>
+          <label>
+            Website <input tabIndex={-1} autoComplete="off" {...register('website')} />
+          </label>
+        </div>
         <div className="space-y-8 lg:col-span-2">
           <section aria-labelledby="trip-tours">
             <h2 id="trip-tours" className="mb-3 text-xl font-bold">

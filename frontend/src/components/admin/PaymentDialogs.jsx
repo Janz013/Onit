@@ -18,7 +18,7 @@ const MONEY = /^\d{1,8}(\.\d{1,2})?$/
  * Money is received outside the website (cash, GCash, bank…); this only records it.
  * The API re-checks every rule (amount vs balance, no future dates, no edits to voided rows).
  */
-export function PaymentDialog({ booking, type = 'PAYMENT', payment, onClose, onDone }) {
+export function PaymentDialog({ booking, type = 'PAYMENT', payment, prefill, onClose, onDone }) {
   const editing = Boolean(payment)
   const kind = editing ? payment.type : type
   const refund = kind === 'REFUND'
@@ -30,7 +30,7 @@ export function PaymentDialog({ booking, type = 'PAYMENT', payment, onClose, onD
   const { register, handleSubmit, setError, formState } = useForm({
     defaultValues: editing
       ? { amount: payment.amount, method: payment.method, paymentDate: payment.paymentDate, transactionReference: payment.transactionReference ?? '', notes: payment.notes ?? '' }
-      : { amount: max > 0 ? max.toFixed(2) : '', method: '', paymentDate: today, transactionReference: '', notes: '' },
+      : { amount: max > 0 ? max.toFixed(2) : '', method: '', paymentDate: today, transactionReference: '', notes: '', ...prefill },
   })
   const { errors, isSubmitting } = formState
 

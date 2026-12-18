@@ -8,6 +8,7 @@ import { adminUser, staffUser, trackedBooking, tourDetail } from '../../test/fix
 import { RequireAuth } from '../../components/auth/RouteGuards'
 import AdminLayout from '../../components/admin/AdminLayout'
 import ReservationDetailPage from './ReservationDetailPage'
+import ReservationsPage from './ReservationsPage'
 import SchedulesPage from './SchedulesPage'
 import TourEditorPage from './TourEditorPage'
 import SettingsPage from './SettingsPage'
@@ -226,5 +227,48 @@ describe('SettingsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.put).toHaveBeenCalled())
     expect(api.put.mock.calls[0][1].options).toEqual([{ method: 'WISE', label: 'Wise', details: null, paymentLink: 'https://wise.com/pay/business/onitpalawan', prefillAmount: true }])
+  })
+})
+
+describe('Reservations list quick actions', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('confirms a pending reservation from the list and marks customer requests', async () => {
+    const user = userEvent.setup()
+    const soon = addDaysYmd(todayYmd(), 5)
+    const pending = { ...trackedBooking({ id: 10, status: 'PENDING', travelDate: soon }), paymentClaim: { reference: 'W1', amount: null, note: null, claimedAt: '2026-12-19T03:00:00.000Z' } }
+    const confirmed = { ...trackedBooking({ id: 11, referenceNo: 'OIP-261216-ZZ99ZZ', status: 'CONFIRMED', travelDate: soon }), cancelRequest: { requestedAt: '2026-12-19T03:00:00.000Z', reason: null } }
+    let calls = 0
+    mockGet(api, {
+      '/admin/tours': { data: [] },
+      '/admin/bookings': () => {
+        calls += 1
+        return { data: [pending, confirmed], meta: { page: 1, totalPages: 1, total: 2 } }
+      },
+    })
+    api.patch.mockResolvedValue({ data: { success: true, message: 'Reservation confirmed', data: { ...pending, status: 'CONFIRMED' } } })
+    renderAt('/admin/reservations', <Route path="/admin/reservations" element={<ReservationsPage />} />, { auth: fakeAuth(adminUser) })
+    expect(await screen.findByText('Says paid', { selector: 'span' })).toBeInTheDocument()
+    expect(screen.getByText('Asks to cancel', { selector: 'span' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: `Confirm ${confirmed.referenceNo}` })).not.toBeInTheDocument()
+    const before = calls
+    await user.click(screen.getByRole('button', { name: `Confirm ${pending.referenceNo}` }))
+    expect(api.patch).toHaveBeenCalledWith(`/admin/bookings/10/status`, { status: 'CONFIRMED' })
+    await waitFor(() => expect(calls).toBeGreaterThan(before))
+  })
+
+  it('rejecting asks for a reason first', async () => {
+    const user = userEvent.setup()
+    const pending = trackedBooking({ id: 10, status: 'PENDING', travelDate: addDaysYmd(todayYmd(), 5) })
+    mockGet(api, { '/admin/tours': { data: [] }, '/admin/bookings': { data: [pending], meta: { page: 1, totalPages: 1, total: 1 } } })
+    api.patch.mockResolvedValue({ data: { success: true, data: {} } })
+    renderAt('/admin/reservations', <Route path="/admin/reservations" element={<ReservationsPage />} />, { auth: fakeAuth(adminUser) })
+    await user.click(await screen.findByRole('button', { name: `Reject ${pending.referenceNo}` }))
+    const dialog = await screen.findByRole('dialog', { name: /Reject/ })
+    await user.click(within(dialog).getByRole('button', { name: 'Reject' }))
+    expect(await within(dialog).findByText('Please give a reason')).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText(/Reason/), 'Weather warning')
+    await user.click(within(dialog).getByRole('button', { name: 'Reject' }))
+    expect(api.patch).toHaveBeenCalledWith('/admin/bookings/10/status', { status: 'REJECTED', remarks: 'Weather warning' })
   })
 })
