@@ -1,4 +1,5 @@
 const svc = require('../services/bookingService');
+const trips = require('../services/tripService');
 const { ok, created } = require('../utils/respond');
 const s = require('../utils/serializers');
 
@@ -21,8 +22,20 @@ module.exports = {
     ok(res, s.booking(b), { message: 'Reservation cancelled' });
   },
 
+  async createTrip(req, res) {
+    const { trip, guestToken, duplicate } = await trips.createTrip(req.data, { idempotencyKey: req.data['idempotency-key'] });
+    const data = { trip: s.trip(trip), guestAccessToken: guestToken };
+    if (duplicate) return ok(res, data, { message: 'Trip already submitted' });
+    created(res, data, { message: 'Trip submitted' });
+  },
+
+  async tripGet(req, res) {
+    ok(res, s.trip(await trips.getByGuestToken(req.data.referenceNo, req.data['x-booking-token'])));
+  },
+
   async lookup(req, res) {
-    await svc.requestGuestLink(req.data.referenceNo, req.data.email);
+    // A trip reference gets a new trip link; otherwise a single reservation's link.
+    if (!(await trips.requestLink(req.data.referenceNo, req.data.email))) await svc.requestGuestLink(req.data.referenceNo, req.data.email);
     ok(res, null, { message: LOOKUP_MESSAGE });
   },
 };

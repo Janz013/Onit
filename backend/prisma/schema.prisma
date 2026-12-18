@@ -67,6 +67,7 @@ enum PaymentMethod {
   GCASH
   MAYA
   BANK_TRANSFER
+  WISE
   OTHER
 }
 
@@ -358,6 +359,8 @@ model Booking {
   guestAccessTokenHash String?       @map("guest_access_token_hash") @db.Char(64)
   /// Client-generated key per booking attempt: prevents duplicate submissions.
   idempotencyKey       String?       @unique @map("idempotency_key") @db.VarChar(64)
+  /// Set when the reservation was sent together with others in one trip (several tours, one checkout).
+  tripId               Int?          @map("trip_id")
   cancellationReason   String?       @map("cancellation_reason") @db.VarChar(500)
   cancelledAt          DateTime?     @map("cancelled_at")
   confirmedAt          DateTime?     @map("confirmed_at")
@@ -366,6 +369,7 @@ model Booking {
   updatedAt            DateTime      @updatedAt @map("updated_at")
 
   customer      User?                  @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Restrict)
+  trip          Trip?                  @relation(fields: [tripId], references: [id], onDelete: SetNull)
   tourPackage   TourPackage            @relation(fields: [tourPackageId], references: [id], onDelete: Restrict)
   schedule      TourSchedule           @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
   guests        BookingGuest[]
@@ -374,6 +378,7 @@ model Booking {
   review        Review?
 
   @@index([customerId])
+  @@index([tripId])
   @@index([tourPackageId])
   @@index([scheduleId])
   @@index([status])
@@ -382,6 +387,25 @@ model Booking {
   @@index([createdAt])
   @@index([contactEmail])
   @@map("bookings")
+}
+
+/// Several reservations sent together (one checkout). Each booking is still confirmed and paid on
+/// its own; the trip gives the customer one reference and one private link for all of them.
+model Trip {
+  id                   Int      @id @default(autoincrement())
+  referenceNo          String   @unique @map("reference_no") @db.VarChar(30)
+  contactName          String   @map("contact_name") @db.VarChar(200)
+  contactEmail         String   @map("contact_email") @db.VarChar(191)
+  contactPhone         String   @map("contact_phone") @db.VarChar(30)
+  /// SHA-256 of the private trip link token (also set on each booking so their own pages open with it).
+  guestAccessTokenHash String   @map("guest_access_token_hash") @db.Char(64)
+  idempotencyKey       String   @unique @map("idempotency_key") @db.VarChar(64)
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  bookings Booking[]
+
+  @@index([contactEmail])
+  @@map("trips")
 }
 
 model BookingGuest {

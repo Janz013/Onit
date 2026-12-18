@@ -23,9 +23,24 @@ const create = [
   c.optionalText('specialRequests', 1000),
 ];
 
+/** Several tours in one checkout. Only the lead traveler's contact details are needed. */
+const tripCreate = [
+  header('idempotency-key').isString().trim().matches(/^[A-Za-z0-9_-]{8,64}$/).withMessage('Missing or invalid Idempotency-Key header'),
+  body('items').isArray({ min: 1, max: 5 }).withMessage('Add between 1 and 5 tours to your trip'),
+  body('items.*.scheduleId').isInt({ min: 1 }).withMessage('Please choose a schedule').toInt(),
+  body('items.*.numTravelers').isInt({ min: 1, max: 50 }).withMessage('Number of travelers must be between 1 and 50').toInt(),
+  body('contact').optional().isObject(),
+  body('contact.name').optional({ values: 'falsy' }).isString().trim().isLength({ max: 200 }),
+  c.email('contact.email').optional({ values: 'falsy' }),
+  c.phone('contact.phone').optional({ values: 'falsy' }),
+  c.optionalText('specialRequests', 1000),
+];
+
 module.exports = {
   reference,
   create,
+  tripCreate,
+  tripGet: [reference(), header('x-booking-token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Missing access token')],
   trackGet: [reference(), header('x-booking-token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Missing access token')],
   trackCancel: [reference(), header('x-booking-token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Missing access token'), c.optionalText('reason', 500)],
   lookup: [reference(body), c.email()],

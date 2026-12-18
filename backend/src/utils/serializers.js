@@ -211,6 +211,7 @@ function booking(b, { admin = false } = {}) {
       })),
     }),
     ...(b.review !== undefined && { hasReview: Boolean(b.review) }),
+    ...(b.trip !== undefined && { trip: b.trip ? { referenceNo: b.trip.referenceNo } : null }),
     ...(admin && {
       adminNotes: b.adminNotes,
       updatedAt: b.updatedAt,
@@ -243,6 +244,20 @@ function notification(n) {
   return { id: n.id, type: n.type, title: n.title, message: n.message, link: n.link, readAt: n.readAt, createdAt: n.createdAt };
 }
 
+/** Several reservations sent together. Never includes the token hash or idempotency key. */
+function trip(t) {
+  const bookings = (t.bookings ?? []).map((b) => booking(b));
+  return {
+    referenceNo: t.referenceNo,
+    contactName: t.contactName,
+    contactEmail: t.contactEmail,
+    contactPhone: t.contactPhone,
+    createdAt: t.createdAt,
+    totalAmount: money(bookings.reduce((sum, b) => sum + Number(b.totalAmount), 0)),
+    bookings,
+  };
+}
+
 function inquiry(i) {
   return {
     id: i.id,
@@ -264,6 +279,7 @@ function inquiry(i) {
 }
 
 module.exports = {
+  trip,
   fullName,
   user,
   userRef,

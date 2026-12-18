@@ -5,7 +5,7 @@ const status = (field = 'status', values = ['ACTIVE', 'INACTIVE', 'ARCHIVED'], l
 const optInt = (field, loc = query) => loc(field).optional().isInt({ min: 1 }).toInt();
 const BOOKING_STATUSES = ['PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'COMPLETED'];
 const PAYMENT_STATUSES = ['UNPAID', 'PARTIALLY_PAID', 'PAID', 'REFUNDED'];
-const METHODS = ['CASH', 'GCASH', 'MAYA', 'BANK_TRANSFER', 'OTHER'];
+const METHODS = ['CASH', 'GCASH', 'MAYA', 'BANK_TRANSFER', 'WISE', 'OTHER'];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const destinationFields = (required) => [

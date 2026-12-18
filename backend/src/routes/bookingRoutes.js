@@ -11,6 +11,9 @@ const { bookingLimiter, lookupLimiter, trackLimiter } = require('../middleware/r
 const r = Router();
 
 r.post('/', bookingLimiter, validate(v.create), ctrl.create);
+// Several tours in one checkout (all or nothing).
+r.post('/trips', bookingLimiter, validate(v.tripCreate), ctrl.createTrip);
+r.get('/trips/:referenceNo', trackLimiter, validate(v.tripGet), ctrl.tripGet);
 
 // Reference + private token (X-Booking-Token header).
 r.post('/track/lookup', lookupLimiter, validate(v.lookup), ctrl.lookup);

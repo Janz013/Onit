@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
-import { CalendarDays, Check, ChevronLeft, Clock, Info, MapPin, ShieldAlert, Users, X as XIcon } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, Clock, Info, ListPlus, MapPin, ShieldAlert, Users, X as XIcon } from 'lucide-react'
 import Container from '../../components/ui/Container'
 import Photo from '../../components/ui/Photo'
 import StarRating from '../../components/ui/StarRating'
@@ -11,6 +11,8 @@ import useApi from '../../hooks/useApi'
 import usePageTitle from '../../hooks/usePageTitle'
 import { useSettings } from '../../context/settings'
 import { duration, formatDate, formatLongDate, formatTime, lines, peso } from '../../lib/format'
+import useTripCart from '../../hooks/useTripCart'
+import { MAX_TRIP_TOURS, addToTrip, tripItemFrom } from '../../lib/tripCart'
 
 function Section({ title, children, id }) {
   return (
@@ -59,6 +61,13 @@ export function BookingCard({ tour }) {
   const [showAll, setShowAll] = useState(false)
   const selected = schedules.find((s) => s.id === selectedId)
   const visible = showAll ? schedules : schedules.slice(0, 8)
+  const trip = useTripCart()
+  const inTrip = selected && trip.some((i) => i.scheduleId === selected.id)
+  const tripFull = trip.length >= MAX_TRIP_TOURS && !inTrip
+  const addSelected = () => {
+    const n = Math.min(Math.max(1, tour.minTravelers ?? 1), selected.availableSlots)
+    addToTrip(tripItemFrom(tour, selected, n))
+  }
 
   return (
     <div className="rounded-2xl bg-white p-6 shadow-lg ring-1 ring-slate-200">
@@ -121,7 +130,23 @@ export function BookingCard({ tour }) {
       >
         Reserve now
       </button>
-      <p className="mt-3 text-center text-xs text-slate-500">No payment on this website. Pay us directly after we confirm.</p>
+      {inTrip ? (
+        <Link to="/trip" className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-sea-300 bg-sea-50 py-2.5 text-sm font-semibold text-sea-800 hover:bg-sea-100">
+          <Check size={16} aria-hidden /> In your trip · View my trip ({trip.length})
+        </Link>
+      ) : (
+        <button
+          type="button"
+          disabled={!selected || tripFull}
+          onClick={addSelected}
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <ListPlus size={16} aria-hidden /> Add to my trip
+        </button>
+      )}
+      <p className="mt-3 text-center text-xs text-slate-500">
+        {tripFull ? `Your trip already has ${MAX_TRIP_TOURS} tours.` : 'Planning more than one tour? Add each to your trip and reserve them together.'} No payment on this website.
+      </p>
     </div>
   )
 }

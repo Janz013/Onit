@@ -6,6 +6,7 @@ const mailer = require('../config/mailer');
 const env = require('../config/env');
 const prisma = require('../config/prisma');
 const { ymdOf } = require('../utils/dates');
+const { wiseOption, wisePayUrl } = require('../utils/wiseLink');
 
 const BRAND = { navy: '#0e3d5c', coral: '#e5533a', sea: '#0acabd' };
 const FALLBACK_COMPANY = { name: 'On-It Palawan Travel and Tours Services', email: null, phone: null };
@@ -105,6 +106,19 @@ function bookingReceived(b, { guestToken } = {}) {
   return dispatch(send(b.contactEmail, `Reservation received (${b.referenceNo})`, 'Reservation received', body), 'bookingReceived');
 }
 
+/** A "Pay with Wise" button for a confirmed booking with a balance, when the agency set up a Wise link. */
+async function wisePayBlock(b) {
+  const balance = Number(b.totalAmount) - Number(b.amountPaid ?? 0);
+  if (b.status !== 'CONFIRMED' || !(balance > 0)) return '';
+  const row = await prisma.websiteSetting.findUnique({ where: { key: 'payment_instructions' } });
+  const wise = wiseOption(row?.value);
+  if (!wise) return '';
+  const url = wisePayUrl(wise.paymentLink, { amount: balance, reference: b.referenceNo, prefillAmount: wise.prefillAmount !== false });
+  return `
+    <p style="margin-top:16px">You can pay the balance of <strong>${esc(peso(balance))}</strong> securely online through Wise, from any country. Your reference <strong>${esc(b.referenceNo)}</strong> is filled in for you. Other ways to pay are on your reservation page.</p>
+    ${button(url, 'Pay with Wise')}`;
+}
+
 /** To the customer whenever the booking status changes. */
 function bookingStatusChanged(b, { remarks } = {}) {
   const intro = {
@@ -114,15 +128,16 @@ function bookingStatusChanged(b, { remarks } = {}) {
     COMPLETED: 'Thank you for travelling with us! We hope you enjoyed the tour. We would love to hear your feedback.',
   }[b.status] ?? `Your reservation status is now ${esc(b.status)}.`;
   const link = `${env.CLIENT_URL}/bookings/track`;
-  const body = `
+  const compose = async () => `
     <p>Hi ${esc(b.contactName)},</p>
     <p>${intro}</p>
     ${remarks ? `<p><strong>Note from our team:</strong> ${esc(remarks)}</p>` : ''}
     ${bookingSummary(b)}
+    ${await wisePayBlock(b)}
     ${button(link, 'Check your reservation')}
     <p style="font-size:12px;color:#64748b">Use the tracking link from your first email, or enter your reference number and email on the page above to receive a new link.</p>`;
   return dispatch(
-    send(b.contactEmail, `Reservation ${STATUS_LABEL[b.status]?.toLowerCase() ?? 'updated'} (${b.referenceNo})`, `Reservation ${STATUS_LABEL[b.status] ?? 'update'}`, body),
+    compose().then((body) => send(b.contactEmail, `Reservation ${STATUS_LABEL[b.status]?.toLowerCase() ?? 'updated'} (${b.referenceNo})`, `Reservation ${STATUS_LABEL[b.status] ?? 'update'}`, body)),
     'bookingStatusChanged'
   );
 }
@@ -145,6 +160,32 @@ function guestTrackingLink(b, token) {
     ${button(trackingUrl(b.referenceNo, token), 'View your reservation')}
     <p style="font-size:12px;color:#64748b">If you did not request this, you can ignore this email.</p>`;
   return dispatch(send(b.contactEmail, `Your reservation link (${b.referenceNo})`, 'Your reservation link', body), 'guestTrackingLink');
+}
+
+const tripUrl = (ref, token) => `${env.CLIENT_URL}/trips/${encodeURIComponent(ref)}?t=${encodeURIComponent(token)}`;
+const tripTotal = (t) => t.bookings.reduce((sum, b) => sum + Number(b.totalAmount), 0);
+
+/** To the customer after several tours were reserved together: one email for the whole trip. */
+function tripReceived(t, { guestToken } = {}) {
+  const body = `
+    <p>Hi ${esc(t.contactName)},</p>
+    <p>Thank you! We received your trip <strong>${esc(t.referenceNo)}</strong> with ${t.bookings.length} tour reservation(s). Our team reviews each one and emails you once it is confirmed.</p>
+    ${t.bookings.map((b) => `<div style="margin-top:12px">${bookingSummary(b)}</div>`).join('')}
+    <p style="margin-top:16px"><strong>Estimated total: ${esc(peso(tripTotal(t)))}</strong></p>
+    <p><strong>No payment is taken online.</strong> Once a reservation is confirmed, you can pay us directly (cash, GCash, Maya or bank transfer).</p>
+    ${button(tripUrl(t.referenceNo, guestToken), 'View your trip')}
+    <p style="font-size:12px;color:#64748b">Keep this email: the link above is your private access to all the reservations in this trip.</p>`;
+  return dispatch(send(t.contactEmail, `Trip received (${t.referenceNo})`, 'Trip received', body), 'tripReceived');
+}
+
+/** New private link for a whole trip ("Find my reservation" with a trip reference). */
+function tripLink(t, token) {
+  const body = `
+    <p>Hi ${esc(t.contactName)},</p>
+    <p>Here is your new private link to view trip <strong>${esc(t.referenceNo)}</strong>. Earlier links no longer work.</p>
+    ${button(tripUrl(t.referenceNo, token), 'View your trip')}
+    <p style="font-size:12px;color:#64748b">If you did not request this, you can ignore this email.</p>`;
+  return dispatch(send(t.contactEmail, `Your trip link (${t.referenceNo})`, 'Your trip link', body), 'tripLink');
 }
 
 /** To the agency: a new reservation needs review. */
@@ -195,6 +236,8 @@ module.exports = {
   bookingStatusChanged,
   paymentRecorded,
   guestTrackingLink,
+  tripReceived,
+  tripLink,
   adminNewBooking,
   adminNewInquiry,
   inquiryResponse,

@@ -22,6 +22,7 @@ const OWNER_INCLUDE = {
   payments: { orderBy: { paymentDate: 'asc' } },
   statusHistory: { orderBy: { createdAt: 'asc' } },
   review: { select: { id: true } },
+  trip: { select: { referenceNo: true } },
 };
 
 const ACTIVE_STATUSES = ['PENDING', 'CONFIRMED'];
@@ -64,72 +65,81 @@ async function replayIdempotent(existing, { contactEmail }) {
   return { booking, guestToken, duplicate: true };
 }
 
-async function insertBooking({ input, contact, idempotencyKey, guestTokenHash }) {
-  return prisma.$transaction(async (tx) => {
-    const schedule = await tx.tourSchedule.findUnique({
-      where: { id: input.scheduleId },
-      include: { tourPackage: { include: { destination: true, category: true } } },
-    });
-    const pkg = schedule?.tourPackage;
-    if (!schedule || !pkg) throw ApiError.notFound('The selected schedule was not found');
-    if (pkg.status !== 'ACTIVE' || pkg.destination.status !== 'ACTIVE' || pkg.category.status !== 'ACTIVE') {
-      throw ApiError.unprocessable('This tour is not available for booking');
-    }
-    if (schedule.status !== 'OPEN') throw ApiError.conflict('This schedule is no longer open for reservations');
-    if (schedule.departureDate <= today()) throw ApiError.conflict('This departure date has already passed. Please choose another date.');
-
-    const n = input.numTravelers;
-    if (n < pkg.minTravelers) throw ApiError.unprocessable(`This tour needs at least ${pkg.minTravelers} traveler(s)`);
-    if (n > pkg.maxTravelersPerBooking) throw ApiError.unprocessable(`A single reservation can have at most ${pkg.maxTravelersPerBooking} travelers`);
-
-    // Atomic, race-safe seat reservation: the row lock serializes concurrent bookings.
-    const reserved = await tx.$executeRaw`
-      UPDATE tour_schedules
-         SET reserved_slots = reserved_slots + ${n}, updated_at = NOW(3)
-       WHERE id = ${schedule.id} AND status = 'OPEN' AND reserved_slots + ${n} <= max_capacity`;
-    if (reserved === 0) {
-      // A locking read sees the latest committed seats; a plain read would return this transaction's
-      // REPEATABLE READ snapshot and report seats another traveler has just taken.
-      const [fresh] = await tx.$queryRaw`SELECT max_capacity AS maxCapacity, reserved_slots AS reservedSlots FROM tour_schedules WHERE id = ${schedule.id} FOR UPDATE`;
-      const left = Math.max(0, Number(fresh.maxCapacity) - Number(fresh.reservedSlots));
-      throw ApiError.conflict(left ? `Only ${left} slot(s) left on this date` : 'This date is fully booked', { availableSlots: left });
-    }
-
-    // Prices are always computed here, never taken from the client.
-    const unitPrice = D(schedule.priceOverride ?? pkg.price);
-    const totalAmount = unitPrice.mul(n);
-
-    return tx.booking.create({
-      data: {
-        referenceNo: generateReferenceNo(),
-        tourPackageId: pkg.id,
-        scheduleId: schedule.id,
-        travelDate: schedule.departureDate,
-        numTravelers: n,
-        unitPrice,
-        totalAmount,
-        contactName: contact.name,
-        contactEmail: contact.email,
-        contactPhone: contact.phone,
-        specialRequests: input.specialRequests || null,
-        guestAccessTokenHash: guestTokenHash,
-        idempotencyKey,
-        guests: {
-          // Only the lead traveler is required: by default the person who booked.
-          create: (input.travelers?.length ? input.travelers : [{ fullName: contact.name }]).map((t, i) => ({
-            fullName: t.fullName,
-            guestType: t.guestType ?? 'ADULT',
-            birthDate: t.birthDate ? new Date(`${t.birthDate}T00:00:00.000Z`) : null,
-            gender: t.gender || null,
-            nationality: t.nationality || null,
-            isLead: i === 0,
-          })),
-        },
-        statusHistory: { create: { fromStatus: null, toStatus: 'PENDING', changedById: null, remarks: 'Reservation submitted' } },
-      },
-      include: OWNER_INCLUDE,
-    });
+/**
+ * Reserve seats and create one booking inside the caller's transaction (used for a single
+ * reservation and for each tour of a trip). Throws if the schedule cannot take the travelers.
+ */
+async function createInTx(tx, { scheduleId, numTravelers, travelers, contact, specialRequests, guestTokenHash, idempotencyKey = null, tripId = null }) {
+  const schedule = await tx.tourSchedule.findUnique({
+    where: { id: scheduleId },
+    include: { tourPackage: { include: { destination: true, category: true } } },
   });
+  const pkg = schedule?.tourPackage;
+  if (!schedule || !pkg) throw ApiError.notFound('The selected schedule was not found');
+  if (pkg.status !== 'ACTIVE' || pkg.destination.status !== 'ACTIVE' || pkg.category.status !== 'ACTIVE') {
+    throw ApiError.unprocessable('This tour is not available for booking');
+  }
+  if (schedule.status !== 'OPEN') throw ApiError.conflict('This schedule is no longer open for reservations');
+  if (schedule.departureDate <= today()) throw ApiError.conflict('This departure date has already passed. Please choose another date.');
+
+  const n = numTravelers;
+  if (n < pkg.minTravelers) throw ApiError.unprocessable(`This tour needs at least ${pkg.minTravelers} traveler(s)`);
+  if (n > pkg.maxTravelersPerBooking) throw ApiError.unprocessable(`A single reservation can have at most ${pkg.maxTravelersPerBooking} travelers`);
+
+  // Atomic, race-safe seat reservation: the row lock serializes concurrent bookings.
+  const reserved = await tx.$executeRaw`
+    UPDATE tour_schedules
+       SET reserved_slots = reserved_slots + ${n}, updated_at = NOW(3)
+     WHERE id = ${schedule.id} AND status = 'OPEN' AND reserved_slots + ${n} <= max_capacity`;
+  if (reserved === 0) {
+    // A locking read sees the latest committed seats; a plain read would return this transaction's
+    // REPEATABLE READ snapshot and report seats another traveler has just taken.
+    const [fresh] = await tx.$queryRaw`SELECT max_capacity AS maxCapacity, reserved_slots AS reservedSlots FROM tour_schedules WHERE id = ${schedule.id} FOR UPDATE`;
+    const left = Math.max(0, Number(fresh.maxCapacity) - Number(fresh.reservedSlots));
+    throw ApiError.conflict(left ? `Only ${left} slot(s) left on this date` : 'This date is fully booked', { availableSlots: left });
+  }
+
+  // Prices are always computed here, never taken from the client.
+  const unitPrice = D(schedule.priceOverride ?? pkg.price);
+  const totalAmount = unitPrice.mul(n);
+
+  return tx.booking.create({
+    data: {
+      referenceNo: generateReferenceNo(),
+      tourPackageId: pkg.id,
+      scheduleId: schedule.id,
+      travelDate: schedule.departureDate,
+      numTravelers: n,
+      unitPrice,
+      totalAmount,
+      contactName: contact.name,
+      contactEmail: contact.email,
+      contactPhone: contact.phone,
+      specialRequests: specialRequests || null,
+      guestAccessTokenHash: guestTokenHash,
+      idempotencyKey,
+      tripId,
+      guests: {
+        // Only the lead traveler is required: by default the person who booked.
+        create: (travelers?.length ? travelers : [{ fullName: contact.name }]).map((t, i) => ({
+          fullName: t.fullName,
+          guestType: t.guestType ?? 'ADULT',
+          birthDate: t.birthDate ? new Date(`${t.birthDate}T00:00:00.000Z`) : null,
+          gender: t.gender || null,
+          nationality: t.nationality || null,
+          isLead: i === 0,
+        })),
+      },
+      statusHistory: { create: { fromStatus: null, toStatus: 'PENDING', changedById: null, remarks: 'Reservation submitted' } },
+    },
+    include: OWNER_INCLUDE,
+  });
+}
+
+async function insertBooking({ input, contact, idempotencyKey, guestTokenHash }) {
+  return prisma.$transaction((tx) =>
+    createInTx(tx, { scheduleId: input.scheduleId, numTravelers: input.numTravelers, travelers: input.travelers, contact, specialRequests: input.specialRequests, guestTokenHash, idempotencyKey })
+  );
 }
 
 /**
@@ -284,6 +294,9 @@ async function requestGuestLink(referenceNo, email) {
 
 module.exports = {
   createBooking,
+  createInTx,
+  resolveContact,
+  isUniqueOn,
   transition,
   changeStatusByStaff,
   assertCustomerCanCancel,

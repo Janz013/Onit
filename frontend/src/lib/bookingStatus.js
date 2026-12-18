@@ -15,7 +15,7 @@ export const PAYMENT_STATUS = {
   REFUNDED: { label: 'Refunded', tone: 'brand' },
 }
 
-export const PAYMENT_METHOD = { CASH: 'Cash', GCASH: 'GCash', MAYA: 'Maya', BANK_TRANSFER: 'Bank transfer', OTHER: 'Other' }
+export const PAYMENT_METHOD = { CASH: 'Cash', GCASH: 'GCash', MAYA: 'Maya', BANK_TRANSFER: 'Bank transfer', WISE: 'Wise', OTHER: 'Other' }
 
 export const GUEST_TYPES = [
   { value: 'ADULT', label: 'Adult' },

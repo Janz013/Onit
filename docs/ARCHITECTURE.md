@@ -109,6 +109,12 @@ PENDING ──► CONFIRMED ──► COMPLETED   (only on or after the travel d
 - **Lost link:** the "Find my reservation" form takes the reference and the email. If they match, the API **rotates** the token and emails a new link. The response is always the same generic message, so the form can't be used to discover bookings. It is rate-limited to 5 requests per 15 minutes per IP.
 - The reference number alone never reveals any booking data.
 
+### 3.4 Trips: several tours in one checkout
+- Customers add departures to **My trip** (kept in the browser's localStorage, up to 5 tours) and send them together: `POST /api/bookings/trips` with `{ items: [{ scheduleId, numTravelers }], contact, specialRequests }` and an `Idempotency-Key`.
+- One transaction creates a `trips` row (`TRP-…` reference) and one normal booking per tour, each with `trip_id` set. **All or nothing:** if any tour has too few seats, the whole request fails with `409` and `errors: [{ field: 'items[i]', … }]`, and no seats are held.
+- One email and one private link (`/trips/:ref?t=…`) cover the whole trip. The same token also opens each reservation. "Find my reservation" accepts a trip reference too.
+- Staff still confirm, reject or cancel **each reservation separately**. The admin list search matches trip references, and each reservation shows "Part of trip TRP-…".
+
 ---
 
 ## 4. Manual payments
@@ -123,6 +129,11 @@ Customers pay the agency directly by cash, GCash, Maya, bank transfer or other a
   - `net ≥ total` → **PAID**; `net > 0` → **PARTIALLY_PAID**; refunds exist and `net ≤ 0` → **REFUNDED**; otherwise **UNPAID**
   - outstanding balance = `total − net`
 - Revenue reports sum the non-voided rows by `payment_date`, PAYMENT minus REFUND.
+
+### 4.1 Wise payment link (optional)
+- In **Settings → Payments**, a **Wise** option can hold the agency's Wise open payment link. Only `https://wise.com/pay/…` links are accepted, on both the server and the form.
+- For a **confirmed** reservation with a balance, the tracking page and the confirmation email show **Pay with Wise**. It opens Wise with `amount` (the balance in PHP, unless "Fill in the balance" is off), `currency=PHP` and `description=<reference>`.
+- The customer pays on Wise's own site, and this website never touches the money or card details. Staff record the payment by hand with method **Wise** once it arrives, and the revenue report has a Wise column.
 
 ---
 

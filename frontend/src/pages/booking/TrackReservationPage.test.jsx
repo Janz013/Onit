@@ -119,6 +119,42 @@ describe('TrackReservationPage', () => {
     expect(screen.getByTestId('balance')).toHaveTextContent('₱3,500')
   })
 
+  describe('Pay with Wise', () => {
+    const WISE = 'https://wise.com/pay/business/onitpalawan'
+    const withWise = (option = {}) => ({ ...settings, payment_instructions: { intro: null, options: [{ method: 'GCASH', label: 'GCash' }, { method: 'WISE', label: 'Wise', paymentLink: WISE, prefillAmount: true, ...option }] } })
+    const confirmed = (extra = {}) => trackedBooking({ status: 'CONFIRMED', travelDate: inDays(30), amountPaid: '1500.00', balance: '3500.00', ...extra })
+
+    it('opens Wise with the balance and the reference filled in once confirmed', async () => {
+      saveToken(REF, TOKEN)
+      respond(confirmed())
+      renderAt(`/bookings/track/${REF}`, routes, { settings: withWise() })
+      const link = await screen.findByRole('link', { name: /Pay with Wise/ })
+      expect(link).toHaveAttribute('href', `${WISE}?amount=3500.00&currency=PHP&description=${REF}`)
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    })
+
+    it('leaves the amount to the customer when the agency turned that off', async () => {
+      saveToken(REF, TOKEN)
+      respond(confirmed())
+      renderAt(`/bookings/track/${REF}`, routes, { settings: withWise({ prefillAmount: false }) })
+      expect(await screen.findByRole('link', { name: /Pay with Wise/ })).toHaveAttribute('href', `${WISE}?description=${REF}`)
+    })
+
+    it('is not offered before confirmation, or for a link that is not a Wise link', async () => {
+      saveToken(REF, TOKEN)
+      respond(confirmed({ status: 'PENDING' }))
+      const { unmount } = renderAt(`/bookings/track/${REF}`, routes, { settings: withWise() })
+      expect(await screen.findByRole('heading', { name: 'How to pay' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /Pay with Wise/ })).not.toBeInTheDocument()
+      unmount()
+      respond(confirmed())
+      renderAt(`/bookings/track/${REF}`, routes, { settings: withWise({ paymentLink: 'javascript:alert(1)' }) })
+      expect(await screen.findByRole('heading', { name: 'How to pay' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /Pay with Wise/ })).not.toBeInTheDocument()
+    })
+  })
+
   it('asks for a review once the tour is completed', async () => {
     const user = userEvent.setup()
     saveToken(REF, TOKEN)

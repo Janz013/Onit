@@ -155,6 +155,11 @@ export default function ReservationDetailPage() {
         <StatusBadge status={b.paymentStatus} kind="payment" />
         {completeLater && <span className="text-xs text-slate-500">Can be marked completed from {formatDate(b.travelDate)}.</span>}
         {b.cancellationReason && <span className="text-sm text-slate-600">Reason: {b.cancellationReason}</span>}
+        {b.trip && (
+          <Link to={`/admin/reservations?q=${encodeURIComponent(b.trip.referenceNo)}`} className="text-sm font-semibold text-sea-700 hover:underline">
+            Part of trip {b.trip.referenceNo}: see all its reservations
+          </Link>
+        )}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">

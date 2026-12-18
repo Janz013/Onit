@@ -341,7 +341,7 @@ export default function TrackReservationPage() {
               {b.specialRequests && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">Special requests: {b.specialRequests}</p>}
             </Card>
 
-            {showPayInfo && <PaymentInstructions />}
+            {showPayInfo && <PaymentInstructions booking={b} />}
 
             {b.statusHistory?.length > 0 && (
               <Card title="History">

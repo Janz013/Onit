@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { LogOut, Menu, X } from 'lucide-react'
+import { ListChecks, LogOut, Menu, X } from 'lucide-react'
 import Container from '../ui/Container'
 import { NAV_LINKS, userLinks } from '../../lib/navigation'
 import { useAuth } from '../../context/auth'
 import UserMenu, { Avatar } from './UserMenu'
+import useTripCart from '../../hooks/useTripCart'
 
 const linkCls = ({ isActive }) =>
   `rounded-lg px-3 py-2 text-sm font-semibold transition ${isActive ? 'text-accent-600' : 'text-brand-700 hover:text-sea-600'}`
@@ -14,6 +15,7 @@ export default function Navbar() {
   const { pathname } = useLocation()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const tripCount = useTripCart().length
   const onLogout = async () => {
     await logout()
     navigate('/', { replace: true })
@@ -52,6 +54,12 @@ export default function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
+          {tripCount > 0 && (
+            <Link to="/trip" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 hover:text-sea-600" aria-label={`My trip, ${tripCount} tour${tripCount === 1 ? '' : 's'}`}>
+              <ListChecks size={18} aria-hidden /> My trip
+              <span className="rounded-full bg-sea-500 px-1.5 text-xs font-bold text-white">{tripCount}</span>
+            </Link>
+          )}
           <Link to="/bookings/track" className="px-3 py-2 text-sm font-semibold text-brand-700 hover:text-sea-600">
             Track booking
           </Link>
@@ -82,6 +90,11 @@ export default function Navbar() {
                 {l.label}
               </NavLink>
             ))}
+            {tripCount > 0 && (
+              <NavLink to="/trip" className={linkCls}>
+                My trip ({tripCount})
+              </NavLink>
+            )}
             <NavLink to="/bookings/track" className={linkCls}>
               Track booking
             </NavLink>

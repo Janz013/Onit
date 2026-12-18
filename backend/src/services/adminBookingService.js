@@ -16,6 +16,7 @@ const DETAIL_INCLUDE = {
   payments: { orderBy: [{ paymentDate: 'asc' }, { id: 'asc' }], include: { recordedBy: userSel, updatedBy: userSel, voidedBy: userSel } },
   statusHistory: { orderBy: { createdAt: 'asc' }, include: { changedBy: userSel } },
   review: { select: { id: true } },
+  trip: { select: { referenceNo: true } },
 };
 
 const SORTS = {
@@ -28,7 +29,7 @@ const SORTS = {
 function buildWhere(q) {
   const and = [];
   if (q.q) {
-    and.push({ OR: [{ referenceNo: { contains: q.q } }, { contactName: { contains: q.q } }, { contactEmail: { contains: q.q } }, { contactPhone: { contains: q.q } }] });
+    and.push({ OR: [{ referenceNo: { contains: q.q } }, { contactName: { contains: q.q } }, { contactEmail: { contains: q.q } }, { contactPhone: { contains: q.q } }, { trip: { referenceNo: { contains: q.q } } }] });
   }
   if (q.status) and.push({ status: q.status });
   if (q.paymentStatus) and.push({ paymentStatus: q.paymentStatus });

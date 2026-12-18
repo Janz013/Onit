@@ -15,6 +15,8 @@ import NotFoundPage from './pages/public/NotFoundPage'
 import BookingWizardPage from './pages/booking/BookingWizardPage'
 import FindReservationPage from './pages/booking/FindReservationPage'
 import TrackReservationPage from './pages/booking/TrackReservationPage'
+import TripPage from './pages/booking/TripPage'
+import TripTrackPage from './pages/booking/TripTrackPage'
 import LoginPage from './pages/auth/LoginPage'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage'
@@ -68,6 +70,8 @@ export default function App() {
         <Route path="book/:slug" element={<BookingWizardPage />} />
         <Route path="bookings/track" element={<FindReservationPage />} />
         <Route path="bookings/track/:referenceNo" element={<TrackReservationPage />} />
+        <Route path="trip" element={<TripPage />} />
+        <Route path="trips/:referenceNo" element={<TripTrackPage />} />
 
         {/* Staff login (travelers never log in). */}
         <Route element={<GuestOnly />}>

@@ -11,6 +11,7 @@ import { Field, FormAlert } from '../../components/ui/Form'
 import { inputCls } from '../../components/ui/inputCls'
 import { ErrorState, Loading } from '../../components/ui/States'
 import { lines } from '../../lib/format'
+import { isWiseLink } from '../../lib/wiseLink'
 import { EMAIL_RULES, PHONE_PATTERN } from '../../lib/formErrors'
 
 const URL_RULE = { pattern: { value: /^https:\/\/\S+$/i, message: 'Use a full link starting with https://' } }
@@ -152,13 +153,14 @@ const METHODS = [
   { value: 'GCASH', label: 'GCash' },
   { value: 'MAYA', label: 'Maya' },
   { value: 'BANK_TRANSFER', label: 'Bank transfer' },
+  { value: 'WISE', label: 'Wise' },
   { value: 'OTHER', label: 'Other' },
 ]
 
 function PaymentInstructionsForm({ value, onSaved }) {
   const toForm = (v) => ({
     intro: v?.intro ?? '',
-    options: (v?.options ?? []).map((o) => ({ method: o.method, label: o.label ?? '', details: o.details ?? '', bankName: o.bankName ?? '', accountName: o.accountName ?? '', accountNumber: o.accountNumber ?? '' })),
+    options: (v?.options ?? []).map((o) => ({ method: o.method, label: o.label ?? '', details: o.details ?? '', bankName: o.bankName ?? '', accountName: o.accountName ?? '', accountNumber: o.accountNumber ?? '', paymentLink: o.paymentLink ?? '', prefillAmount: o.prefillAmount !== false })),
   })
   const { register, control, handleSubmit, setError, reset, formState } = useForm({ defaultValues: toForm(value) })
   const options = useWatch({ control, name: 'options' })
@@ -173,7 +175,9 @@ function PaymentInstructionsForm({ value, onSaved }) {
         intro: v.intro.trim() || null,
         options: v.options.map((o) => {
           const clean = (x) => x.trim() || null
-          return { method: o.method, label: o.label.trim() || METHODS.find((m) => m.value === o.method)?.label, details: clean(o.details), ...(o.method !== 'CASH' && { bankName: clean(o.bankName), accountName: clean(o.accountName), accountNumber: clean(o.accountNumber) }) }
+          const base = { method: o.method, label: o.label.trim() || METHODS.find((m) => m.value === o.method)?.label, details: clean(o.details) }
+          if (o.method === 'WISE') return { ...base, paymentLink: clean(o.paymentLink), prefillAmount: o.prefillAmount }
+          return { ...base, ...(o.method !== 'CASH' && { bankName: clean(o.bankName), accountName: clean(o.accountName), accountNumber: clean(o.accountNumber) }) }
         }),
       },
       setError,
@@ -181,7 +185,7 @@ function PaymentInstructionsForm({ value, onSaved }) {
   const e = formState.errors
   return (
     <Panel title="How travelers pay">
-      <p className="mb-4 text-sm text-slate-600">There are no online payments. These instructions appear on the confirmation and tracking pages and in emails. Staff record each payment by hand when it arrives.</p>
+      <p className="mb-4 text-sm text-slate-600">The website never takes a payment itself. These instructions appear on the confirmation and tracking pages and in emails. With a Wise payment link, customers abroad can pay on Wise's website once their reservation is confirmed. Staff record each payment by hand when it arrives, Wise included.</p>
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
         <FormAlert>{e.root?.message}</FormAlert>
         <Field label="Introduction" htmlFor="pi-intro" optional>
@@ -211,7 +215,17 @@ function PaymentInstructionsForm({ value, onSaved }) {
                       <Trash2 size={14} aria-hidden /> Remove
                     </Btn>
                   </div>
-                  {method !== 'CASH' && (
+                  {method === 'WISE' && (
+                    <div className="md:col-span-3 grid gap-3">
+                      <Field label="Wise payment link" htmlFor={id('link')} optional hint="In Wise: Payments, then Payment links, then copy “Your open link”. Customers see a Pay with Wise button once their reservation is confirmed." error={e.options?.[i]?.paymentLink?.message}>
+                        <input id={id('link')} type="url" placeholder="https://wise.com/pay/business/your-name" className={inputCls(e.options?.[i]?.paymentLink)} {...register(`options.${i}.paymentLink`, { validate: (x) => !x.trim() || isWiseLink(x.trim()) || 'Use the link Wise gives you, starting with https://wise.com/pay/' })} />
+                      </Field>
+                      <label className="flex items-center gap-2 text-sm text-slate-700">
+                        <input type="checkbox" className="size-4 accent-brand-600" {...register(`options.${i}.prefillAmount`)} /> Fill in the balance (in PHP) for the customer
+                      </label>
+                    </div>
+                  )}
+                  {method !== 'CASH' && method !== 'WISE' && (
                     <>
                       {method === 'BANK_TRANSFER' && (
                         <Field label="Bank" htmlFor={id('bank')} optional>
@@ -237,7 +251,7 @@ function PaymentInstructionsForm({ value, onSaved }) {
           })}
         </ul>
         <div className="flex flex-wrap gap-3">
-          <Btn variant="outline" onClick={() => append({ method: 'OTHER', label: '', details: '', bankName: '', accountName: '', accountNumber: '' })}>
+          <Btn variant="outline" onClick={() => append({ method: 'OTHER', label: '', details: '', bankName: '', accountName: '', accountNumber: '', paymentLink: '', prefillAmount: true })}>
             <Plus size={16} aria-hidden /> Add a payment option
           </Btn>
           <Btn type="submit" disabled={formState.isSubmitting || !formState.isDirty}>

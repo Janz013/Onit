@@ -2,6 +2,7 @@ const prisma = require('../config/prisma');
 const ApiError = require('../utils/ApiError');
 const activity = require('./activityLogService');
 const upload = require('./uploadService');
+const { isWiseLink } = require('../utils/wiseLink');
 
 /** Keys the admin can edit. Each value is a JSON object (structure validated loosely per key). */
 const EDITABLE = {
@@ -25,6 +26,16 @@ async function getAll() {
   );
 }
 
+/** A payment link is shown as a button to customers, so only a real Wise link is accepted. */
+function checkPaymentOptions(options) {
+  if (!Array.isArray(options)) throw ApiError.unprocessable('Payment options must be a list');
+  options.forEach((o, i) => {
+    if (o?.paymentLink == null || o.paymentLink === '') return;
+    if (o.method !== 'WISE') throw ApiError.unprocessable('Only the Wise option can have a payment link', [{ field: `options[${i}].paymentLink`, message: 'Only the Wise option can have a payment link' }]);
+    if (!isWiseLink(o.paymentLink)) throw ApiError.unprocessable('Enter your Wise payment link', [{ field: `options[${i}].paymentLink`, message: 'Use the link Wise gives you, starting with https://wise.com/pay/' }]);
+  });
+}
+
 /** Merge-update one key. Unknown fields are rejected so typos don't silently vanish. */
 async function update(key, value, req) {
   const allowed = EDITABLE[key];
@@ -33,6 +44,7 @@ async function update(key, value, req) {
   const unknown = Object.keys(value).filter((k) => !allowed.includes(k));
   if (unknown.length) throw ApiError.unprocessable(`Unknown field(s): ${unknown.join(', ')}`);
   if (key === 'booking' && value.onlinePayments === true) throw ApiError.unprocessable('Online payments are not supported on this website');
+  if (key === 'payment_instructions' && value.options !== undefined) checkPaymentOptions(value.options);
   if (JSON.stringify(value).length > 50_000) throw ApiError.unprocessable('Setting is too large');
 
   const current = await prisma.websiteSetting.findUnique({ where: { key } });

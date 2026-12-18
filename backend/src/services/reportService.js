@@ -273,6 +273,7 @@ async function revenue(q) {
            SUM(CASE WHEN type = 'PAYMENT' AND method = 'GCASH' THEN amount ELSE 0 END) AS gcash,
            SUM(CASE WHEN type = 'PAYMENT' AND method = 'MAYA' THEN amount ELSE 0 END) AS maya,
            SUM(CASE WHEN type = 'PAYMENT' AND method = 'BANK_TRANSFER' THEN amount ELSE 0 END) AS bank,
+           SUM(CASE WHEN type = 'PAYMENT' AND method = 'WISE' THEN amount ELSE 0 END) AS wise,
            SUM(CASE WHEN type = 'PAYMENT' AND method = 'OTHER' THEN amount ELSE 0 END) AS other
       FROM manual_payments
      WHERE voided_at IS NULL AND payment_date BETWEEN ${r.fromDate} AND ${r.toDate}
@@ -280,10 +281,10 @@ async function revenue(q) {
   const rows = raw.map((x) => ({
     month: x.month,
     paymentCount: num(x.paymentCount),
-    cash: m2(x.cash), gcash: m2(x.gcash), maya: m2(x.maya), bank: m2(x.bank), other: m2(x.other),
+    cash: m2(x.cash), gcash: m2(x.gcash), maya: m2(x.maya), bank: m2(x.bank), wise: m2(x.wise), other: m2(x.other),
     payments: m2(x.payments), refunds: m2(x.refunds), net: m2(num(x.payments) - num(x.refunds)),
   }));
-  const keys = ['cash', 'gcash', 'maya', 'bank', 'other', 'payments', 'refunds', 'net'];
+  const keys = ['cash', 'gcash', 'maya', 'bank', 'wise', 'other', 'payments', 'refunds', 'net'];
   const totals = rows.length ? { month: 'TOTAL', paymentCount: rows.reduce((a, x) => a + x.paymentCount, 0), ...Object.fromEntries(keys.map((k) => [k, m2(rows.reduce((a, x) => a + num(x[k]), 0))])) } : null;
   return {
     title: 'Revenue report',
@@ -296,6 +297,7 @@ async function revenue(q) {
       { key: 'gcash', label: 'GCash', type: 'money' },
       { key: 'maya', label: 'Maya', type: 'money' },
       { key: 'bank', label: 'Bank transfer', type: 'money' },
+      { key: 'wise', label: 'Wise', type: 'money' },
       { key: 'other', label: 'Other', type: 'money' },
       { key: 'payments', label: 'Payments', type: 'money' },
       { key: 'refunds', label: 'Refunds', type: 'money' },
