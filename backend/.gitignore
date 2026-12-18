@@ -4,3 +4,5 @@ node_modules
 !.env.example
 *.log
 coverage
+# Images saved locally in development (no Cloudinary keys yet)
+uploads/

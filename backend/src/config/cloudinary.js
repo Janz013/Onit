@@ -9,7 +9,7 @@ if (env.cloudinaryConfigured) {
     secure: true,
   });
 } else if (!env.isProduction && env.NODE_ENV !== 'test') {
-  console.warn('[cloudinary] Not configured: uploads will fail until CLOUDINARY_* is set.');
+  console.warn(`[cloudinary] Not configured: uploaded images are saved on this computer in ${env.UPLOAD_DIR} (development only).`);
 }
 
 module.exports = cloudinary;

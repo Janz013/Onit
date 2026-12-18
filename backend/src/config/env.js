@@ -73,6 +73,10 @@ if (errors.length) {
 env.cloudinaryConfigured = Boolean(
   env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET
 );
+// Until Cloudinary keys are set, development keeps uploads on this computer (never in production,
+// where the server's disk is temporary).
+env.UPLOAD_DIR = process.env.UPLOAD_DIR || require('path').join(__dirname, '..', '..', 'uploads');
+env.localUploads = !env.cloudinaryConfigured && !env.isProduction;
 // Needs a host AND a user: the template ships with a Mailtrap host but no credentials.
 env.smtpConfigured = Boolean(env.SMTP_HOST && env.SMTP_USER);
 
