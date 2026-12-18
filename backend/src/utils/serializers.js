@@ -181,6 +181,7 @@ function booking(b, { admin = false } = {}) {
     contactEmail: b.contactEmail,
     contactPhone: b.contactPhone,
     specialRequests: b.specialRequests,
+    meetingPlace: b.meetingPlace ?? null,
     cancellationReason: b.cancellationReason,
     confirmedAt: b.confirmedAt,
     cancelledAt: b.cancelledAt,

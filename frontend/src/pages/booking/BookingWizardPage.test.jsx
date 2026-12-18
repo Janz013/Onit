@@ -96,6 +96,9 @@ describe('BookingWizardPage', () => {
     await user.click(add)
     expect(screen.getByLabelText('How many travelers?')).toHaveValue(3)
     expect(add).toBeDisabled()
+    // The seat count is not shown on this step any more, only the per-reservation limit.
+    expect(screen.queryByText(/seats? left/)).not.toBeInTheDocument()
+    expect(screen.getByText('Between 1 and 3 per reservation.')).toBeInTheDocument()
 
     // Typing more than the seats left is refused too.
     const input = screen.getByLabelText('How many travelers?')
@@ -104,6 +107,29 @@ describe('BookingWizardPage', () => {
     await cont(user)
     expect(await screen.findByText('Only 3 seats left on this date')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'How many are travelling?' })).toBeInTheDocument()
+  })
+
+  it('sends the meeting place the customer typed', async () => {
+    const user = userEvent.setup()
+    api.post.mockResolvedValue({ status: 201, data: { success: true, data: { booking: trackedBooking(), guestAccessToken: 'tok_'.padEnd(43, 'x') } } })
+    renderWizard()
+    await screen.findByRole('heading', { name: 'Choose your departure date' })
+    await cont(user)
+    await screen.findByRole('heading', { name: 'How many are travelling?' })
+    await cont(user)
+    await screen.findByRole('heading', { name: 'Lead traveler details' })
+    expect(screen.getByText(/For this tour: Hotel pick-up within the city/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Lead traveler's full name/), 'Maria Santos')
+    await user.type(screen.getByLabelText('Email'), 'maria@example.com')
+    await user.type(screen.getByLabelText('Mobile number'), '0917 555 0101')
+    await user.type(screen.getByLabelText(/^Meeting place/), '  Hotel Centro, Rizal Ave  ')
+    await cont(user)
+    await screen.findByRole('heading', { name: 'Review and send your reservation' })
+    expect(screen.getByText('Hotel Centro, Rizal Ave', { exact: false, selector: 'dd' })).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /I agree/ }))
+    await user.click(screen.getByRole('button', { name: 'Send reservation' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    expect(api.post.mock.calls[0][1].meetingPlace).toBe('Hotel Centro, Rizal Ave')
   })
 
   it('checks contact details before moving on', async () => {

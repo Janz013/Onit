@@ -22,6 +22,11 @@ module.exports = {
     ok(res, s.booking(b), { message: 'Reservation cancelled' });
   },
 
+  async trackMeetingPlace(req, res) {
+    const b = await svc.setMeetingPlaceByGuest(req.data.referenceNo, req.data['x-booking-token'], req.data.meetingPlace);
+    ok(res, s.booking(b), { message: 'Meeting place saved' });
+  },
+
   async createTrip(req, res) {
     const { trip, guestToken, duplicate } = await trips.createTrip(req.data, { idempotencyKey: req.data['idempotency-key'] });
     const data = { trip: s.trip(trip), guestAccessToken: guestToken };

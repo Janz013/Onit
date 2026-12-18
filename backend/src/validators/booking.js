@@ -21,6 +21,7 @@ const create = [
   c.email('contact.email').optional({ values: 'falsy' }),
   c.phone('contact.phone').optional({ values: 'falsy' }),
   c.optionalText('specialRequests', 1000),
+  c.optionalText('meetingPlace', 255),
 ];
 
 /** Several tours in one checkout. Only the lead traveler's contact details are needed. */
@@ -29,6 +30,7 @@ const tripCreate = [
   body('items').isArray({ min: 1, max: 5 }).withMessage('Add between 1 and 5 tours to your trip'),
   body('items.*.scheduleId').isInt({ min: 1 }).withMessage('Please choose a schedule').toInt(),
   body('items.*.numTravelers').isInt({ min: 1, max: 50 }).withMessage('Number of travelers must be between 1 and 50').toInt(),
+  c.optionalText('items.*.meetingPlace', 255),
   body('contact').optional().isObject(),
   body('contact.name').optional({ values: 'falsy' }).isString().trim().isLength({ max: 200 }),
   c.email('contact.email').optional({ values: 'falsy' }),
@@ -44,4 +46,9 @@ module.exports = {
   trackGet: [reference(), header('x-booking-token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Missing access token')],
   trackCancel: [reference(), header('x-booking-token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Missing access token'), c.optionalText('reason', 500)],
   lookup: [reference(body), c.email()],
+  trackMeetingPlace: [
+    reference(),
+    header('x-booking-token').isString().trim().isLength({ min: 20, max: 200 }).withMessage('Missing access token'),
+    body('meetingPlace').exists().withMessage('Enter a meeting place, or leave it empty').bail().optional({ values: 'null' }).isString().trim().isLength({ max: 255 }).withMessage('Must be 255 characters or fewer'),
+  ],
 };

@@ -69,11 +69,12 @@ describe('TripPage', () => {
     expect(api.post).not.toHaveBeenCalled()
 
     await fillLead(user)
+    await user.type(screen.getByLabelText(/^Meeting place/, { selector: '#mp-4' }), 'Canvas Boutique Hotel')
     await user.click(screen.getByRole('button', { name: 'Send 2 reservations' }))
     await waitFor(() => expect(location()).toBe('/trips/TRP-261218-ABCDEF'))
     const [path, body, config] = api.post.mock.calls[0]
     expect(path).toBe('/bookings/trips')
-    expect(body).toEqual({ items: [{ scheduleId: 3, numTravelers: 2 }, { scheduleId: 4, numTravelers: 1 }], contact: { name: 'Lito Ramos', email: 'lito@example.com', phone: '+44 7700 900123' } })
+    expect(body).toEqual({ items: [{ scheduleId: 3, numTravelers: 2 }, { scheduleId: 4, numTravelers: 1, meetingPlace: 'Canvas Boutique Hotel' }], contact: { name: 'Lito Ramos', email: 'lito@example.com', phone: '+44 7700 900123' } })
     expect(config.headers['Idempotency-Key']).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
     expect(getToken('TRP-261218-ABCDEF')).toMatch(/^tok_/)
     expect(getToken('OIP-261218-BBBBBB')).toMatch(/^tok_/)

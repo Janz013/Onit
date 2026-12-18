@@ -115,6 +115,7 @@ module.exports = {
     query('sort').optional().isIn(['newest', 'oldest', 'travel_asc', 'travel_desc']),
   ],
   bookingStatus: [c.idParam(), body('status').isIn(['CONFIRMED', 'REJECTED', 'CANCELLED', 'COMPLETED']).withMessage('Invalid status'), c.optionalText('remarks', 500)],
+  bookingMeetingPlace: [c.idParam(), body('meetingPlace').exists().bail().optional({ values: 'null' }).isString().trim().isLength({ max: 255 }).withMessage('Must be 255 characters or fewer')],
   bookingNotes: [c.idParam(), body('adminNotes').optional({ values: 'null' }).isString().isLength({ max: 5000 })],
 
   paymentCreate: [

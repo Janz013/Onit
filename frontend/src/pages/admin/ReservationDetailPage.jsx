@@ -10,6 +10,7 @@ import { useAuth } from '../../context/auth'
 import { PaymentDialog, VoidDialog } from '../../components/admin/PaymentDialogs'
 import { AdminHeader, Badge, Btn, Modal, Panel } from '../../components/admin/ui'
 import StatusBadge from '../../components/booking/StatusBadge'
+import MeetingPlace from '../../components/booking/MeetingPlace'
 import { Field, FormAlert } from '../../components/ui/Form'
 import { inputCls } from '../../components/ui/inputCls'
 import { ErrorState, Loading } from '../../components/ui/States'
@@ -180,6 +181,20 @@ export default function ReservationDetailPage() {
                 </li>
               )}
             </ul>
+            <div className="mt-3">
+              <MeetingPlace
+                key={b.meetingPlace ?? ''}
+                idPrefix="admin-mp"
+                value={b.meetingPlace}
+                editable={!['REJECTED', 'CANCELLED', 'COMPLETED'].includes(b.status)}
+                tourMeetingPoint={b.tourPackage?.meetingPoint}
+                onSave={async (meetingPlace) => {
+                  const res = await api.patch(`/admin/bookings/${b.id}/meeting-place`, { meetingPlace })
+                  setOverride(res.data.data)
+                  notify('Meeting place saved')
+                }}
+              />
+            </div>
             {b.schedule && (
               <Link to={`/admin/reservations?scheduleId=${b.schedule.id}`} className="mt-3 inline-block text-sm font-semibold text-sea-700 hover:underline">
                 Other reservations on this departure

@@ -119,6 +119,32 @@ describe('TrackReservationPage', () => {
     expect(screen.getByTestId('balance')).toHaveTextContent('₱3,500')
   })
 
+  describe('Meeting place', () => {
+    it('lets the customer add their meeting place and shows it', async () => {
+      const user = userEvent.setup()
+      saveToken(REF, TOKEN)
+      const booking = trackedBooking({ travelDate: inDays(30), meetingPlace: null })
+      respond(booking)
+      api.patch.mockResolvedValue({ data: { success: true, data: { ...booking, meetingPlace: 'Hotel Centro' } } })
+      renderAt(`/bookings/track/${REF}`, routes)
+      expect(await screen.findByText('Not given yet')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Add' }))
+      await user.type(screen.getByLabelText(/^Meeting place/), ' Hotel Centro ')
+      await user.click(screen.getByRole('button', { name: 'Save meeting place' }))
+      expect(await screen.findByText('Hotel Centro')).toBeInTheDocument()
+      expect(api.patch).toHaveBeenCalledWith(`/bookings/track/${REF}/meeting-place`, { meetingPlace: 'Hotel Centro' }, { headers: { 'X-Booking-Token': TOKEN } })
+      expect(screen.getByText(/Meeting place saved/)).toBeInTheDocument()
+    })
+
+    it('cannot be changed once the reservation is cancelled', async () => {
+      saveToken(REF, TOKEN)
+      respond(trackedBooking({ status: 'CANCELLED', travelDate: inDays(30), meetingPlace: 'Hotel Centro' }))
+      renderAt(`/bookings/track/${REF}`, routes)
+      expect(await screen.findByText('Hotel Centro')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
+    })
+  })
+
   describe('Pay with Wise', () => {
     const WISE = 'https://wise.com/pay/business/onitpalawan'
     const withWise = (option = {}) => ({ ...settings, payment_instructions: { intro: null, options: [{ method: 'GCASH', label: 'GCash' }, { method: 'WISE', label: 'Wise', paymentLink: WISE, prefillAmount: true, ...option }] } })

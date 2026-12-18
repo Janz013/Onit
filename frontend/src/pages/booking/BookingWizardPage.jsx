@@ -16,6 +16,7 @@ import usePageTitle from '../../hooks/usePageTitle'
 import { formatDate, formatLongDate, formatTime, lines, peso } from '../../lib/format'
 import { EMAIL_RULES, PHONE_PATTERN } from '../../lib/formErrors'
 import { clearDraft, loadDraft, newIdempotencyKey, saveDraft } from '../../lib/bookingDraft'
+import { MEETING_PLACE_RULES } from '../../lib/meetingPlace'
 import { saveToken } from '../../lib/trackingToken'
 
 // Only the lead traveler's details are asked for; the others are just counted.
@@ -27,6 +28,7 @@ const initialValues = () => ({
   numTravelers: 1,
   contact: { name: '', email: '', phone: '' },
   specialRequests: '',
+  meetingPlace: '',
   agree: false,
 })
 
@@ -36,7 +38,7 @@ const toFormPath = (field) => String(field).replace(/\[(\d+)\]/g, '.$1')
 function stepOfField(path) {
   if (path.startsWith('scheduleId')) return DATE
   if (path.startsWith('numTravelers')) return COUNT
-  if (path.startsWith('contact') || path.startsWith('specialRequests') || path.startsWith('travelers')) return CONTACT
+  if (path.startsWith('contact') || path.startsWith('specialRequests') || path.startsWith('meetingPlace') || path.startsWith('travelers')) return CONTACT
   return REVIEW
 }
 
@@ -44,7 +46,7 @@ function stepOfField(path) {
 function fieldsOfStep(step) {
   if (step === DATE) return ['scheduleId']
   if (step === COUNT) return ['numTravelers']
-  if (step === CONTACT) return ['contact.name', 'contact.email', 'contact.phone', 'specialRequests']
+  if (step === CONTACT) return ['contact.name', 'contact.email', 'contact.phone', 'meetingPlace', 'specialRequests']
   return ['agree']
 }
 
@@ -129,7 +131,7 @@ function StepDate({ schedules, errors, selectedId, onPick }) {
 function StepCount({ register, errors, min, max, value, setCount, schedule }) {
   return (
     <div>
-      <Field label="How many travelers?" htmlFor="numTravelers" error={errors.numTravelers?.message} hint={`Between ${min} and ${max} per reservation${schedule ? `; ${schedule.availableSlots} seat${schedule.availableSlots === 1 ? '' : 's'} left on this date` : ''}.`}>
+      <Field label="How many travelers?" htmlFor="numTravelers" error={errors.numTravelers?.message} hint={`Between ${min} and ${max} per reservation.`}>
         <div className="flex items-center gap-3">
           <button type="button" onClick={() => setCount(value - 1)} disabled={value <= min} aria-label="Remove a traveler" className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-brand-700 hover:bg-slate-50 disabled:opacity-40">
             <Minus size={18} aria-hidden />
@@ -163,7 +165,7 @@ function StepCount({ register, errors, min, max, value, setCount, schedule }) {
   )
 }
 
-function StepContact({ register, errors, numTravelers, requirements }) {
+function StepContact({ register, errors, numTravelers, requirements, meetingPoint }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600">
@@ -191,7 +193,10 @@ function StepContact({ register, errors, numTravelers, requirements }) {
           <input id="contact-phone" type="tel" autoComplete="tel" className={inputCls(errors.contact?.phone)} aria-invalid={errors.contact?.phone ? true : undefined} {...register('contact.phone', { required: 'Please enter your mobile number', pattern: PHONE_PATTERN })} />
         </Field>
       </div>
-      <Field label="Special requests" htmlFor="specialRequests" optional error={errors.specialRequests?.message} hint="Hotel for pick-up, dietary needs, mobility assistance…">
+      <Field label="Meeting place" htmlFor="meetingPlace" optional error={errors.meetingPlace?.message} hint={`${meetingPoint ? `For this tour: ${meetingPoint}. ` : ''}Your hotel name and address, or where we should meet you. Not sure yet? You can add it later from your reservation page.`}>
+        <input id="meetingPlace" autoComplete="street-address" placeholder="e.g. Hotel name, street, Puerto Princesa" className={inputCls(errors.meetingPlace)} aria-invalid={errors.meetingPlace ? true : undefined} {...register('meetingPlace', MEETING_PLACE_RULES)} />
+      </Field>
+      <Field label="Special requests" htmlFor="specialRequests" optional error={errors.specialRequests?.message} hint="Dietary needs, mobility assistance…">
         <textarea id="specialRequests" rows={3} className={inputCls(errors.specialRequests)} {...register('specialRequests', { maxLength: { value: 1000, message: 'Use 1000 characters or fewer' } })} />
       </Field>
     </div>
@@ -243,6 +248,7 @@ function StepReview({ values, tour, schedule, register, errors, goTo }) {
           <Row label="Name">{values.contact.name}</Row>
           <Row label="Email">{values.contact.email}</Row>
           <Row label="Mobile">{values.contact.phone}</Row>
+          <Row label="Meeting place">{values.meetingPlace?.trim() || <span className="font-normal italic text-slate-500">Not given yet: you can add it later</span>}</Row>
           {values.specialRequests?.trim() && <Row label="Special requests">{values.specialRequests}</Row>}
         </dl>
       </ReviewSection>
@@ -362,6 +368,7 @@ export default function BookingWizardPage() {
       // The lead traveler is the person booking; the API creates them from the contact name.
       contact: { name: v.contact.name.trim(), email: v.contact.email.trim(), phone: v.contact.phone.trim() },
       ...(v.specialRequests?.trim() && { specialRequests: v.specialRequests.trim() }),
+      ...(v.meetingPlace?.trim() && { meetingPlace: v.meetingPlace.trim() }),
     }
     try {
       const res = await api.post('/bookings', body, { headers: { 'Idempotency-Key': idempotencyKey } })
@@ -440,7 +447,7 @@ export default function BookingWizardPage() {
 
             {step === DATE && <StepDate schedules={schedules} errors={errors} selectedId={values.scheduleId} onPick={pickSchedule} />}
             {step === COUNT && <StepCount register={register} errors={errors} min={minTravelers} max={maxTravelers} value={values.numTravelers} setCount={setCount} schedule={schedule} />}
-            {step === CONTACT && <StepContact register={register} errors={errors} numTravelers={values.numTravelers || 1} requirements={requirements} />}
+            {step === CONTACT && <StepContact register={register} errors={errors} numTravelers={values.numTravelers || 1} requirements={requirements} meetingPoint={tour.meetingPoint} />}
             {step === REVIEW && <StepReview values={values} tour={tour} schedule={schedule} register={register} errors={errors} goTo={goTo} />}
 
             <div className="mt-8 flex items-center justify-between gap-3 border-t border-slate-100 pt-6">

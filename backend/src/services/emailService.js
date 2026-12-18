@@ -68,6 +68,7 @@ function bookingSummary(b) {
     ['Tour', esc(b.tourPackage?.title)],
     ['Travel date', `${esc(formatDate(b.travelDate))}${b.schedule?.departureTime ? ` · ${esc(b.schedule.departureTime)}` : ''}`],
     ['Travelers', esc(b.numTravelers)],
+    ...(b.meetingPlace ? [['Meeting place', esc(b.meetingPlace)]] : []),
     ['Total amount', esc(peso(b.totalAmount))],
     ['Status', esc(STATUS_LABEL[b.status] ?? b.status)],
   ];

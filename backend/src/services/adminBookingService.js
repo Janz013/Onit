@@ -81,6 +81,14 @@ async function updateNotes(id, adminNotes, req) {
   return get(id);
 }
 
+async function updateMeetingPlace(id, meetingPlace, req) {
+  const b = await prisma.booking.findUnique({ where: { id }, select: { id: true, referenceNo: true } });
+  if (!b) throw ApiError.notFound('Reservation not found');
+  await prisma.booking.update({ where: { id }, data: { meetingPlace: meetingPlace || null } });
+  await activity.log(req, 'BOOKING_MEETING_PLACE_UPDATED', 'Booking', id, { referenceNo: b.referenceNo });
+  return get(id);
+}
+
 /** Printable reservation slip (PDF). */
 async function printSlip(id, res) {
   const b = await getRaw(id);
@@ -94,6 +102,7 @@ async function printSlip(id, res) {
     ['Destination', b.tourPackage.destination?.name],
     ['Travel date', `${ymdOf(b.travelDate)}${b.schedule.departureTime ? ` at ${b.schedule.departureTime}` : ''}`],
     ['Meeting point', b.tourPackage.meetingPoint],
+    ['Customer meeting place', b.meetingPlace || 'Not given yet'],
     ['Travelers', b.numTravelers],
     ['Price per person', pdf.php(b.unitPrice)],
     ['Total amount', pdf.php(b.totalAmount)],
@@ -126,4 +135,4 @@ async function printSlip(id, res) {
   doc.end();
 }
 
-module.exports = { list, get, getRaw, updateNotes, printSlip, buildWhere };
+module.exports = { list, get, getRaw, updateNotes, updateMeetingPlace, printSlip, buildWhere };

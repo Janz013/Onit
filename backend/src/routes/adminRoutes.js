@@ -122,6 +122,7 @@ r.patch('/bookings/:id/status', validate(v.bookingStatus), async (req, res) => {
   const b = await bookings.changeStatusByStaff(req.data.id, req.data.status, { req, remarks: req.data.remarks });
   ok(res, await adminBookings.get(b.id), { message: `Reservation ${b.status.toLowerCase()}` });
 });
+r.patch('/bookings/:id/meeting-place', validate(v.bookingMeetingPlace), async (req, res) => ok(res, await adminBookings.updateMeetingPlace(req.data.id, req.data.meetingPlace, req)));
 r.patch('/bookings/:id/notes', validate(v.bookingNotes), async (req, res) => ok(res, await adminBookings.updateNotes(req.data.id, req.data.adminNotes, req)));
 r.get('/bookings/:id/print', validate(v.id), async (req, res) => adminBookings.printSlip(req.data.id, res));
 

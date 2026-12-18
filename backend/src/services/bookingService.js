@@ -69,7 +69,7 @@ async function replayIdempotent(existing, { contactEmail }) {
  * Reserve seats and create one booking inside the caller's transaction (used for a single
  * reservation and for each tour of a trip). Throws if the schedule cannot take the travelers.
  */
-async function createInTx(tx, { scheduleId, numTravelers, travelers, contact, specialRequests, guestTokenHash, idempotencyKey = null, tripId = null }) {
+async function createInTx(tx, { scheduleId, numTravelers, travelers, contact, specialRequests, meetingPlace = null, guestTokenHash, idempotencyKey = null, tripId = null }) {
   const schedule = await tx.tourSchedule.findUnique({
     where: { id: scheduleId },
     include: { tourPackage: { include: { destination: true, category: true } } },
@@ -116,6 +116,7 @@ async function createInTx(tx, { scheduleId, numTravelers, travelers, contact, sp
       contactEmail: contact.email,
       contactPhone: contact.phone,
       specialRequests: specialRequests || null,
+      meetingPlace: meetingPlace || null,
       guestAccessTokenHash: guestTokenHash,
       idempotencyKey,
       tripId,
@@ -138,7 +139,7 @@ async function createInTx(tx, { scheduleId, numTravelers, travelers, contact, sp
 
 async function insertBooking({ input, contact, idempotencyKey, guestTokenHash }) {
   return prisma.$transaction((tx) =>
-    createInTx(tx, { scheduleId: input.scheduleId, numTravelers: input.numTravelers, travelers: input.travelers, contact, specialRequests: input.specialRequests, guestTokenHash, idempotencyKey })
+    createInTx(tx, { scheduleId: input.scheduleId, numTravelers: input.numTravelers, travelers: input.travelers, contact, specialRequests: input.specialRequests, meetingPlace: input.meetingPlace, guestTokenHash, idempotencyKey })
   );
 }
 
@@ -280,6 +281,23 @@ async function cancelByGuest(referenceNo, token, reason) {
   return cancelByOwner(b, { reason, actorId: null, by: 'guest' });
 }
 
+/** Meeting place can be changed by the customer while the reservation is active and the tour is still ahead. */
+async function setMeetingPlaceByGuest(referenceNo, token, meetingPlace) {
+  const b = await getByGuestToken(referenceNo, token);
+  if (!ACTIVE_STATUSES.includes(b.status)) throw ApiError.conflict(`This reservation is already ${b.status.toLowerCase()}`);
+  if (b.travelDate <= today()) throw ApiError.conflict('The meeting place can no longer be changed online. Please contact us.');
+  const value = meetingPlace || null;
+  if ((b.meetingPlace ?? null) === value) return b;
+  const booking = await prisma.booking.update({ where: { id: b.id }, data: { meetingPlace: value }, include: OWNER_INCLUDE });
+  notify.notifyStaff({
+    type: 'BOOKING',
+    title: 'Meeting place updated',
+    message: `${booking.referenceNo}: ${value ? `meet at ${value}` : 'meeting place removed'}`,
+    link: `/admin/reservations/${booking.id}`,
+  });
+  return booking;
+}
+
 /**
  * "Find my reservation". Never reveals whether the booking exists: the caller always gets the
  * same message. If ref + email match, a fresh private link is emailed (old links stop working).
@@ -302,6 +320,7 @@ module.exports = {
   assertCustomerCanCancel,
   getByGuestToken,
   cancelByGuest,
+  setMeetingPlaceByGuest,
   requestGuestLink,
   afterStatusChange,
   OWNER_INCLUDE,

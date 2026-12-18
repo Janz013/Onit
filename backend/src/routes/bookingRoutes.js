@@ -19,5 +19,6 @@ r.get('/trips/:referenceNo', trackLimiter, validate(v.tripGet), ctrl.tripGet);
 r.post('/track/lookup', lookupLimiter, validate(v.lookup), ctrl.lookup);
 r.get('/track/:referenceNo', trackLimiter, validate(v.trackGet), ctrl.trackGet);
 r.post('/track/:referenceNo/cancel', trackLimiter, validate(v.trackCancel), ctrl.trackCancel);
+r.patch('/track/:referenceNo/meeting-place', trackLimiter, validate(v.trackMeetingPlace), ctrl.trackMeetingPlace);
 
 module.exports = r;

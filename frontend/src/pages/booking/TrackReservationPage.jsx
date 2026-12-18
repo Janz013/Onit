@@ -11,6 +11,8 @@ import StatusBadge from '../../components/booking/StatusBadge'
 import PaymentInstructions from '../../components/booking/PaymentInstructions'
 import CancellationPolicy from '../../components/booking/CancellationPolicy'
 import LookupForm from '../../components/booking/LookupForm'
+import MeetingPlace from '../../components/booking/MeetingPlace'
+import { todayYmd } from '../../lib/dates'
 import usePageTitle from '../../hooks/usePageTitle'
 import { formatDate, formatLongDate, formatTime, peso } from '../../lib/format'
 import { applyServerErrors } from '../../lib/formErrors'
@@ -319,6 +321,18 @@ export default function TrackReservationPage() {
                   <Users size={16} className="text-sea-600" aria-hidden /> {b.numTravelers} traveler{b.numTravelers === 1 ? '' : 's'}
                 </li>
               </ul>
+              <div className="mt-3">
+                <MeetingPlace
+                  key={b.meetingPlace ?? ''}
+                  value={b.meetingPlace}
+                  editable={['PENDING', 'CONFIRMED'].includes(b.status) && b.travelDate > todayYmd()}
+                  tourMeetingPoint={b.tourPackage?.meetingPoint}
+                  onSave={async (meetingPlace) => {
+                    const res = await api.patch(`/bookings/track/${encodeURIComponent(b.referenceNo)}/meeting-place`, { meetingPlace }, { headers: { 'X-Booking-Token': token } })
+                    onChanged(res.data.data, 'Meeting place saved. We will let our team know.')
+                  }}
+                />
+              </div>
               {(b.travelers?.length ?? 0) < b.numTravelers ? (
                 // New reservations only record the lead traveler.
                 <p className="mt-5 text-sm">

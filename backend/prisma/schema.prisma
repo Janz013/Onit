@@ -353,6 +353,8 @@ model Booking {
   contactEmail         String        @map("contact_email") @db.VarChar(191)
   contactPhone         String        @map("contact_phone") @db.VarChar(30)
   specialRequests      String?       @map("special_requests") @db.Text
+  /// Where the customer wants to be picked up or met (hotel, address). They can change it later.
+  meetingPlace         String?       @map("meeting_place") @db.VarChar(255)
   /// Internal staff notes: never returned to customers or guests.
   adminNotes           String?       @map("admin_notes") @db.Text
   /// SHA-256 of the guest tracking token (guest bookings only). The raw token is only ever emailed.

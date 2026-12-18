@@ -41,7 +41,7 @@ function useFreshTours(items) {
   return { tours: state.slugs === slugs ? state.tours : {}, refresh: () => setVersion((v) => v + 1) }
 }
 
-function TripItem({ item, live, problem, error }) {
+function TripItem({ item, live, problem, error, meetingPoint }) {
   const price = live?.price ?? item.price
   const max = Math.max(item.minTravelers, Math.min(item.maxTravelers, live?.availableSlots ?? item.maxTravelers))
   const set = (n) => updateTripItem(item.scheduleId, { numTravelers: Math.min(max, Math.max(item.minTravelers, n)) })
@@ -64,6 +64,23 @@ function TripItem({ item, live, problem, error }) {
             <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden /> {message}
           </p>
         )}
+        <div className="mt-3">
+          <label htmlFor={`mp-${item.scheduleId}`} className="mb-1 block text-xs font-medium text-slate-600">
+            Meeting place <span className="font-normal text-slate-400">(optional)</span>
+          </label>
+          <input
+            id={`mp-${item.scheduleId}`}
+            maxLength={255}
+            value={item.meetingPlace ?? ''}
+            onChange={(e) => updateTripItem(item.scheduleId, { meetingPlace: e.target.value })}
+            placeholder="Hotel name and address, or where we should meet you"
+            aria-describedby={`mp-${item.scheduleId}-hint`}
+            className={inputCls(false)}
+          />
+          <p id={`mp-${item.scheduleId}-hint`} className="mt-1 text-xs text-slate-500">
+            {meetingPoint ? `For this tour: ${meetingPoint}. ` : ''}You can also add it later.
+          </p>
+        </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2" role="group" aria-label={`Travelers for ${item.title}`}>
             <button type="button" onClick={() => set(item.numTravelers - 1)} disabled={item.numTravelers <= item.minTravelers} className="rounded-lg border border-slate-200 p-1.5 text-brand-700 disabled:opacity-40" aria-label="One traveler fewer">
@@ -101,7 +118,7 @@ export default function TripPage() {
 
   // One key per version of the trip: re-sending the same trip (lost response) is safe,
   // but a changed trip is a new request.
-  const sig = JSON.stringify(items.map((i) => [i.scheduleId, i.numTravelers]))
+  const sig = JSON.stringify(items.map((i) => [i.scheduleId, i.numTravelers, (i.meetingPlace ?? '').trim()]))
   const [idem, setIdem] = useState(() => ({ sig, key: newIdempotencyKey() }))
   if (idem.sig !== sig) setIdem({ sig, key: newIdempotencyKey() })
 
@@ -128,7 +145,7 @@ export default function TripPage() {
       return
     }
     const body = {
-      items: items.map((i) => ({ scheduleId: i.scheduleId, numTravelers: i.numTravelers })),
+      items: items.map((i) => ({ scheduleId: i.scheduleId, numTravelers: i.numTravelers, ...(i.meetingPlace?.trim() && { meetingPlace: i.meetingPlace.trim() }) })),
       contact: { name: v.contact.name.trim(), email: v.contact.email.trim(), phone: v.contact.phone.trim() },
       ...(v.specialRequests.trim() && { specialRequests: v.specialRequests.trim() }),
     }
@@ -185,7 +202,7 @@ export default function TripPage() {
             </h2>
             <ul className="space-y-3">
               {items.map((i) => (
-                <TripItem key={i.scheduleId} item={i} live={liveOf(i)} problem={problemOf(i)} error={itemErrors[i.scheduleId]} />
+                <TripItem key={i.scheduleId} item={i} live={liveOf(i)} problem={problemOf(i)} error={itemErrors[i.scheduleId]} meetingPoint={tours[i.slug]?.meetingPoint} />
               ))}
             </ul>
             <Link to="/tours" className="mt-3 inline-block text-sm font-semibold text-sea-700 hover:underline">
@@ -210,7 +227,7 @@ export default function TripPage() {
                   <input id="trip-phone" type="tel" autoComplete="tel" className={inputCls(errors.contact?.phone)} aria-invalid={errors.contact?.phone ? true : undefined} {...register('contact.phone', { required: 'Please enter your mobile number', pattern: PHONE_PATTERN })} />
                 </Field>
               </div>
-              <Field label="Special requests" htmlFor="trip-requests" optional error={errors.specialRequests?.message} hint="Hotel for pick-up, dietary needs, mobility assistance…">
+              <Field label="Special requests" htmlFor="trip-requests" optional error={errors.specialRequests?.message} hint="Dietary needs, mobility assistance…">
                 <textarea id="trip-requests" rows={3} className={inputCls(errors.specialRequests)} {...register('specialRequests', { maxLength: { value: 1000, message: 'Use 1000 characters or fewer' } })} />
               </Field>
             </div>
