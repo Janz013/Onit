@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Navbar from './Navbar'
-import { renderAt, Route } from '../../test/renderWithRouter'
+import { fakeAuth, renderAt, Route } from '../../test/renderWithRouter'
+import { adminUser } from '../../test/fixtures'
 
 describe('Navbar', () => {
   it('opens and closes the mobile menu, and closes it after navigating', async () => {
@@ -65,12 +66,22 @@ describe('Navbar over a photo banner', () => {
     window.scrollY = 200
     await act(async () => window.dispatchEvent(new Event('scroll')))
     expect(header.className).toContain('bg-white/95')
-    expect(screen.getByRole('img', { name: 'On-It Palawan Travel and Tours' })).toHaveAttribute('src', '/brand/logo-wide.jpg')
+    expect(screen.getByRole('img', { name: 'On-It Palawan Travel and Tours' })).toHaveAttribute('src', '/brand/logo-wide-clear.png')
     window.scrollY = 0
   })
 
   it('stays solid white on pages without a photo banner', () => {
     const { container } = renderAt('/bookings/track', <Route path="*" element={<Navbar />} />)
     expect(container.querySelector('header').className).toContain('bg-white/95')
+  })
+})
+
+describe('Staff account button on the see-through bar', () => {
+  it('is white over the photo and navy on the white bar', () => {
+    const { unmount } = renderAt('/', <Route path="*" element={<Navbar photoTop />} />, { auth: fakeAuth(adminUser) })
+    expect(screen.getByRole('button', { name: /On-It/ }).className).toContain('text-white')
+    unmount()
+    renderAt('/bookings/track', <Route path="*" element={<Navbar />} />, { auth: fakeAuth(adminUser) })
+    expect(screen.getByRole('button', { name: /On-It/ }).className).toContain('text-brand-700')
   })
 })

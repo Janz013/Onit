@@ -118,7 +118,7 @@ function StepDate({ schedules, errors, selectedId, onPick }) {
         </div>
       )}
       {errors.scheduleId && (
-        <p className="mt-3 text-sm text-accent-700" role="alert">
+        <p className="mt-3 text-sm text-rose-700" role="alert">
           {errors.scheduleId.message}
         </p>
       )}
@@ -257,7 +257,7 @@ function StepReview({ values, tour, schedule, register, errors, goTo }) {
           <ConsentText lead="I have checked the details above and" />
         </label>
         {errors.agree && (
-          <p className="mt-1 text-sm text-accent-700" role="alert">
+          <p className="mt-1 text-sm text-rose-700" role="alert">
             {errors.agree.message}
           </p>
         )}

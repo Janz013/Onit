@@ -114,7 +114,7 @@ export default function CategoriesPage() {
                   </Btn>
                   {c.packageCount === 0 && (
                     <Btn variant="ghost" size="sm" onClick={() => remove(c)} aria-label={`Delete ${c.name}`}>
-                      <Trash2 size={14} className="text-accent-700" aria-hidden />
+                      <Trash2 size={14} className="text-rose-700" aria-hidden />
                     </Btn>
                   )}
                 </td>

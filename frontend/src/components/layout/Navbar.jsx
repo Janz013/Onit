@@ -67,7 +67,8 @@ export default function Navbar({ photoTop = false }) {
       </a>
       <Container className="flex h-16 items-center justify-between gap-4 lg:h-20">
         <Link to="/" className="flex shrink-0 items-center" aria-label="On-It Palawan home">
-          <img src={clear ? '/brand/logo-wide-light.png' : '/brand/logo-wide.jpg'} alt="On-It Palawan Travel and Tours" className="h-10 w-auto lg:h-14" />
+          {/* Transparent-background logos (no white box): white lettering over the photo, navy on the white bar */}
+          <img src={clear ? '/brand/logo-wide-light.png' : '/brand/logo-wide-clear.png'} alt="On-It Palawan Travel and Tours" className="h-10 w-auto lg:h-14" />
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
@@ -89,7 +90,7 @@ export default function Navbar({ photoTop = false }) {
             Track booking
           </Link>
           {/* Travelers never log in; this menu only appears for staff browsing the site. */}
-          {user && <UserMenu />}
+          {user && <UserMenu clear={clear} />}
           <Link to="/tours" className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-semibold text-white hover:bg-accent-700">
             Book a tour
           </Link>
@@ -135,7 +136,7 @@ export default function Navbar({ photoTop = false }) {
                     </span>
                   </NavLink>
                 ))}
-                <button type="button" onClick={onLogout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-accent-700">
+                <button type="button" onClick={onLogout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-rose-700">
                   <LogOut size={16} aria-hidden /> Log out
                 </button>
               </div>

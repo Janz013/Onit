@@ -131,14 +131,21 @@ async function listDestinations(q) {
   const [rows, total] = await Promise.all([
     prisma.destination.findMany({
       where,
-      include: { _count: { select: { packages: { where: { status: 'ACTIVE', category: { status: 'ACTIVE' } } } } } },
+      include: {
+        _count: { select: { packages: { where: { status: 'ACTIVE', category: { status: 'ACTIVE' } } } } },
+        // A few extra photos, so the destination cards can slowly cycle through them after the cover.
+        images: { orderBy: { sortOrder: 'asc' }, take: 5 },
+        // ...and photos from its own tours, which are of the same place.
+        packages: { where: visiblePackage(), orderBy: TOUR_SORTS.featured, take: 3, select: { coverImageUrl: true, images: { orderBy: { sortOrder: 'asc' }, take: 2, select: { url: true } } } },
+      },
       orderBy: [{ isFeatured: 'desc' }, { name: 'asc' }],
       skip: pg.skip,
       take: pg.take,
     }),
     prisma.destination.count({ where }),
   ]);
-  return { items: rows.map((d) => s.destination(d)), meta: pageMeta(pg, total) };
+  const tourPhotos = (d) => d.packages.flatMap((p) => [p.coverImageUrl, ...p.images.map((im) => im.url)]).filter(Boolean).slice(0, 6);
+  return { items: rows.map((d) => ({ ...s.destination(d), tourPhotos: tourPhotos(d) })), meta: pageMeta(pg, total) };
 }
 
 async function getDestination(slug) {

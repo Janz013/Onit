@@ -261,7 +261,7 @@ export default function TourDetailPage() {
                       <ul className="space-y-2">
                         {tour.exclusions.map((i) => (
                           <li key={i} className="flex items-start gap-2 text-slate-600">
-                            <XIcon size={18} className="mt-0.5 shrink-0 text-accent-600" aria-hidden /> {i}
+                            <XIcon size={18} className="mt-0.5 shrink-0 text-rose-600" aria-hidden /> {i}
                           </li>
                         ))}
                       </ul>
@@ -340,8 +340,8 @@ export default function TourDetailPage() {
                 </p>
               )}
               {policy && (
-                <div className="rounded-xl bg-accent-50 p-4">
-                  <p className="flex items-start gap-2 font-semibold text-accent-800">
+                <div className="rounded-xl bg-rose-50 p-4">
+                  <p className="flex items-start gap-2 font-semibold text-rose-800">
                     <ShieldAlert size={18} className="mt-0.5 shrink-0" aria-hidden /> {policy.summary}
                   </p>
                   {policy.refundableCases?.length > 0 && (

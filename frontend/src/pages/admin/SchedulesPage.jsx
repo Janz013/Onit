@@ -228,7 +228,7 @@ function CancelForm({ schedule, onClose, onSaved }) {
       <form id="cancel-form" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
         <FormAlert>{formState.errors.root?.message}</FormAlert>
         {schedule.reservedSlots > 0 ? (
-          <p className="rounded-lg bg-accent-50 p-3 text-sm text-accent-900 ring-1 ring-accent-200">
+          <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-900 ring-1 ring-rose-200">
             <strong>{schedule.reservedSlots} seat(s) are reserved.</strong> Every pending and confirmed reservation on this departure will be cancelled and the travelers emailed. Record any refunds afterwards.
           </p>
         ) : (
@@ -268,7 +268,7 @@ function RowMenu({ s, onEdit, onCancel, onComplete, onDelete }) {
                   setOpen(false)
                   fn(s)
                 }}
-                className={`block w-full px-4 py-2 text-left hover:bg-slate-50 ${label.startsWith('Cancel') || label === 'Delete' ? 'text-accent-700' : 'text-slate-700'}`}
+                className={`block w-full px-4 py-2 text-left hover:bg-slate-50 ${label.startsWith('Cancel') || label === 'Delete' ? 'text-rose-700' : 'text-slate-700'}`}
               >
                 {label}
               </button>
@@ -365,10 +365,10 @@ export default function SchedulesPage() {
                     <Link to={`/admin/reservations?scheduleId=${s.id}`} className="group block w-36" title="See reservations">
                       <span className="flex justify-between text-xs tabular-nums text-slate-600 group-hover:text-sea-700">
                         <span>{s.reservedSlots} reserved</span>
-                        {s.overCapacityBy > 0 ? <span className="font-semibold text-accent-700">{s.overCapacityBy} over: transfer</span> : <span>{s.availableSlots} left</span>}
+                        {s.overCapacityBy > 0 ? <span className="font-semibold text-rose-700">{s.overCapacityBy} over: transfer</span> : <span>{s.availableSlots} left</span>}
                       </span>
                       <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden>
-                        <span className={`block h-full rounded-full ${s.isFull ? 'bg-accent-500' : 'bg-sea-500'}`} style={{ width: `${pct}%` }} />
+                        <span className={`block h-full rounded-full ${s.isFull ? 'bg-rose-500' : 'bg-sea-500'}`} style={{ width: `${pct}%` }} />
                       </span>
                     </Link>
                   </td>
