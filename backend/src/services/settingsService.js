@@ -10,7 +10,7 @@ const EDITABLE = {
   social: ['facebook', 'instagram', 'tiktok', 'youtube', 'messenger', 'whatsapp', 'viber'],
   branding: ['logoUrl', 'logoSquareUrl', 'colors'],
   about: ['background', 'history', 'mission', 'vision', 'services', 'whyChooseUs', 'imageUrl'],
-  homepage: ['heroTitle', 'heroSubtitle', 'heroImages', 'aboutTeaser'],
+  homepage: ['heroTitle', 'heroSubtitle', 'heroImages', 'heroBackgrounds', 'aboutTeaser'],
   cancellation_policy: ['refundable', 'summary', 'refundableCases', 'notes'],
   payment_instructions: ['intro', 'options'],
   booking: ['allowPartialPayments', 'refundsHandledBy', 'pendingHoldsSeats', 'onlinePayments'],
@@ -74,6 +74,17 @@ function checkExchangeRates(rates) {
   });
 }
 
+/** Home page background slideshow: up to 8 uploaded photo links (https, or this site's own /api/uploads/). */
+const MAX_HERO_BACKGROUNDS = 8;
+function checkHeroBackgrounds(list) {
+  if (!Array.isArray(list) || list.length > MAX_HERO_BACKGROUNDS) throw ApiError.unprocessable(`Add up to ${MAX_HERO_BACKGROUNDS} photos`, [{ field: 'heroBackgrounds', message: `Up to ${MAX_HERO_BACKGROUNDS} photos` }]);
+  list.forEach((u, i) => {
+    if (typeof u !== 'string' || u.length > 500 || !(/^https:\/\/\S+$/.test(u) || /^\/api\/uploads\/\S+$/.test(u))) {
+      throw ApiError.unprocessable('Invalid photo link', [{ field: `heroBackgrounds[${i}]`, message: 'Upload the photo again' }]);
+    }
+  });
+}
+
 /** Merge-update one key. Unknown fields are rejected so typos don't silently vanish. */
 async function update(key, value, req) {
   const allowed = EDITABLE[key];
@@ -83,6 +94,7 @@ async function update(key, value, req) {
   if (unknown.length) throw ApiError.unprocessable(`Unknown field(s): ${unknown.join(', ')}`);
   if (key === 'booking' && value.onlinePayments === true) throw ApiError.unprocessable('Online payments are not supported on this website');
   if (key === 'payment_instructions' && value.options !== undefined) checkPaymentOptions(value.options);
+  if (key === 'homepage' && value.heroBackgrounds !== undefined) checkHeroBackgrounds(value.heroBackgrounds);
   if (key === 'company' && value.exchangeRates !== undefined) {
     checkExchangeRates(value.exchangeRates);
     value = { ...value, exchangeRates: value.exchangeRates.map((r) => ({ code: r.code, rate: Number(r.rate) })) };

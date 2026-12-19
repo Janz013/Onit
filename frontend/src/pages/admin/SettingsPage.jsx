@@ -16,6 +16,7 @@ import { isWiseLink } from '../../lib/wiseLink'
 import { EMAIL_RULES, PHONE_PATTERN } from '../../lib/formErrors'
 import Select from '../../components/ui/Select'
 import StoragePanel from '../../components/admin/StoragePanel'
+import HeroPhotosPanel from '../../components/admin/HeroPhotosPanel'
 import { CURRENCIES, approxPrices } from '../../lib/currency'
 import { DEFAULT_RETENTION_YEARS, defaultPrivacyPolicy, defaultTerms } from '../../lib/legal'
 
@@ -472,6 +473,7 @@ export default function SettingsPage() {
             <SectionForm key={tab} sectionKey={tab} value={data[tab]?.value} onSaved={onSaved} />
           )}
           {tab === 'company' && <ExchangeRatesForm key="fx" value={data.company?.value} onSaved={onSaved} />}
+          {tab === 'homepage' && <HeroPhotosPanel key="hero-photos" value={data.homepage?.value} onSaved={onSaved} />}
         </div>
       )}
     </>

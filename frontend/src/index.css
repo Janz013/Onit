@@ -132,12 +132,33 @@
   100% { transform: translate(-4vw, 8vh) scale(0.95); }
 }
 
+/* Home hero photo slideshow (HeroBackdrop): the shown photo fades in and slowly zooms; the one leaving
+ * fades out first and only then snaps back to its start size, so the reset is never seen. */
+.hero-slide {
+  opacity: 0;
+  transform: scale(1.02);
+  transform-origin: 30% 40%;
+  transition: opacity 1.6s ease-in-out, transform 0s linear 1.6s;
+  will-change: opacity, transform;
+}
+.hero-slide-alt { transform-origin: 70% 60%; }
+.hero-slide.is-active {
+  opacity: 1;
+  transform: scale(1.14);
+  transition: opacity 1.6s ease-in-out, transform 9s linear;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scenery *,
   .ambient-blob {
     animation: none !important;
   }
   .sc-sparkle { opacity: 0.5; }
+  .hero-slide,
+  .hero-slide.is-active {
+    transform: none;
+    transition: none;
+  }
 }
 
 @keyframes popIn {

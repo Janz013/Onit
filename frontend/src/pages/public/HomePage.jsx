@@ -2,7 +2,7 @@ import { ArrowRight, BadgeCheck, CalendarCheck, ClipboardList, Search, Wallet, S
 import Container from '../../components/ui/Container'
 import SectionHeading from '../../components/ui/SectionHeading'
 import Button from '../../components/ui/Button'
-import HeroScenery, { HeroSky } from '../../components/ui/HeroScenery'
+import HeroBackdrop from '../../components/home/HeroBackdrop'
 import HeroPhotoStack from '../../components/home/HeroPhotoStack'
 import { CardSkeletons, ErrorState } from '../../components/ui/States'
 import TourCard from '../../components/catalogue/TourCard'
@@ -24,6 +24,8 @@ export default function HomePage() {
   const about = data?.settings?.about
   const why = about?.whyChooseUs?.length ? about.whyChooseUs : []
   const tours = data?.featuredTours?.length ? data.featuredTours : data?.popularTours
+  // Background slideshow: photos staff uploaded in Settings → Home page, else the built-in Palawan photos.
+  const backdrop = loading && !data ? null : (data?.settings?.homepage?.heroBackgrounds ?? []).map((h) => (typeof h === 'string' ? h : h?.url))
   const heroPhotos = [
     ...(data?.settings?.homepage?.heroImages ?? []).map((h) => (typeof h === 'string' ? h : h?.url)),
     ...(data?.featuredTours ?? []).map((t) => t.coverImageUrl),
@@ -35,9 +37,10 @@ export default function HomePage() {
     <>
       {/* Hero */}
       <section className="relative overflow-hidden bg-brand-900">
-        <HeroScenery className="absolute inset-0 h-full w-full" />
-        <div className="absolute inset-0 bg-gradient-to-r from-brand-950/85 via-brand-900/65 to-brand-900/40 sm:via-brand-900/55 sm:to-transparent" />
-        <HeroSky className="absolute inset-x-0 top-0 aspect-[16/3] w-full" />
+        <HeroBackdrop photos={backdrop} className="absolute inset-0" />
+        {/* Shade the photos so the white text stays readable on any picture */}
+        <div className="absolute inset-0 bg-gradient-to-r from-brand-950/85 via-brand-950/55 to-brand-950/20" />
+        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-brand-950/40 to-transparent" />
         <Container className="relative flex items-center justify-between gap-10 py-20 sm:py-28 lg:py-36">
           <div className="max-w-2xl">
             <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm font-medium text-sea-200 ring-1 ring-white/20">
