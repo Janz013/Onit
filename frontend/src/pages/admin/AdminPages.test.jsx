@@ -119,7 +119,7 @@ describe('SchedulesPage', () => {
   it('opens on the availability calendar; the departure list is a tab', async () => {
     open('/admin/schedules')
     expect(await screen.findByRole('tab', { name: /Calendar/, selected: true })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Mark available/, hidden: true })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Next month' })).toBeInTheDocument()
     expect(api.get).not.toHaveBeenCalledWith('/admin/schedules', expect.anything())
   })
 

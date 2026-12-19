@@ -343,7 +343,7 @@ export default function SchedulesPage() {
         ))}
       </div>
       {!listView ? (
-        <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="max-w-5xl overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <AvailabilityCalendar tours={tours} />
         </div>
       ) : (
