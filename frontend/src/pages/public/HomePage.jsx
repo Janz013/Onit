@@ -41,7 +41,7 @@ export default function HomePage() {
         {/* Shade the photos so the white text stays readable on any picture */}
         <div className="absolute inset-0 bg-gradient-to-r from-brand-950/85 via-brand-950/55 to-brand-950/20" />
         <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-brand-950/40 to-transparent" />
-        <Container className="relative flex items-center justify-between gap-10 py-20 sm:py-28 lg:py-36">
+        <Container className="relative flex items-center justify-between gap-10 pb-20 pt-[calc(5rem+var(--bar,0px))] sm:pb-28 sm:pt-[calc(7rem+var(--bar,0px))] lg:pb-36 lg:pt-[calc(9rem+var(--bar,0px))]">
           <div className="max-w-2xl">
             <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm font-medium text-sea-200 ring-1 ring-white/20">
               <BadgeCheck size={16} aria-hidden /> Puerto Princesa, Palawan

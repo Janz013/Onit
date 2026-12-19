@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Navbar from './Navbar'
 import { renderAt, Route } from '../../test/renderWithRouter'
@@ -52,5 +52,25 @@ describe('Navbar and accounts', () => {
     expect(menu).toHaveTextContent('Profile & security')
     await user.click(screen.getByRole('menuitem', { name: /log out/i }))
     expect(auth.logout).toHaveBeenCalled()
+  })
+})
+
+describe('Navbar over a photo banner', () => {
+  it('is see-through with the white logo at the top, and solid white once scrolled', async () => {
+    const { container } = renderAt('/', <Route path="*" element={<Navbar photoTop />} />)
+    const header = container.querySelector('header')
+    expect(header.className).toContain('to-transparent')
+    expect(screen.getByRole('img', { name: 'On-It Palawan Travel and Tours' })).toHaveAttribute('src', '/brand/logo-wide-light.png')
+
+    window.scrollY = 200
+    await act(async () => window.dispatchEvent(new Event('scroll')))
+    expect(header.className).toContain('bg-white/95')
+    expect(screen.getByRole('img', { name: 'On-It Palawan Travel and Tours' })).toHaveAttribute('src', '/brand/logo-wide.jpg')
+    window.scrollY = 0
+  })
+
+  it('stays solid white on pages without a photo banner', () => {
+    const { container } = renderAt('/bookings/track', <Route path="*" element={<Navbar />} />)
+    expect(container.querySelector('header').className).toContain('bg-white/95')
   })
 })
