@@ -31,7 +31,7 @@ function Gallery({ tour }) {
   const current = images[active]
   return (
     <div>
-      <div className="aspect-[16/9] overflow-hidden rounded-2xl bg-slate-200">
+      <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-slate-200 sm:aspect-[16/9] lg:aspect-[2/1]">
         <Photo src={current?.url} alt={current?.altText || tour.title} width={1400} variant={tour.id} className="h-full w-full" />
       </div>
       {images.length > 1 && (
@@ -69,22 +69,22 @@ export function BookingCard({ tour }) {
   }
 
   return (
-    <div className="rounded-2xl bg-white p-6 shadow-lg ring-1 ring-slate-200">
-      <p className="text-sm text-slate-500">Price per person</p>
-      <p className="font-display text-3xl font-bold text-brand-700">{peso(selected?.price ?? tour.price)}</p>
+    <div className="rounded-2xl bg-white p-5 shadow-lg ring-1 ring-slate-200">
+      <p className="text-sm text-slate-600">Price per person</p>
+      <p className="font-display text-2xl font-bold text-brand-700">{peso(selected?.price ?? tour.price)}</p>
       {approxPrices(selected?.price ?? tour.price, settings?.company?.exchangeRates).length > 0 && (
         <p className="mt-0.5 text-xs text-slate-500">
           About {approxPrices(selected?.price ?? tour.price, settings.company.exchangeRates).map((p) => p.label).join(' · ')} <span className="text-slate-400">(estimate; you pay in pesos)</span>
         </p>
       )}
       {tour.rating?.count > 0 && (
-        <a href="#reviews" className="mt-2 inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-brand-700">
+        <a href="#reviews" className="mt-1 inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-brand-700">
           <StarRating value={tour.rating.average} count={tour.rating.count} />
         </a>
       )}
 
-      <div className="mt-5">
-        <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-brand-700">
+      <div className="mt-4">
+        <p className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-brand-700">
           <CalendarDays size={16} aria-hidden /> Choose a departure
         </p>
         {schedules.length === 0 ? (
@@ -120,35 +120,37 @@ export function BookingCard({ tour }) {
       </div>
 
       {selected && (
-        <p className="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-800">
+        <p className="mt-2 text-sm font-semibold text-brand-800">
           {formatLongDate(selected.departureDate)}
           {selected.departureTime && ` · Pick-up from ${formatTime(selected.departureTime)}`}
         </p>
       )}
 
-      <button
-        type="button"
-        disabled={!selected}
-        onClick={() => navigate(`/book/${tour.slug}?schedule=${selected.id}`)}
-        className="mt-5 w-full rounded-lg bg-accent-600 py-3 font-semibold text-white transition hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        Reserve now
-      </button>
-      {inTrip ? (
-        <Link to="/trip" className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-sea-300 bg-sea-50 py-2.5 text-sm font-semibold text-sea-800 hover:bg-sea-100">
-          <Check size={16} aria-hidden /> In your trip · View my trip ({trip.length})
-        </Link>
-      ) : (
+      <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           type="button"
-          disabled={!selected || tripFull}
-          onClick={addSelected}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={!selected}
+          onClick={() => navigate(`/book/${tour.slug}?schedule=${selected.id}`)}
+          className="rounded-lg bg-accent-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <ListPlus size={16} aria-hidden /> Add to my trip
+          Reserve now
         </button>
-      )}
-      <ul className="mt-4 space-y-1.5 border-t border-slate-100 pt-4 text-sm text-slate-600">
+        {inTrip ? (
+          <Link to="/trip" className="flex items-center justify-center gap-1.5 rounded-lg border border-sea-300 bg-sea-50 px-3 py-2.5 text-sm font-semibold text-sea-800 hover:bg-sea-100" aria-label={`In your trip · View my trip (${trip.length})`}>
+            <Check size={16} aria-hidden /> View trip ({trip.length})
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled={!selected || tripFull}
+            onClick={addSelected}
+            className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <ListPlus size={16} aria-hidden /> Add to my trip
+          </button>
+        )}
+      </div>
+      <ul className="mt-4 space-y-1 border-t border-slate-100 pt-3 text-[13px] text-slate-600">
         <li className="flex items-start gap-2">
           <ShieldCheck size={16} className="mt-0.5 shrink-0 text-sea-600" aria-hidden /> Nothing to pay now: you pay after we confirm
         </li>
@@ -161,7 +163,7 @@ export function BookingCard({ tour }) {
           <Check size={16} className="mt-0.5 shrink-0 text-sea-600" aria-hidden /> Hotel pick-up: tell us where to meet you
         </li>
       </ul>
-      <p className="mt-3 text-center text-xs text-slate-500">{tripFull ? `Your trip already has ${MAX_TRIP_TOURS} tours.` : 'Planning more than one tour? Add each to your trip and reserve them together.'}</p>
+      <p className="mt-2 text-center text-xs text-slate-600">{tripFull ? `Your trip already has ${MAX_TRIP_TOURS} tours.` : 'Planning more than one tour? Add each to your trip and reserve them together.'}</p>
     </div>
   )
 }
@@ -195,9 +197,9 @@ export default function TourDetailPage() {
       </Container>
 
       <Container className="mt-4">
-        <div className="mb-6">
+        <div className="mb-5">
           {tour.category && <p className="text-sm font-semibold uppercase tracking-wide text-sea-600">{tour.category.name}</p>}
-          <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{tour.title}</h1>
+          <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl lg:text-[2rem]">{tour.title}</h1>
           <ul className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600">
             {tour.destination && (
               <li className="flex items-center gap-1">
@@ -221,7 +223,7 @@ export default function TourDetailPage() {
           </ul>
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+        <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
           <div className="space-y-6">
             <Gallery tour={tour} />
 
@@ -368,7 +370,7 @@ export default function TourDetailPage() {
           </div>
 
           <aside className="hidden lg:block">
-            <div className="sticky top-28">
+            <div className="sticky top-24">
               <BookingCard tour={tour} />
             </div>
           </aside>
