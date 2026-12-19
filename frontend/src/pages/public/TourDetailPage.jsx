@@ -14,6 +14,7 @@ import { duration, formatDate, formatLongDate, formatTime, lines, peso } from '.
 import useTripCart from '../../hooks/useTripCart'
 import { MAX_TRIP_TOURS, addToTrip, tripItemFrom } from '../../lib/tripCart'
 import { approxPrices } from '../../lib/currency'
+import DepartureCalendar from '../../components/booking/DepartureCalendar'
 
 function Section({ title, children, id }) {
   return (
@@ -59,9 +60,7 @@ export function BookingCard({ tour }) {
   const { settings } = useSettings()
   const schedules = useMemo(() => tour.schedules ?? [], [tour.schedules])
   const [selectedId, setSelectedId] = useState(schedules[0]?.id ?? null)
-  const [showAll, setShowAll] = useState(false)
   const selected = schedules.find((s) => s.id === selectedId)
-  const visible = showAll ? schedules : schedules.slice(0, 8)
   const trip = useTripCart()
   const inTrip = selected && trip.some((i) => i.scheduleId === selected.id)
   const tripFull = trip.length >= MAX_TRIP_TOURS && !inTrip
@@ -91,9 +90,12 @@ export function BookingCard({ tour }) {
         {schedules.length === 0 ? (
           <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No open departure dates right now. Please contact us for upcoming schedules.</p>
         ) : (
-          <>
+          // Tours that run every day have months of dates: show them as a calendar.
+          schedules.length > 8 ? (
+            <DepartureCalendar schedules={schedules} selectedId={selectedId} onSelect={setSelectedId} />
+          ) : (
             <ul className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Departure dates">
-              {visible.map((s) => {
+              {schedules.map((s) => {
                 const isSel = s.id === selectedId
                 return (
                   <li key={s.id}>
@@ -113,12 +115,7 @@ export function BookingCard({ tour }) {
                 )
               })}
             </ul>
-            {schedules.length > 8 && (
-              <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-2 text-sm font-semibold text-sea-700 hover:underline">
-                {showAll ? 'Show fewer dates' : `Show all ${schedules.length} dates`}
-              </button>
-            )}
-          </>
+          )
         )}
       </div>
 

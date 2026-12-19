@@ -18,6 +18,7 @@ import { EMAIL_RULES, PHONE_PATTERN } from '../../lib/formErrors'
 import { clearDraft, loadDraft, newIdempotencyKey, saveDraft } from '../../lib/bookingDraft'
 import { MEETING_PLACE_RULES } from '../../lib/meetingPlace'
 import ConsentText from '../../components/booking/ConsentText'
+import DepartureCalendar from '../../components/booking/DepartureCalendar'
 import { saveToken } from '../../lib/trackingToken'
 
 // Only the lead traveler's details are asked for; the others are just counted.
@@ -81,6 +82,25 @@ function Summary({ tour, schedule, numTravelers }) {
   )
 }
 
+function PickedDate({ schedule }) {
+  if (!schedule)
+    return (
+      <p className="flex items-center gap-2 self-start rounded-xl bg-slate-50 p-4 text-sm text-slate-600 ring-1 ring-slate-200">
+        <CalendarDays size={18} className="shrink-0 text-slate-400" aria-hidden /> Pick a highlighted day in the calendar.
+      </p>
+    )
+  return (
+    <div className="self-start rounded-xl bg-sea-50 p-4 ring-1 ring-sea-200" aria-live="polite">
+      <p className="text-xs font-semibold uppercase tracking-wider text-sea-700">Your departure</p>
+      <p className="mt-1 font-display text-lg font-bold text-brand-800">{formatDate(schedule.departureDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
+      <p className="mt-1 text-sm text-slate-600">
+        {schedule.departureTime ? `Pick-up from ${formatTime(schedule.departureTime)} · ` : ''}
+        {peso(schedule.price)} per person
+      </p>
+    </div>
+  )
+}
+
 function StepDate({ schedules, errors, selectedId, onPick }) {
   return (
     <fieldset>
@@ -93,6 +113,12 @@ function StepDate({ schedules, errors, selectedId, onPick }) {
           </Link>{' '}
           for upcoming schedules.
         </p>
+      ) : schedules.length > 6 ? (
+        // Tours that run every day have months of dates: pick from a calendar.
+        <div className="grid gap-6 sm:grid-cols-[minmax(0,22rem)_1fr]">
+          <DepartureCalendar schedules={schedules} selectedId={selectedId} onSelect={onPick} />
+          <PickedDate schedule={schedules.find((s) => s.id === selectedId)} />
+        </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {schedules.map((s) => {

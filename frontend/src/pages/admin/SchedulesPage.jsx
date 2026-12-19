@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
-import { CalendarPlus, CalendarRange, MoreHorizontal } from 'lucide-react'
+import { CalendarDays, CalendarPlus, CalendarRange, List, MoreHorizontal } from 'lucide-react'
 import api from '../../lib/api'
 import useApi from '../../hooks/useApi'
 import usePageTitle from '../../hooks/usePageTitle'
@@ -19,6 +19,7 @@ import { addDaysYmd, todayYmd } from '../../lib/dates'
 import { applyServerErrors } from '../../lib/formErrors'
 import Select from '../../components/ui/Select'
 import DateInput from '../../components/ui/DateInput'
+import AvailabilityCalendar from '../../components/admin/AvailabilityCalendar'
 
 const STATUSES = ['OPEN', 'CLOSED', 'CANCELLED', 'COMPLETED'].map((v) => ({ value: v, label: titleCase(v) }))
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -283,11 +284,13 @@ function RowMenu({ s, onEdit, onCancel, onComplete, onDelete }) {
 export default function SchedulesPage() {
   usePageTitle('Schedules')
   const { notify } = useToast()
-  const [filters, setFilters] = useUrlFilters(['tourPackageId', 'status', 'from', 'to', 'past'])
+  const [filters, setFilters] = useUrlFilters(['view', 'tourPackageId', 'status', 'from', 'to', 'past', 'all'])
   const { data: tours } = useApi('/admin/tours', { limit: 100, status: 'ACTIVE' })
-  const params = { limit: 31, ...filters, ...(filters.past ? {} : { upcoming: true }) }
+  const listView = filters.view === 'list'
+  const params = { limit: 31, ...filters, ...(filters.past ? {} : { upcoming: true }), ...(filters.all ? { all: true } : {}) }
   delete params.past
-  const { data, meta, loading, error, reload } = useApi('/admin/schedules', params)
+  delete params.view
+  const { data, meta, loading, error, reload } = useApi(listView ? '/admin/schedules' : null, params)
   const [modal, setModal] = useState(null)
   const close = () => setModal(null)
   const saved = (message) => {
@@ -310,7 +313,7 @@ export default function SchedulesPage() {
     <>
       <AdminHeader
         title="Schedules"
-        subtitle="Departure dates travelers can book, with seats and price."
+        subtitle="Tours set to run every day are open automatically. Use the calendar to switch dates off (or back on)."
         actions={
           <>
             <Btn variant="outline" onClick={() => setModal({ type: 'bulk' })} disabled={!tours?.length}>
@@ -322,6 +325,29 @@ export default function SchedulesPage() {
           </>
         }
       />
+      <div className="mb-4 inline-flex rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Schedules view">
+        {[
+          ['', 'Calendar', CalendarDays],
+          ['list', 'Departure list', List],
+        ].map(([v, label, Icon]) => (
+          <button
+            key={label}
+            type="button"
+            role="tab"
+            aria-selected={(filters.view ?? '') === v}
+            onClick={() => setFilters({ view: v })}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition ${(filters.view ?? '') === v ? 'bg-white text-brand-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+          >
+            <Icon size={16} aria-hidden /> {label}
+          </button>
+        ))}
+      </div>
+      {!listView ? (
+        <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <AvailabilityCalendar tours={tours} />
+        </div>
+      ) : (
+      <>
       <Panel padded={false}>
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
           <FilterSelect label="Tour" value={filters.tourPackageId} onChange={(tourPackageId) => setFilters({ tourPackageId })} options={(tours ?? []).map((t) => ({ value: String(t.id), label: t.title }))} />
@@ -337,6 +363,9 @@ export default function SchedulesPage() {
           <label className="flex items-center gap-2 text-sm text-slate-600">
             <input type="checkbox" className="accent-sea-600" checked={Boolean(filters.past)} onChange={(e) => setFilters({ past: e.target.checked ? '1' : '' })} /> Include past dates
           </label>
+          <label className="flex items-center gap-2 text-sm text-slate-600" title="Daily tours have a departure every day; normally only the ones with reservations are listed.">
+            <input type="checkbox" className="accent-sea-600" checked={Boolean(filters.all)} onChange={(e) => setFilters({ all: e.target.checked ? '1' : '' })} /> Show every daily departure
+          </label>
         </div>
         {loading ? (
           <Loading />
@@ -346,7 +375,7 @@ export default function SchedulesPage() {
           <Table
             caption="Departures"
             head={['Date', 'Tour', { label: 'Seats', className: 'text-right' }, 'Filled', { label: 'Price', className: 'text-right' }, 'Status', { label: <span className="sr-only">Actions</span> }]}
-            empty={data?.length === 0 && <p className="p-8 text-center text-sm text-slate-500">No departures match these filters.</p>}
+            empty={data?.length === 0 && <p className="p-8 text-center text-sm text-slate-500">No departures match these filters. Daily departures without reservations are hidden unless you tick “Show every daily departure”.</p>}
           >
             {data?.map((s) => {
               const pct = s.maxCapacity ? Math.round((s.reservedSlots / s.maxCapacity) * 100) : 0
@@ -393,6 +422,8 @@ export default function SchedulesPage() {
       </Panel>
       {meta && <p className="mt-3 text-sm text-slate-500">{meta.total} departure(s)</p>}
       <Pagination page={meta?.page ?? 1} totalPages={meta?.totalPages} onChange={(page) => setFilters({ page })} />
+      </>
+      )}
 
       {modal?.type === 'add' && <ScheduleForm tours={tours} onClose={close} onSaved={saved} />}
       {modal?.type === 'edit' && <ScheduleForm tours={tours ?? []} schedule={modal.schedule} onClose={close} onSaved={saved} />}

@@ -114,9 +114,16 @@ describe('SchedulesPage', () => {
     vi.clearAllMocks()
     mockGet(api, { '/admin/tours': { data: [{ id: 1, title: 'Underground River Tour' }] }, '/admin/schedules': { data: [sched], meta: { page: 1, totalPages: 1, total: 1 } } })
   })
-  const open = () => renderAt('/admin/schedules', <Route path="/admin/schedules" element={<SchedulesPage />} />, { auth: fakeAuth(adminUser) })
+  const open = (url = '/admin/schedules?view=list') => renderAt(url, <Route path="/admin/schedules" element={<SchedulesPage />} />, { auth: fakeAuth(adminUser) })
 
-  it('lists upcoming departures by default', async () => {
+  it('opens on the availability calendar; the departure list is a tab', async () => {
+    open('/admin/schedules')
+    expect(await screen.findByRole('tab', { name: /Calendar/, selected: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Mark available/, hidden: true })).toBeInTheDocument()
+    expect(api.get).not.toHaveBeenCalledWith('/admin/schedules', expect.anything())
+  })
+
+  it('lists upcoming departures (only staff-added ones or those with reservations)', async () => {
     open()
     expect(await screen.findByText('3 reserved')).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledWith('/admin/schedules', { params: { limit: 31, upcoming: true } })

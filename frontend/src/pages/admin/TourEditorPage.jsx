@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
-import { CalendarDays, ChevronDown, ChevronUp, CircleHelp, Clock, Eye, ExternalLink, FileText, ListChecks, MapPin, Package, Plus, Route, Trash2, Wallet } from 'lucide-react'
+import { CalendarCheck, CalendarDays, ChevronDown, ChevronUp, CircleHelp, Clock, Eye, ExternalLink, FileText, ListChecks, MapPin, Package, Plus, Route, Trash2, Wallet } from 'lucide-react'
 import api from '../../lib/api'
 import useApi from '../../hooks/useApi'
 import usePageTitle from '../../hooks/usePageTitle'
@@ -40,9 +40,13 @@ const toForm = (t) => ({
   itinerary: (t?.itinerary ?? []).map((d) => ({ title: d.title, description: d.description ?? '', meals: d.meals ?? '', accommodation: d.accommodation ?? '' })),
   isFeatured: t?.isFeatured ?? false,
   status: t?.status ?? 'INACTIVE',
+  dailyDepartures: t?.dailyDepartures ?? true,
+  dailyDepartureTime: t?.dailyDepartureTime ?? '',
+  bookAheadDays: t?.bookAheadDays ?? 90,
+  dailyCapacity: t?.dailyCapacity ?? 20,
 })
 
-const FIELDS = ['title', 'destinationId', 'categoryId', 'price', 'durationDays', 'durationNights', 'minTravelers', 'maxTravelersPerBooking', 'cancellationCutoffDays', 'meetingPoint', 'shortDescription', 'description', 'travelRequirements', 'whatToBring', 'status']
+const FIELDS = ['title', 'destinationId', 'categoryId', 'price', 'durationDays', 'durationNights', 'minTravelers', 'maxTravelersPerBooking', 'cancellationCutoffDays', 'meetingPoint', 'shortDescription', 'description', 'travelRequirements', 'whatToBring', 'status', 'dailyDepartureTime', 'bookAheadDays', 'dailyCapacity']
 const PRICE_RE = /^\d{1,10}(\.\d{1,2})?$/
 const STATUS_OPTIONS = [
   { value: 'ACTIVE', label: 'Active', text: 'Shown on the website and bookable' },
@@ -84,6 +88,30 @@ function TourPreview({ v, destinations, cover, stagedCover, variant }) {
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Settings for the automatic daily departures; shown only when the tour runs every day. */
+function DailyFields({ control, register, e }) {
+  const on = useWatch({ control, name: 'dailyDepartures' })
+  if (!on)
+    return (
+      <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-200">
+        Only the dates you add are bookable. Add them under <Link to="/admin/schedules?view=list" className="font-semibold text-sea-700 hover:underline">Schedules → Departure list</Link>.
+      </p>
+    )
+  return (
+    <div className="grid gap-4 sm:grid-cols-3">
+      <Field label="Pick-up time" htmlFor="t-dtime" optional error={e.dailyDepartureTime?.message}>
+        <input id="t-dtime" type="time" className={inputCls(e.dailyDepartureTime)} {...register('dailyDepartureTime', { pattern: { value: /^([01]\d|2[0-3]):[0-5]\d$/, message: 'Use a time like 07:00' } })} />
+      </Field>
+      <Field label="Bookable up to (days ahead)" htmlFor="t-ahead" error={e.bookAheadDays?.message} hint="How far ahead guests can pick a date.">
+        <input id="t-ahead" type="number" className={inputCls(e.bookAheadDays)} {...register('bookAheadDays', num('a number', 7, 366))} />
+      </Field>
+      <Field label="Planned seats per day" htmlFor="t-seats" error={e.dailyCapacity?.message} hint="For planning only: guests are never turned away.">
+        <input id="t-seats" type="number" className={inputCls(e.dailyCapacity)} {...register('dailyCapacity', num('a number', 1, 1000))} />
+      </Field>
     </div>
   )
 }
@@ -144,6 +172,10 @@ function TourForm({ tour, destinations, categories }) {
       itinerary: v.itinerary.map((d, i) => ({ dayNumber: i + 1, title: d.title.trim(), description: d.description.trim() || null, meals: d.meals.trim() || null, accommodation: d.accommodation.trim() || null })),
       isFeatured: v.isFeatured,
       status: v.status,
+      dailyDepartures: v.dailyDepartures,
+      dailyDepartureTime: v.dailyDepartureTime || null,
+      bookAheadDays: Number(v.bookAheadDays),
+      dailyCapacity: Number(v.dailyCapacity),
     }
     let saved
     try {
@@ -292,6 +324,20 @@ function TourForm({ tour, destinations, categories }) {
                   <input id="t-meet" placeholder="e.g. Hotel pick-up within Puerto Princesa city" className={inputCls(e.meetingPoint)} {...register('meetingPoint', { maxLength: { value: 255, message: 'Use 255 characters or fewer' } })} />
                 </Field>
               </div>
+            </div>
+          </Section>
+
+          <Section id="departures" icon={CalendarDays} tone="sea" title="Departure days" description="Which days guests can book this tour.">
+            <div className="space-y-4">
+              <FeatureToggle
+                register={register}
+                name="dailyDepartures"
+                label="Runs every day"
+                icon={CalendarCheck}
+                iconCls="text-accent-600"
+                text="Every day is open for booking automatically. To close a day (weather, holiday), use Schedules → Calendar."
+              />
+              <DailyFields control={control} register={register} e={e} />
             </div>
           </Section>
 

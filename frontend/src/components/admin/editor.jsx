@@ -147,7 +147,7 @@ export function StatusPicker({ name, register, options, legend = 'Status' }) {
 }
 
 /** On/off switch for "Feature on the home page". */
-export function FeatureToggle({ register, name = 'isFeatured', label = 'Feature on the home page', text }) {
+export function FeatureToggle({ register, name = 'isFeatured', label = 'Feature on the home page', text, icon: Icon = Star, iconCls = 'text-amber-500' }) {
   return (
     <label className="flex cursor-pointer items-start gap-4 rounded-xl border border-slate-200 p-4 transition hover:border-slate-300">
       <span className="relative mt-0.5 inline-flex shrink-0">
@@ -157,7 +157,7 @@ export function FeatureToggle({ register, name = 'isFeatured', label = 'Feature 
       </span>
       <span>
         <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-          <Star size={15} className="text-amber-500" aria-hidden /> {label}
+          <Icon size={15} className={iconCls} aria-hidden /> {label}
         </span>
         {text && <span className="mt-0.5 block text-xs text-slate-500">{text}</span>}
       </span>
