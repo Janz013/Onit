@@ -30,6 +30,7 @@ const reports = require('../services/reportService');
 const followups = require('../services/bookingFollowupService');
 const manifest = require('../services/manifestService');
 const privacy = require('../services/privacyService');
+const storage = require('../services/storageService');
 
 const r = Router();
 r.use(authenticate, staffOnly);
@@ -190,6 +191,9 @@ r.delete('/reviews/:id', validate(v.id), async (req, res) => {
 
 // ── Website settings (ADMIN) ──
 r.get('/settings', adminOnly, async (_req, res) => ok(res, await settings.getAll()));
+// ── Database storage (ADMIN): sizes, and clean-up of old notifications / activity log ──
+r.get('/storage', adminOnly, async (_req, res) => ok(res, await storage.usage()));
+r.post('/storage/clean-up', adminOnly, async (req, res) => ok(res, await storage.cleanUp(req), { message: 'Clean-up finished' }));
 r.put('/settings/:key', adminOnly, validate(v.settingUpdate), async (req, res) => ok(res, await settings.update(req.params.key, req.body, req), { message: 'Settings saved' }));
 r.post('/uploads', adminOnly, one, verifyImageSignature, async (req, res) => {
   if (!req.file) throw ApiError.badRequest('Please choose an image');

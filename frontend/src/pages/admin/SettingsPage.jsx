@@ -15,6 +15,7 @@ import { lines } from '../../lib/format'
 import { isWiseLink } from '../../lib/wiseLink'
 import { EMAIL_RULES, PHONE_PATTERN } from '../../lib/formErrors'
 import Select from '../../components/ui/Select'
+import StoragePanel from '../../components/admin/StoragePanel'
 import { CURRENCIES, approxPrices } from '../../lib/currency'
 import { DEFAULT_RETENTION_YEARS, defaultPrivacyPolicy, defaultTerms } from '../../lib/legal'
 
@@ -85,6 +86,7 @@ const TABS = [
   ['about', 'About'],
   ['homepage', 'Home page'],
   ['legal', 'Legal & privacy'],
+  ['storage', 'Storage'],
 ]
 
 function useSave(key, onSaved) {
@@ -462,6 +464,8 @@ export default function SettingsPage() {
           )}
           {tab === 'payment_instructions' ? (
             <PaymentInstructionsForm key={tab} value={data[tab]?.value} onSaved={onSaved} />
+          ) : tab === 'storage' ? (
+            <StoragePanel />
           ) : tab === 'legal' ? (
             <LegalForm key={tab} value={data.legal?.value} onSaved={onSaved} />
           ) : (

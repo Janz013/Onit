@@ -262,7 +262,7 @@ async function seedCatalogue() {
         data: itinerary.map((day) => ({ tourPackageId: saved.id, ...day })),
       });
       return saved;
-    });
+    }, { maxWait: 20_000, timeout: 60_000 }); // a remote database (e.g. Railway) is slower than one on this computer
     packages.push(pkg);
   }
   return packages;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { duration, formatDate, formatTime, imageUrl, lines, parseYmd, peso } from './format'
+import { duration, formatBytes, formatDate, formatTime, imageUrl, lines, parseYmd, peso } from './format'
 import { addDaysYmd, todayYmd } from './dates'
 
 describe('format helpers', () => {
@@ -50,5 +50,14 @@ describe('business dates (Asia/Manila)', () => {
   it('adds days across month and year boundaries', () => {
     expect(addDaysYmd('2026-12-31', 1)).toBe('2027-01-01')
     expect(addDaysYmd('2028-02-28', 1)).toBe('2028-02-29')
+  })
+})
+
+describe('formatBytes', () => {
+  it('shows sizes in friendly units', () => {
+    expect(formatBytes(512)).toBe('512 B')
+    expect(formatBytes(1536)).toBe('1.5 KB')
+    expect(formatBytes(50 * 1024 * 1024)).toBe('50 MB')
+    expect(formatBytes(5 * 1024 ** 3)).toBe('5 GB')
   })
 })

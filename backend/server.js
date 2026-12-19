@@ -21,6 +21,8 @@ const server = app.listen(env.PORT, () => {
   // Data Privacy Act: erase personal details of reservations older than the retention period (daily).
   if (env.NODE_ENV !== 'test' && process.env.RETENTION_ENABLED !== 'false') {
     require('./src/services/privacyService').start();
+    // Old staff notifications and activity-log entries (see storageService).
+    require('./src/services/storageService').start();
   }
 });
 
