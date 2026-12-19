@@ -148,6 +148,16 @@
   transition: opacity 1.6s ease-in-out, transform 9s linear;
 }
 
+/* Inner-page banner photo (PageHeader): a very slow, gentle zoom back and forth. */
+.banner-photo {
+  transform-origin: 50% 45%;
+  animation: banner-drift 24s ease-in-out infinite alternate;
+}
+@keyframes banner-drift {
+  from { transform: scale(1.02); }
+  to { transform: scale(1.12); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scenery *,
   .ambient-blob {
@@ -159,6 +169,7 @@
     transform: none;
     transition: none;
   }
+  .banner-photo { animation: none !important; }
 }
 
 @keyframes popIn {
