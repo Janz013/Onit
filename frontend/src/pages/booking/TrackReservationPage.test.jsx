@@ -231,6 +231,34 @@ describe('TrackReservationPage', () => {
     })
   })
 
+  describe('GCash QR code and bank details', () => {
+    const QR = 'https://res.cloudinary.com/demo/image/upload/v1/site/gcash-qr.png'
+    const local = { ...settings, payment_instructions: { intro: null, options: [
+      { method: 'GCASH', label: 'GCash', accountName: 'Juan Dela Cruz', accountNumber: '0917 123 4567', qrUrl: QR },
+      { method: 'BANK_TRANSFER', label: 'BPI', bankName: 'BPI', accountName: 'Juan Dela Cruz', accountNumber: '1234-5678-90' },
+      { method: 'CASH', label: 'Cash', details: 'Pay at our office.', qrUrl: QR },
+    ] } }
+
+    it('shows the QR code (opens full size) and lets the customer copy the numbers', async () => {
+      const user = userEvent.setup()
+      const writeText = vi.fn().mockResolvedValue()
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+      saveToken(REF, TOKEN)
+      respond(trackedBooking({ status: 'CONFIRMED', travelDate: inDays(30), amountPaid: '0.00', balance: '5000.00' }))
+      renderAt(`/bookings/track/${REF}`, routes, { settings: local })
+      const img = await screen.findByRole('img', { name: 'GCash QR code' })
+      expect(img.closest('a')).toHaveAttribute('href', QR)
+      expect(img.closest('a')).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(screen.queryByRole('img', { name: 'Cash QR code' })).not.toBeInTheDocument() // cash never shows a code
+      expect(screen.getByText('1234-5678-90')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Copy mobile number' }))
+      expect(writeText).toHaveBeenCalledWith('09171234567')
+      expect(await screen.findByRole('button', { name: 'mobile number copied' })).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Copy account number' }))
+      expect(writeText).toHaveBeenLastCalledWith('1234-5678-90')
+    })
+  })
+
   it('asks for a review once the tour is completed', async () => {
     const user = userEvent.setup()
     saveToken(REF, TOKEN)

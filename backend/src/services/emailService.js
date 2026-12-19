@@ -206,17 +206,47 @@ function bookingReceived(b, { guestToken } = {}) {
   );
 }
 
-/** A "Pay with Wise" button for a confirmed booking with a balance, when the agency set up a Wise link. */
-async function wisePayBlock(b) {
+/** GCash / Maya / bank details (and QR codes) from Website Settings, as an email block. */
+function payOptionsBlock(options) {
+  const rows = options
+    .filter((o) => o && o.method !== 'WISE' && o.method !== 'CASH')
+    .map((o) => {
+      const lines = [o.bankName, o.accountName, o.accountNumber].filter(Boolean);
+      const qr = publicImageUrl(o.qrUrl);
+      if (!lines.length && !qr) return '';
+      return `<tr><td style="padding:14px 18px;border-top:1px solid #e2e8f0;vertical-align:top">
+        <div style="font-weight:700;color:${BRAND.navy}">${esc(o.label || o.method)}</div>
+        ${lines.map((l) => `<div style="font-size:14px;color:#334155">${esc(l)}</div>`).join('')}
+        ${o.details ? `<div style="font-size:13px;color:#64748b;margin-top:4px">${esc(o.details)}</div>` : ''}
+      </td>${qr ? `<td style="padding:14px 18px 14px 0;border-top:1px solid #e2e8f0;width:128px;vertical-align:top"><a href="${esc(qr)}"><img src="${esc(qr)}" alt="${esc(o.label || o.method)} QR code" width="120" style="display:block;width:120px;height:auto;border:0;border-radius:6px"></a></td>` : '<td></td>'}</tr>`;
+    })
+    .filter(Boolean);
+  if (!rows.length) return '';
+  return `
+    <h2 style="margin:28px 0 10px;font-size:16px;color:${BRAND.navy}">Ways to pay</h2>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border:1px solid #e2e8f0;border-radius:10px;border-collapse:separate">${rows.join('')}</table>`;
+}
+
+/**
+ * How to pay a confirmed booking with a balance: the agency's GCash / bank details and QR codes,
+ * and a "Pay with Wise" button when a Wise link is set up.
+ */
+async function payBlock(b) {
   const balance = Number(b.totalAmount) - Number(b.amountPaid ?? 0);
   if (b.status !== 'CONFIRMED' || !(balance > 0)) return '';
   const row = await prisma.websiteSetting.findUnique({ where: { key: 'payment_instructions' } });
+  const options = Array.isArray(row?.value?.options) ? row.value.options : [];
   const wise = wiseOption(row?.value);
-  if (!wise) return '';
-  const url = wisePayUrl(wise.paymentLink, { amount: balance, reference: b.referenceNo, prefillAmount: wise.prefillAmount !== false });
+  const local = payOptionsBlock(options);
+  const wiseHtml = wise
+    ? `<p style="margin-top:16px">You can also pay securely online through Wise, from any country. Your reference <strong>${esc(b.referenceNo)}</strong> is filled in for you.</p>
+    ${button(wisePayUrl(wise.paymentLink, { amount: balance, reference: b.referenceNo, prefillAmount: wise.prefillAmount !== false }), 'Pay with Wise')}`
+    : '';
+  if (!local && !wiseHtml) return '';
   return `
-    <p style="margin-top:16px">You can pay the balance of <strong>${esc(peso(balance))}</strong> securely online through Wise, from any country. Your reference <strong>${esc(b.referenceNo)}</strong> is filled in for you. Other ways to pay are on your reservation page.</p>
-    ${button(url, 'Pay with Wise')}`;
+    <p style="margin-top:16px">Balance to pay: <strong>${esc(peso(balance))}</strong>. Please write your reference <strong>${esc(b.referenceNo)}</strong> in the payment message, then tap <strong>I’ve paid</strong> on your reservation page.</p>
+    ${local}
+    ${wiseHtml}`;
 }
 
 /** To the customer whenever the booking status changes. */
@@ -233,7 +263,7 @@ function bookingStatusChanged(b, { remarks } = {}) {
     <p style="margin:0">${intro}</p>
     ${remarks ? `<p><strong>Note from our team:</strong> ${esc(remarks)}</p>` : ''}
     ${bookingSummary(b)}
-    ${await wisePayBlock(b)}
+    ${await payBlock(b)}
     ${button(link, 'Check your reservation')}
     ${note('Open it with the private link from your first email, or enter your reference number and email on that page to get a new link.')}`;
   return dispatch(
@@ -348,7 +378,7 @@ function paymentReminder(b) {
     <p style="margin:0 0 12px">Hi ${esc(b.contactName)},</p>
     <p style="margin:0">Your tour on <strong>${esc(formatDate(b.travelDate))}</strong> is coming up. A balance of <strong>${esc(peso(balance))}</strong> is still open on your reservation.</p>
     ${bookingSummary(b)}
-    ${await wisePayBlock(b)}
+    ${await payBlock(b)}
     <p style="margin-top:16px">Already paid? Tap <strong>I’ve paid</strong> on your reservation page and enter your payment reference, so our team can match it quickly.</p>
     ${button(trackPage(), 'View your reservation')}
     ${openNote()}`;

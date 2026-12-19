@@ -1,4 +1,4 @@
-import { useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import api from '../../lib/api'
@@ -17,6 +17,7 @@ import { EMAIL_RULES, PHONE_PATTERN } from '../../lib/formErrors'
 import Select from '../../components/ui/Select'
 import StoragePanel from '../../components/admin/StoragePanel'
 import HeroPhotosPanel from '../../components/admin/HeroPhotosPanel'
+import QrUpload from '../../components/admin/QrUpload'
 import { CURRENCIES, approxPrices } from '../../lib/currency'
 import { DEFAULT_RETENTION_YEARS, defaultPrivacyPolicy, defaultTerms } from '../../lib/legal'
 
@@ -164,11 +165,18 @@ const METHODS = [
   { value: 'WISE', label: 'Wise' },
   { value: 'OTHER', label: 'Other' },
 ]
+/** Methods customers can pay by scanning a QR code. */
+const QR_METHODS = ['GCASH', 'MAYA', 'BANK_TRANSFER', 'OTHER']
+const QR_HINT = {
+  GCASH: 'Save your receive-money QR code from the GCash app (a screenshot is fine).',
+  MAYA: 'Save your receive-money QR code from the Maya app (a screenshot is fine).',
+  BANK_TRANSFER: "Your bank's QR Ph code, from its app.",
+}
 
 function PaymentInstructionsForm({ value, onSaved }) {
   const toForm = (v) => ({
     intro: v?.intro ?? '',
-    options: (v?.options ?? []).map((o) => ({ method: o.method, label: o.label ?? '', details: o.details ?? '', bankName: o.bankName ?? '', accountName: o.accountName ?? '', accountNumber: o.accountNumber ?? '', paymentLink: o.paymentLink ?? '', prefillAmount: o.prefillAmount !== false })),
+    options: (v?.options ?? []).map((o) => ({ method: o.method, label: o.label ?? '', details: o.details ?? '', bankName: o.bankName ?? '', accountName: o.accountName ?? '', accountNumber: o.accountNumber ?? '', qrUrl: o.qrUrl ?? null, paymentLink: o.paymentLink ?? '', prefillAmount: o.prefillAmount !== false })),
   })
   const { register, control, handleSubmit, setError, reset, formState } = useForm({ defaultValues: toForm(value) })
   const options = useWatch({ control, name: 'options' })
@@ -185,7 +193,7 @@ function PaymentInstructionsForm({ value, onSaved }) {
           const clean = (x) => x.trim() || null
           const base = { method: o.method, label: o.label.trim() || METHODS.find((m) => m.value === o.method)?.label, details: clean(o.details) }
           if (o.method === 'WISE') return { ...base, paymentLink: clean(o.paymentLink), prefillAmount: o.prefillAmount }
-          return { ...base, ...(o.method !== 'CASH' && { bankName: clean(o.bankName), accountName: clean(o.accountName), accountNumber: clean(o.accountNumber) }) }
+          return { ...base, ...(o.method !== 'CASH' && { bankName: clean(o.bankName), accountName: clean(o.accountName), accountNumber: clean(o.accountNumber), qrUrl: QR_METHODS.includes(o.method) ? o.qrUrl || null : null }) }
         }),
       },
       setError,
@@ -193,7 +201,7 @@ function PaymentInstructionsForm({ value, onSaved }) {
   const e = formState.errors
   return (
     <Panel title="How travelers pay">
-      <p className="mb-4 text-sm text-slate-600">The website never takes a payment itself. These instructions appear on the confirmation and tracking pages and in emails. With a Wise payment link, customers abroad can pay on Wise's website once their reservation is confirmed. Staff record each payment by hand when it arrives, Wise included.</p>
+      <p className="mb-4 text-sm text-slate-600">The website never takes a payment itself. These instructions, account numbers and QR codes appear on the customer's reservation page and in the confirmation and reminder emails. With a Wise payment link, customers abroad can pay on Wise's website once their reservation is confirmed. Staff record each payment by hand when it arrives, Wise included.</p>
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
         <FormAlert>{e.root?.message}</FormAlert>
         <Field label="Introduction" htmlFor="pi-intro" optional>
@@ -248,6 +256,17 @@ function PaymentInstructionsForm({ value, onSaved }) {
                       </Field>
                     </>
                   )}
+                  {QR_METHODS.includes(method) && (
+                    <div className="md:col-span-3">
+                      <Controller
+                        control={control}
+                        name={`options.${i}.qrUrl`}
+                        render={({ field }) => (
+                          <QrUpload value={field.value} onChange={(url) => field.onChange(url)} label={`${METHODS.find((m) => m.value === method)?.label ?? 'Payment'} QR code`} hint={QR_HINT[method]} error={e.options?.[i]?.qrUrl?.message} />
+                        )}
+                      />
+                    </div>
+                  )}
                   <div className="md:col-span-3">
                     <Field label="Instructions" htmlFor={id('details')} optional>
                       <input id={id('details')} className={inputCls(false)} {...register(`options.${i}.details`, { maxLength: 500 })} />
@@ -259,7 +278,7 @@ function PaymentInstructionsForm({ value, onSaved }) {
           })}
         </ul>
         <div className="flex flex-wrap gap-3">
-          <Btn variant="outline" onClick={() => append({ method: 'OTHER', label: '', details: '', bankName: '', accountName: '', accountNumber: '', paymentLink: '', prefillAmount: true })}>
+          <Btn variant="outline" onClick={() => append({ method: 'OTHER', label: '', details: '', bankName: '', accountName: '', accountNumber: '', qrUrl: null, paymentLink: '', prefillAmount: true })}>
             <Plus size={16} aria-hidden /> Add a payment option
           </Btn>
           <Btn type="submit" disabled={formState.isSubmitting || !formState.isDirty}>

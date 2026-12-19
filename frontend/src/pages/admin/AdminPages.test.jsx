@@ -239,7 +239,39 @@ describe('SettingsPage', () => {
     await user.type(screen.getByLabelText(/^Mobile number/), '0917 000 0000')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.put).toHaveBeenCalled())
-    expect(api.put.mock.calls[0]).toEqual(['/admin/settings/payment_instructions', { intro: 'Pay us directly.', options: [{ method: 'GCASH', label: 'GCash', details: null, bankName: null, accountName: 'On-It Palawan', accountNumber: '0917 000 0000' }] }])
+    expect(api.put.mock.calls[0]).toEqual(['/admin/settings/payment_instructions', { intro: 'Pay us directly.', options: [{ method: 'GCASH', label: 'GCash', details: null, bankName: null, accountName: 'On-It Palawan', accountNumber: '0917 000 0000', qrUrl: null }] }])
+  })
+
+  it('uploads a GCash QR code and saves it with the payment option', async () => {
+    const user = userEvent.setup()
+    vi.clearAllMocks()
+    mockGet(api, { '/admin/settings': { data: { payment_instructions: { value: { intro: null, options: [{ method: 'GCASH', label: 'GCash', accountName: 'Juan', accountNumber: '0917 000 0000' }, { method: 'CASH', label: 'Cash' }] }, updatedAt: null } } } })
+    api.post.mockResolvedValue({ data: { success: true, data: { url: 'https://res.cloudinary.com/demo/image/upload/v1/site/qr.png', publicId: 'site/qr' } } })
+    api.put.mockImplementation(async (_p, body) => ({ data: { success: true, data: body } }))
+    renderAt('/admin/settings?tab=payment_instructions', <Route path="/admin/settings" element={<SettingsPage />} />, { auth: fakeAuth(adminUser) })
+    expect(await screen.findByText(/GCash QR code/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Choose Cash QR code image')).not.toBeInTheDocument() // cash has no QR code
+    await user.upload(screen.getByLabelText('Choose GCash QR code image'), new File(['qr'], 'qr.png', { type: 'image/png' }))
+    expect(await screen.findByRole('img', { name: 'GCash QR code preview' })).toBeInTheDocument()
+    const [path, form] = api.post.mock.calls[0]
+    expect(path).toBe('/admin/uploads')
+    expect(form.get('image').name).toBe('qr.png')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.put).toHaveBeenCalled())
+    expect(api.put.mock.calls[0][1].options).toEqual([
+      { method: 'GCASH', label: 'GCash', details: null, bankName: null, accountName: 'Juan', accountNumber: '0917 000 0000', qrUrl: 'https://res.cloudinary.com/demo/image/upload/v1/site/qr.png' },
+      { method: 'CASH', label: 'Cash', details: null },
+    ])
+  })
+
+  it('refuses a QR file that is not an image', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    vi.clearAllMocks()
+    mockGet(api, { '/admin/settings': { data: { payment_instructions: { value: { intro: null, options: [{ method: 'GCASH', label: 'GCash' }] }, updatedAt: null } } } })
+    renderAt('/admin/settings?tab=payment_instructions', <Route path="/admin/settings" element={<SettingsPage />} />, { auth: fakeAuth(adminUser) })
+    await user.upload(await screen.findByLabelText('Choose GCash QR code image'), new File(['x'], 'qr.pdf', { type: 'application/pdf' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('only JPG, PNG or WebP')
+    expect(api.post).not.toHaveBeenCalled()
   })
 
   it('saves a Wise payment link and refuses anything else', async () => {

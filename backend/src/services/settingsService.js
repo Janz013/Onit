@@ -51,10 +51,22 @@ async function getAll() {
   );
 }
 
-/** A payment link is shown as a button to customers, so only a real Wise link is accepted. */
+/** Methods that can show a QR code to scan (GCash, Maya, QR Ph for banks). */
+const QR_METHODS = ['GCASH', 'MAYA', 'BANK_TRANSFER', 'OTHER'];
+/** An uploaded image: https (Cloudinary) or this site's own /api/uploads/. */
+const isUploadedImage = (u) => typeof u === 'string' && u.length <= 500 && (/^https:\/\/\S+$/.test(u) || /^\/api\/uploads\/\S+$/.test(u));
+
+/**
+ * A payment link is shown as a button to customers, so only a real Wise link is accepted.
+ * A QR code must be an image uploaded here, on a method that can be paid by scanning.
+ */
 function checkPaymentOptions(options) {
   if (!Array.isArray(options)) throw ApiError.unprocessable('Payment options must be a list');
   options.forEach((o, i) => {
+    if (o?.qrUrl != null && o.qrUrl !== '') {
+      if (!QR_METHODS.includes(o.method)) throw ApiError.unprocessable('This payment option cannot have a QR code', [{ field: `options[${i}].qrUrl`, message: 'Only GCash, Maya, bank transfer or other options can have a QR code' }]);
+      if (!isUploadedImage(o.qrUrl)) throw ApiError.unprocessable('Upload the QR code again', [{ field: `options[${i}].qrUrl`, message: 'Upload the QR code again' }]);
+    }
     if (o?.paymentLink == null || o.paymentLink === '') return;
     if (o.method !== 'WISE') throw ApiError.unprocessable('Only the Wise option can have a payment link', [{ field: `options[${i}].paymentLink`, message: 'Only the Wise option can have a payment link' }]);
     if (!isWiseLink(o.paymentLink)) throw ApiError.unprocessable('Enter your Wise payment link', [{ field: `options[${i}].paymentLink`, message: 'Use the link Wise gives you, starting with https://wise.com/pay/' }]);

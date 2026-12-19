@@ -1,7 +1,28 @@
-import { Banknote, ExternalLink, Info } from 'lucide-react'
+import { useState } from 'react'
+import { Banknote, Check, Copy, ExternalLink, Info } from 'lucide-react'
 import { useSettings } from '../../context/settings'
 import { isWiseLink, wisePayUrl } from '../../lib/wiseLink'
-import { peso } from '../../lib/format'
+import { imageUrl, peso } from '../../lib/format'
+
+/** Copies an account or mobile number, so customers don't mistype it in their banking app. */
+function CopyButton({ text, label }) {
+  const [done, setDone] = useState(false)
+  if (!navigator.clipboard) return null
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text.replace(/\s+/g, ''))
+      setDone(true)
+      setTimeout(() => setDone(false), 2000)
+    } catch {
+      /* the number is still on screen to copy by hand */
+    }
+  }
+  return (
+    <button type="button" onClick={copy} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-sea-700 hover:bg-sea-50" aria-label={done ? `${label} copied` : `Copy ${label}`}>
+      {done ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />} {done ? 'Copied' : 'Copy'}
+    </button>
+  )
+}
 
 /**
  * "How to pay": from Website Settings. The website itself never takes a payment. With a Wise link set up,
@@ -35,22 +56,40 @@ export default function PaymentInstructions({ compact = false, booking = null })
       )}
       {!compact && options.length > 0 && (
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-          {options.map((o) => {
-            const lines = [o.bankName, o.accountName, o.accountNumber].filter(Boolean)
+          {options.map((o, i) => {
+            const lines = [o.bankName, o.accountName].filter(Boolean)
             if (o.method === 'WISE' && isWiseLink(o.paymentLink) && lines.length === 0 && !o.details) lines.push('Pay online by card or bank transfer through Wise once your reservation is confirmed.')
+            const numberLabel = o.method === 'GCASH' || o.method === 'MAYA' ? 'mobile number' : 'account number'
+            const qr = o.method !== 'CASH' && o.method !== 'WISE' ? o.qrUrl : null
+            const empty = lines.length === 0 && !o.accountNumber && !o.details && !qr
             return (
-              <li key={o.method} className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
-                <p className="font-semibold text-brand-700">{o.label}</p>
-                {o.details && <p className="mt-1 text-sm text-slate-600">{o.details}</p>}
-                {lines.length > 0 ? (
-                  lines.map((l) => (
-                    <p key={l} className="text-sm text-slate-700">
-                      {l}
-                    </p>
-                  ))
-                ) : (
-                  !o.details && <p className="mt-1 text-sm italic text-slate-500">Account details are sent with your confirmation.</p>
-                )}
+              <li key={`${o.method}-${i}`} className={`rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200 ${qr ? 'sm:col-span-2' : ''}`}>
+                <div className={qr ? 'flex flex-col gap-4 sm:flex-row sm:items-start' : ''}>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-brand-700">{o.label}</p>
+                    {o.details && <p className="mt-1 text-sm text-slate-600">{o.details}</p>}
+                    {lines.map((l) => (
+                      <p key={l} className="text-sm text-slate-700">
+                        {l}
+                      </p>
+                    ))}
+                    {o.accountNumber && (
+                      <p className="flex flex-wrap items-center gap-1 text-sm text-slate-700">
+                        <span className="font-semibold tabular-nums tracking-wide">{o.accountNumber}</span>
+                        <CopyButton text={o.accountNumber} label={numberLabel} />
+                      </p>
+                    )}
+                    {empty && <p className="mt-1 text-sm italic text-slate-500">Account details are sent with your confirmation.</p>}
+                  </div>
+                  {qr && (
+                    <div className="shrink-0 text-center">
+                      <a href={qr} target="_blank" rel="noopener noreferrer" className="block rounded-xl bg-white p-2 ring-1 ring-slate-200 hover:ring-sea-400" title="Open the QR code full size">
+                        <img src={imageUrl(qr, 480)} alt={`${o.label} QR code`} className="mx-auto size-44 object-contain" loading="lazy" />
+                      </a>
+                      <p className="mt-1.5 max-w-44 text-xs text-slate-500">Scan with your app. On this phone? Tap the code, save it, then use “Upload QR” in your app.</p>
+                    </div>
+                  )}
+                </div>
               </li>
             )
           })}
