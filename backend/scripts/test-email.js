@@ -1,18 +1,19 @@
 /**
- * Sends one test email with the SMTP settings in backend/.env, and explains what went wrong if it fails.
+ * Sends one test email with the email settings (Resend, or SMTP such as Gmail), and explains what
+ * went wrong if it fails. On Railway: open the service's shell, or run `railway run node scripts/test-email.js you@example.com`.
  *   node scripts/test-email.js you@example.com
  * Never prints the password.
  */
 const env = require('../src/config/env');
-const { transporter } = require('../src/config/mailer');
+const { transporter, sendWithResend } = require('../src/config/mailer');
 
 const to = process.argv[2];
 if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
   console.error('Usage: node scripts/test-email.js you@example.com');
   process.exit(1);
 }
-if (!env.smtpConfigured) {
-  console.error('SMTP is not set up: fill in SMTP_HOST, SMTP_USER and SMTP_PASS in backend/.env (see docs/EMAIL_SETUP.md).');
+if (!env.mailConfigured) {
+  console.error('Email is not set up: set RESEND_API_KEY (see docs/DEPLOY_RAILWAY.md), or SMTP_HOST, SMTP_USER and SMTP_PASS (see docs/EMAIL_SETUP.md).');
   process.exit(1);
 }
 
@@ -23,7 +24,27 @@ const HINTS = {
   ESOCKET: 'TLS problem: use port 465 with SMTP_SECURE=true, or port 587 with SMTP_SECURE=false.',
 };
 
+const RESEND_HINTS = {
+  RESEND_401: 'The API key is wrong or was deleted. Create a new one in Resend → API Keys and paste it into RESEND_API_KEY.',
+  RESEND_403: 'MAIL_FROM must use the domain you verified in Resend → Domains (for example: On-It Palawan <bookings@yourdomain.com>). Until the domain is verified, Resend only sends to your own Resend account email.',
+  RESEND_422: 'Check MAIL_FROM: it must look like  Name <bookings@yourdomain.com>.',
+  RESEND_429: 'Too many emails: the free plan sends up to 100 a day.',
+};
+
+async function viaResend() {
+  console.log(`Using Resend as ${env.MAIL_FROM}`);
+  try {
+    const info = await sendWithResend({ to, subject: 'Test email from your booking website', text: 'If you can read this, the website can send booking emails.', html: '<p>If you can read this, the website can send booking emails.</p>' });
+    console.log(`Sent to ${to} (id ${info.messageId}). Check the inbox, and the spam folder the first time.`);
+  } catch (err) {
+    console.error(`Failed: ${err.message}`);
+    if (RESEND_HINTS[err.code]) console.error(`Hint: ${RESEND_HINTS[err.code]}`);
+    process.exit(1);
+  }
+}
+
 (async () => {
+  if (env.emailProvider === 'resend') return viaResend();
   console.log(`Using ${env.SMTP_HOST}:${env.SMTP_PORT} (secure=${env.SMTP_SECURE}) as ${env.SMTP_USER}`);
   try {
     await transporter.verify();

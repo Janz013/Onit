@@ -1,3 +1,5 @@
+const path = require('path');
+const fs = require('fs');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -15,7 +17,18 @@ const app = express();
 // Behind Render/Railway/NGINX the client IP comes from X-Forwarded-For.
 if (env.isProduction) app.set('trust proxy', 1);
 
-app.use(helmet());
+// The website (built React app) also loads Google Fonts and photos from Cloudinary or other https links.
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+        'style-src': ["'self'", 'https://fonts.googleapis.com', "'unsafe-inline'"],
+        'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:'],
+      },
+    },
+  })
+);
 app.use(
   cors({
     origin(origin, cb) {
@@ -51,6 +64,23 @@ if (env.localUploads) {
 }
 
 app.use('/api', routes);
+
+// One server for everything in production: the API under /api and the website for every other
+// address (frontend/dist, built by `npm run build` in the project folder). SERVE_FRONTEND=true
+// does the same on your own computer after a build.
+const WEB_DIST = path.join(__dirname, '..', '..', 'frontend', 'dist');
+const serveWebsite = env.NODE_ENV !== 'test' && (env.isProduction || process.env.SERVE_FRONTEND === 'true') && fs.existsSync(path.join(WEB_DIST, 'index.html'));
+if (serveWebsite) {
+  // Built files have a content hash in their name, so they can be cached for a long time.
+  app.use('/assets', express.static(path.join(WEB_DIST, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
+  app.use(express.static(WEB_DIST, { index: false, maxAge: '1h' }));
+  // Any other page (/tours/…, /admin/…) is handled by the React app; index.html is never cached
+  // so visitors get a new version right after a deploy.
+  app.get(/^(?!\/api(?:\/|$)).*/, (req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(WEB_DIST, 'index.html'));
+  });
+}
 
 app.use(notFound);
 app.use(errorHandler);

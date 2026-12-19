@@ -1,5 +1,7 @@
 # Going live: checklist
 
+**To put the site online, follow [DEPLOY_RAILWAY.md](DEPLOY_RAILWAY.md).** This page lists what to set up before and soon after.
+
 What to do before (and soon after) putting the website online. Each item says why it matters.
 
 ## 1. Photos: switch to Cloudinary (required)
@@ -29,7 +31,7 @@ The database holds every reservation and payment. Back it up regularly.
 
 ## 3. Email (required)
 
-See [EMAIL_SETUP.md](EMAIL_SETUP.md). Set `ADMIN_NOTIFY_EMAILS` so the office gets new reservations, inquiries and "I've paid" notes by email.
+Online on Railway, email goes through **Resend** (`RESEND_API_KEY`), because Railway's Hobby plan blocks Gmail's sending ports. See step 2 of [DEPLOY_RAILWAY.md](DEPLOY_RAILWAY.md). On your own computer Gmail works: see [EMAIL_SETUP.md](EMAIL_SETUP.md). Set `ADMIN_NOTIFY_EMAILS` so the office gets new reservations, inquiries and "I've paid" notes by email.
 
 ## 4. Reminder emails (on by default)
 

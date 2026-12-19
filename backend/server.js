@@ -5,7 +5,9 @@ const prisma = require('./src/config/prisma');
 const server = app.listen(env.PORT, () => {
   console.log(`API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
   // Say at startup whether booking emails can actually go out, instead of failing silently later.
-  if (env.smtpConfigured && env.NODE_ENV !== 'test') {
+  if (env.emailProvider === 'resend' && env.NODE_ENV !== 'test') {
+    console.log('[mailer] Sending email through Resend (RESEND_API_KEY is set).');
+  } else if (env.smtpConfigured && env.NODE_ENV !== 'test') {
     require('./src/config/mailer')
       .transporter.verify()
       .then(() => console.log(`[mailer] SMTP ready (${env.SMTP_HOST}): booking emails will be sent.`))

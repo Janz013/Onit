@@ -48,6 +48,11 @@ const env = {
   SMTP_USER: str('SMTP_USER'),
   SMTP_PASS: str('SMTP_PASS'),
   MAIL_FROM: str('MAIL_FROM', 'On-It Palawan Travel and Tours <no-reply@example.com>'),
+  // Where customer replies go (e.g. the office Gmail) when MAIL_FROM is a no-reply address.
+  MAIL_REPLY_TO: str('MAIL_REPLY_TO'),
+  // Resend (resend.com) sends email over HTTPS. Used instead of SMTP when set: hosts such as
+  // Railway block SMTP ports on cheaper plans.
+  RESEND_API_KEY: str('RESEND_API_KEY'),
   ADMIN_NOTIFY_EMAILS: str('ADMIN_NOTIFY_EMAILS', '')
     .split(',')
     .map((s) => s.trim())
@@ -57,6 +62,13 @@ const env = {
 };
 
 env.isProduction = env.NODE_ENV === 'production';
+
+// On Railway the website's own address is known: allow it and use it in email links, so a
+// first deploy works before CLIENT_URL is set. CLIENT_URL (e.g. your own domain) always wins.
+const railwayUrl = process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : null;
+if (railwayUrl && !str('CLIENT_URL')) env.CLIENT_URL = railwayUrl;
+env.CLIENT_URL = env.CLIENT_URL.replace(/\/$/, '');
+env.CLIENT_URLS = [...new Set([...env.CLIENT_URLS, env.CLIENT_URL, ...(railwayUrl ? [railwayUrl] : [])])];
 
 // ── Startup validation ──
 const errors = [];
@@ -79,5 +91,7 @@ env.UPLOAD_DIR = process.env.UPLOAD_DIR || require('path').join(__dirname, '..',
 env.localUploads = !env.cloudinaryConfigured && !env.isProduction;
 // Needs a host AND a user: the template ships with a Mailtrap host but no credentials.
 env.smtpConfigured = Boolean(env.SMTP_HOST && env.SMTP_USER);
+env.emailProvider = env.RESEND_API_KEY ? 'resend' : env.smtpConfigured ? 'smtp' : null;
+env.mailConfigured = env.emailProvider !== null;
 
 module.exports = Object.freeze(env);
