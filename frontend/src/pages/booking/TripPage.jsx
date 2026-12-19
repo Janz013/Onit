@@ -14,6 +14,7 @@ import { clearTrip, removeFromTrip, updateTripItem } from '../../lib/tripCart'
 import { newIdempotencyKey } from '../../lib/bookingDraft'
 import { saveToken } from '../../lib/trackingToken'
 import { formatLongDate, formatTime, peso } from '../../lib/format'
+import ConsentText from '../../components/booking/ConsentText'
 import { EMAIL_RULES, PHONE_PATTERN, applyServerErrors } from '../../lib/formErrors'
 
 const CONTACT_FIELDS = ['contact.name', 'contact.email', 'contact.phone', 'specialRequests']
@@ -146,6 +147,7 @@ export default function TripPage() {
       items: items.map((i) => ({ scheduleId: i.scheduleId, numTravelers: i.numTravelers, ...(i.meetingPlace?.trim() && { meetingPlace: i.meetingPlace.trim() }) })),
       contact: { name: v.contact.name.trim(), email: v.contact.email.trim(), phone: v.contact.phone.trim() },
       ...(v.specialRequests.trim() && { specialRequests: v.specialRequests.trim() }),
+      acceptTerms: true,
       ...(v.website && { website: v.website }),
     }
     try {
@@ -241,8 +243,8 @@ export default function TripPage() {
           <CancellationPolicy cutoffDays={cutoff} />
           <div>
             <label className="flex items-start gap-2 text-sm text-slate-700">
-              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-sea-600" aria-invalid={errors.agree ? true : undefined} {...register('agree', { validate: (v) => v || 'Please confirm that you agree to the cancellation and refund policy' })} />
-              <span>I have checked my trip and I agree to the cancellation and refund policy.</span>
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-sea-600" aria-invalid={errors.agree ? true : undefined} {...register('agree', { validate: (v) => v || 'Please agree to the Terms of Booking and the Privacy Policy' })} />
+              <ConsentText lead="I have checked my trip and" />
             </label>
             {errors.agree && (
               <p className="mt-1 text-sm text-accent-700" role="alert">

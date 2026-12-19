@@ -29,6 +29,7 @@ const stats = require('../services/statsService');
 const reports = require('../services/reportService');
 const followups = require('../services/bookingFollowupService');
 const manifest = require('../services/manifestService');
+const privacy = require('../services/privacyService');
 
 const r = Router();
 r.use(authenticate, staffOnly);
@@ -158,6 +159,8 @@ r.get('/customers', validate(v.customerList), async (req, res) => {
   ok(res, items, { meta });
 });
 r.get('/customers/detail', validate(v.customerDetail), async (req, res) => ok(res, await users.getCustomer(req.data.email)));
+// Data Privacy Act: erase a customer's personal details on request (financial records are kept).
+r.post('/customers/erase', adminOnly, validate(v.customerErase), async (req, res) => ok(res, await privacy.eraseCustomer(req.data.email, req), { message: 'Personal details erased' }));
 
 // ── Staff accounts (ADMIN) ──
 r.get('/staff', async (_req, res) => ok(res, await users.listStaff())); // staff can see who to assign inquiries to

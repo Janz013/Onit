@@ -11,7 +11,8 @@ const activity = require('./activityLogService');
 // ─────────────────────────────── Customers ───────────────────────────────
 // There are no customer accounts. A "customer" is everyone who booked with the same email address.
 
-const searchWhere = (q) => (q ? { OR: [{ contactName: { contains: q } }, { contactEmail: { contains: q } }, { contactPhone: { contains: q } }] } : {});
+// Reservations whose personal details were erased no longer belong to a customer.
+const searchWhere = (q) => ({ personalDataErasedAt: null, ...(q ? { OR: [{ contactName: { contains: q } }, { contactEmail: { contains: q } }, { contactPhone: { contains: q } }] } : {}) });
 
 /** People who booked, grouped by email (latest name/phone shown), newest activity first. */
 async function listCustomers(q) {
@@ -53,7 +54,7 @@ async function listCustomers(q) {
 /** One customer (by email) with their reservation history. */
 async function getCustomer(email) {
   const bookings = await prisma.booking.findMany({
-    where: { contactEmail: email },
+    where: { contactEmail: email, personalDataErasedAt: null },
     include: { tourPackage: { select: { id: true, title: true, slug: true } }, schedule: true },
     orderBy: { createdAt: 'desc' },
   });

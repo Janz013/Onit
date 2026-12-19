@@ -349,16 +349,23 @@ export default function ReservationDetailPage() {
           </Panel>
 
           <Panel title="Booked by">
-            <p className="font-medium text-slate-800">{b.contactName}</p>
-            <a href={`mailto:${b.contactEmail}?subject=${encodeURIComponent(`Your reservation ${b.referenceNo}`)}`} className="mt-1 flex items-center gap-2 text-sm text-sea-700 hover:underline">
-              <Mail size={14} aria-hidden /> {b.contactEmail}
-            </a>
-            <a href={`tel:${b.contactPhone.replace(/[^\d+]/g, '')}`} className="mt-1 flex items-center gap-2 text-sm text-sea-700 hover:underline">
-              <Phone size={14} aria-hidden /> {b.contactPhone}
-            </a>
-            <Link to={`/admin/customers/detail?email=${encodeURIComponent(b.contactEmail)}`} className="mt-3 inline-block text-sm font-semibold text-sea-700 hover:underline">
-              All reservations from this email
-            </Link>
+            {b.personalDataErasedAt ? (
+              <p className="text-sm text-slate-600">Personal details erased on {new Date(b.personalDataErasedAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })} (privacy request or retention period).</p>
+            ) : (
+              <>
+              <p className="font-medium text-slate-800">{b.contactName}</p>
+              <a href={`mailto:${b.contactEmail}?subject=${encodeURIComponent(`Your reservation ${b.referenceNo}`)}`} className="mt-1 flex items-center gap-2 text-sm text-sea-700 hover:underline">
+                <Mail size={14} aria-hidden /> {b.contactEmail}
+              </a>
+              <a href={`tel:${b.contactPhone.replace(/[^\d+]/g, '')}`} className="mt-1 flex items-center gap-2 text-sm text-sea-700 hover:underline">
+                <Phone size={14} aria-hidden /> {b.contactPhone}
+              </a>
+              <Link to={`/admin/customers/detail?email=${encodeURIComponent(b.contactEmail)}`} className="mt-3 inline-block text-sm font-semibold text-sea-700 hover:underline">
+                All reservations from this email
+              </Link>
+              </>
+            )}
+            {b.termsAcceptedAt && <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500">Agreed to the Terms of Booking and Privacy Policy on {new Date(b.termsAcceptedAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })}.</p>}
           </Panel>
 
           <TransferPanel key={`tr-${b.transfer?.to ?? ''}`} booking={b} onChanged={setOverride} />

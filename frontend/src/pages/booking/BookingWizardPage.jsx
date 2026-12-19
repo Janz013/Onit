@@ -17,6 +17,7 @@ import { formatDate, formatLongDate, formatTime, lines, peso } from '../../lib/f
 import { EMAIL_RULES, PHONE_PATTERN } from '../../lib/formErrors'
 import { clearDraft, loadDraft, newIdempotencyKey, saveDraft } from '../../lib/bookingDraft'
 import { MEETING_PLACE_RULES } from '../../lib/meetingPlace'
+import ConsentText from '../../components/booking/ConsentText'
 import { saveToken } from '../../lib/trackingToken'
 
 // Only the lead traveler's details are asked for; the others are just counted.
@@ -252,8 +253,8 @@ function StepReview({ values, tour, schedule, register, errors, goTo }) {
       <CancellationPolicy cutoffDays={tour.cancellationCutoffDays} />
       <div>
         <label className="flex items-start gap-2 text-sm text-slate-700">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-sea-600" aria-invalid={errors.agree ? true : undefined} {...register('agree', { validate: (v) => v || 'Please confirm that you agree to the cancellation and refund policy' })} />
-          <span>I have checked the details above and I agree to the cancellation and refund policy.</span>
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-sea-600" aria-invalid={errors.agree ? true : undefined} {...register('agree', { validate: (v) => v || 'Please agree to the Terms of Booking and the Privacy Policy' })} />
+          <ConsentText lead="I have checked the details above and" />
         </label>
         {errors.agree && (
           <p className="mt-1 text-sm text-accent-700" role="alert">
@@ -364,6 +365,7 @@ export default function BookingWizardPage() {
       contact: { name: v.contact.name.trim(), email: v.contact.email.trim(), phone: v.contact.phone.trim() },
       ...(v.specialRequests?.trim() && { specialRequests: v.specialRequests.trim() }),
       ...(v.meetingPlace?.trim() && { meetingPlace: v.meetingPlace.trim() }),
+      acceptTerms: true,
       ...(v.website && { website: v.website }),
     }
     try {

@@ -14,7 +14,32 @@ const EDITABLE = {
   cancellation_policy: ['refundable', 'summary', 'refundableCases', 'notes'],
   payment_instructions: ['intro', 'options'],
   booking: ['allowPartialPayments', 'refundsHandledBy', 'pendingHoldsSeats', 'onlinePayments'],
+  // Shown in the footer and on the Privacy Policy and Terms of Booking pages.
+  legal: ['businessName', 'registrationNo', 'dotAccreditationNo', 'privacyEmail', 'privacyPolicy', 'terms', 'retentionYears'],
 };
+
+/** Long texts (Privacy Policy, Terms) and the short business details. */
+const LEGAL_LIMITS = { businessName: 200, registrationNo: 100, dotAccreditationNo: 100, privacyEmail: 191, privacyPolicy: 20000, terms: 20000 };
+
+/** Checks the legal fields and stamps the date a policy text last changed (shown as "Last updated"). */
+function checkLegal(value, current) {
+  for (const [k, max] of Object.entries(LEGAL_LIMITS)) {
+    if (value[k] === undefined) continue;
+    if (value[k] !== null && typeof value[k] !== 'string') throw ApiError.unprocessable('Enter text', [{ field: k, message: 'Enter text' }]);
+    if ((value[k] ?? '').length > max) throw ApiError.unprocessable(`Must be ${max} characters or fewer`, [{ field: k, message: `Must be ${max.toLocaleString('en-US')} characters or fewer` }]);
+  }
+  if (value.privacyEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.privacyEmail)) throw ApiError.unprocessable('Enter a valid email', [{ field: 'privacyEmail', message: 'Enter a valid email' }]);
+  if (value.retentionYears !== undefined) {
+    const y = Number(value.retentionYears);
+    if (!Number.isInteger(y) || y < 1 || y > 20) throw ApiError.unprocessable('Choose between 1 and 20 years', [{ field: 'retentionYears', message: 'Choose between 1 and 20 years' }]);
+    value = { ...value, retentionYears: y };
+  }
+  const stamp = new Date().toISOString().slice(0, 10);
+  const extra = {};
+  if (value.privacyPolicy !== undefined && value.privacyPolicy !== (current.privacyPolicy ?? '')) extra.privacyUpdatedOn = stamp;
+  if (value.terms !== undefined && value.terms !== (current.terms ?? '')) extra.termsUpdatedOn = stamp;
+  return { ...value, ...extra };
+}
 
 async function getAll() {
   const rows = await prisma.websiteSetting.findMany({ where: { key: { in: Object.keys(EDITABLE) } }, include: { updatedBy: { select: { id: true, firstName: true, lastName: true } } } });
@@ -62,9 +87,10 @@ async function update(key, value, req) {
     checkExchangeRates(value.exchangeRates);
     value = { ...value, exchangeRates: value.exchangeRates.map((r) => ({ code: r.code, rate: Number(r.rate) })) };
   }
+  const current = await prisma.websiteSetting.findUnique({ where: { key } });
+  if (key === 'legal') value = checkLegal(value, current?.value ?? {});
   if (JSON.stringify(value).length > 50_000) throw ApiError.unprocessable('Setting is too large');
 
-  const current = await prisma.websiteSetting.findUnique({ where: { key } });
   const merged = { ...(current?.value ?? {}), ...value };
   await prisma.websiteSetting.upsert({ where: { key }, update: { value: merged, updatedById: req.user.id }, create: { key, value: merged, updatedById: req.user.id } });
   await activity.log(req, 'SETTINGS_UPDATED', 'WebsiteSetting', null, { key, fields: Object.keys(value) });

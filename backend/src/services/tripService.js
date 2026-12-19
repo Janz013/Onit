@@ -70,7 +70,7 @@ async function createTrip(input, { idempotencyKey }) {
       trip = await prisma.$transaction(
         async (tx) => {
           const t = await tx.trip.create({
-            data: { referenceNo: generateReferenceNo('TRP'), contactName: contact.name, contactEmail: contact.email, contactPhone: contact.phone, guestAccessTokenHash: hash, idempotencyKey },
+            data: { referenceNo: generateReferenceNo('TRP'), contactName: contact.name, contactEmail: contact.email, contactPhone: contact.phone, guestAccessTokenHash: hash, idempotencyKey, termsAcceptedAt: new Date() },
           });
           for (const [i, it] of items.entries()) {
             try {

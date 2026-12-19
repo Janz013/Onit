@@ -186,7 +186,7 @@ async function gallery({ destination, tour } = {}) {
   return { items, groups };
 }
 
-const PUBLIC_SETTING_KEYS = ['company', 'social', 'branding', 'about', 'homepage', 'cancellation_policy', 'payment_instructions', 'booking'];
+const PUBLIC_SETTING_KEYS = ['company', 'social', 'branding', 'about', 'homepage', 'cancellation_policy', 'payment_instructions', 'booking', 'legal'];
 
 async function publicSettings() {
   const rows = await prisma.websiteSetting.findMany({ where: { key: { in: PUBLIC_SETTING_KEYS } } });

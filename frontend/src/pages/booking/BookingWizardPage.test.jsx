@@ -59,7 +59,9 @@ describe('BookingWizardPage', () => {
 
     // Must agree to the policy first.
     await user.click(screen.getByRole('button', { name: 'Send reservation' }))
-    expect(await screen.findByText(/Please confirm that you agree/)).toBeInTheDocument()
+    expect(await screen.findByText('Please agree to the Terms of Booking and the Privacy Policy')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Terms of Booking' })).toHaveAttribute('href', '/terms')
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy')
     expect(api.post).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('checkbox', { name: /I agree/ }))
@@ -73,6 +75,7 @@ describe('BookingWizardPage', () => {
       scheduleId: 4,
       numTravelers: 2,
       contact: { name: 'Maria Santos', email: 'maria@example.com', phone: '0917 555 0101' },
+      acceptTerms: true,
     })
     expect(config.headers['Idempotency-Key']).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
     // The private token is kept for this tab; the draft is gone.

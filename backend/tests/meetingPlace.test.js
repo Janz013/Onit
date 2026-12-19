@@ -41,7 +41,7 @@ describe('Customer meeting place', () => {
     const res = await request(app)
       .post('/api/bookings/trips')
       .set('Idempotency-Key', crypto.randomUUID())
-      .send({ items: [{ scheduleId: a.id, numTravelers: 1, meetingPlace: 'Hotel A' }, { scheduleId: b.id, numTravelers: 1 }], contact: { name: 'Lito Ramos', email: 'lito.mp@example.com', phone: '09172223333' } });
+      .send({ items: [{ scheduleId: a.id, numTravelers: 1, meetingPlace: 'Hotel A' }, { scheduleId: b.id, numTravelers: 1 }], contact: { name: 'Lito Ramos', email: 'lito.mp@example.com', phone: '09172223333' }, acceptTerms: true });
     expect(res.status).toBe(201);
     expect(res.body.data.trip.bookings.map((x) => x.meetingPlace)).toEqual(['Hotel A', null]);
   });

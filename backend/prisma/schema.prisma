@@ -340,57 +340,61 @@ model TourSchedule {
 
 /// customer_id is NULL for guest bookings; contact_* is always filled (snapshot for both).
 model Booking {
-  id                   Int           @id @default(autoincrement())
-  referenceNo          String        @unique @map("reference_no") @db.VarChar(30)
-  customerId           Int?          @map("customer_id")
-  tourPackageId        Int           @map("tour_package_id")
-  scheduleId           Int           @map("schedule_id")
-  travelDate           DateTime      @map("travel_date") @db.Date
-  numTravelers         Int           @map("num_travelers")
-  unitPrice            Decimal       @map("unit_price") @db.Decimal(12, 2)
-  totalAmount          Decimal       @map("total_amount") @db.Decimal(12, 2)
+  id                    Int           @id @default(autoincrement())
+  referenceNo           String        @unique @map("reference_no") @db.VarChar(30)
+  customerId            Int?          @map("customer_id")
+  tourPackageId         Int           @map("tour_package_id")
+  scheduleId            Int           @map("schedule_id")
+  travelDate            DateTime      @map("travel_date") @db.Date
+  numTravelers          Int           @map("num_travelers")
+  unitPrice             Decimal       @map("unit_price") @db.Decimal(12, 2)
+  totalAmount           Decimal       @map("total_amount") @db.Decimal(12, 2)
   /// Cached net of non-voided manual payments (PAYMENT - REFUND). Recomputed in the same transaction.
-  amountPaid           Decimal       @default(0) @map("amount_paid") @db.Decimal(12, 2)
-  status               BookingStatus @default(PENDING)
-  paymentStatus        PaymentStatus @default(UNPAID) @map("payment_status")
-  contactName          String        @map("contact_name") @db.VarChar(200)
-  contactEmail         String        @map("contact_email") @db.VarChar(191)
-  contactPhone         String        @map("contact_phone") @db.VarChar(30)
-  specialRequests      String?       @map("special_requests") @db.Text
+  amountPaid            Decimal       @default(0) @map("amount_paid") @db.Decimal(12, 2)
+  status                BookingStatus @default(PENDING)
+  paymentStatus         PaymentStatus @default(UNPAID) @map("payment_status")
+  contactName           String        @map("contact_name") @db.VarChar(200)
+  contactEmail          String        @map("contact_email") @db.VarChar(191)
+  contactPhone          String        @map("contact_phone") @db.VarChar(30)
+  specialRequests       String?       @map("special_requests") @db.Text
   /// Where the customer wants to be picked up or met (hotel, address). They can change it later.
-  meetingPlace         String?       @map("meeting_place") @db.VarChar(255)
+  meetingPlace          String?       @map("meeting_place") @db.VarChar(255)
   /// Internal staff notes: never returned to customers or guests.
-  adminNotes           String?       @map("admin_notes") @db.Text
+  adminNotes            String?       @map("admin_notes") @db.Text
   /// SHA-256 of the guest tracking token (guest bookings only). The raw token is only ever emailed.
-  guestAccessTokenHash String?       @map("guest_access_token_hash") @db.Char(64)
+  guestAccessTokenHash  String?       @map("guest_access_token_hash") @db.Char(64)
   /// Client-generated key per booking attempt: prevents duplicate submissions.
-  idempotencyKey       String?       @unique @map("idempotency_key") @db.VarChar(64)
+  idempotencyKey        String?       @unique @map("idempotency_key") @db.VarChar(64)
   /// Set when the reservation was sent together with others in one trip (several tours, one checkout).
-  tripId               Int?          @map("trip_id")
+  tripId                Int?          @map("trip_id")
   /// Pick-up time for this reservation ("HH:MM", Manila time), set by staff. Falls back to the departure time.
-  pickupTime           String?       @map("pickup_time") @db.VarChar(5)
+  pickupTime            String?       @map("pickup_time") @db.VarChar(5)
   /// "I've paid": the customer's own note of a payment made outside the website, for staff to check and record.
-  paymentClaimReference String?      @map("payment_claim_reference") @db.VarChar(120)
-  paymentClaimAmount   Decimal?      @map("payment_claim_amount") @db.Decimal(12, 2)
-  paymentClaimNote     String?       @map("payment_claim_note") @db.VarChar(500)
-  paymentClaimedAt     DateTime?     @map("payment_claimed_at")
+  paymentClaimReference String?       @map("payment_claim_reference") @db.VarChar(120)
+  paymentClaimAmount    Decimal?      @map("payment_claim_amount") @db.Decimal(12, 2)
+  paymentClaimNote      String?       @map("payment_claim_note") @db.VarChar(500)
+  paymentClaimedAt      DateTime?     @map("payment_claimed_at")
   /// Customer asked to cancel after the online-cancellation cutoff; staff decide.
-  cancelRequestedAt    DateTime?     @map("cancel_requested_at")
-  cancelRequestReason  String?       @map("cancel_request_reason") @db.VarChar(500)
+  cancelRequestedAt     DateTime?     @map("cancel_requested_at")
+  cancelRequestReason   String?       @map("cancel_request_reason") @db.VarChar(500)
   /// Travelers passed to a partner agency (e.g. when a departure is over capacity).
-  transferredTo        String?       @map("transferred_to") @db.VarChar(150)
-  transferredTravelers Int?          @map("transferred_travelers")
-  transferNote         String?       @map("transfer_note") @db.VarChar(500)
-  transferredAt        DateTime?     @map("transferred_at")
+  transferredTo         String?       @map("transferred_to") @db.VarChar(150)
+  transferredTravelers  Int?          @map("transferred_travelers")
+  transferNote          String?       @map("transfer_note") @db.VarChar(500)
+  transferredAt         DateTime?     @map("transferred_at")
   /// Automatic reminder emails (sent once each).
-  tripReminderSentAt   DateTime?     @map("trip_reminder_sent_at")
-  paymentReminderSentAt DateTime?    @map("payment_reminder_sent_at")
-  cancellationReason   String?       @map("cancellation_reason") @db.VarChar(500)
-  cancelledAt          DateTime?     @map("cancelled_at")
-  confirmedAt          DateTime?     @map("confirmed_at")
-  completedAt          DateTime?     @map("completed_at")
-  createdAt            DateTime      @default(now()) @map("created_at")
-  updatedAt            DateTime      @updatedAt @map("updated_at")
+  tripReminderSentAt    DateTime?     @map("trip_reminder_sent_at")
+  paymentReminderSentAt DateTime?     @map("payment_reminder_sent_at")
+  /// When the customer ticked "I agree to the Terms of Booking and the Privacy Policy".
+  termsAcceptedAt       DateTime?     @map("terms_accepted_at")
+  /// Set when the customer's personal details were erased (on request, or after the retention period).
+  personalDataErasedAt  DateTime?     @map("personal_data_erased_at")
+  cancellationReason    String?       @map("cancellation_reason") @db.VarChar(500)
+  cancelledAt           DateTime?     @map("cancelled_at")
+  confirmedAt           DateTime?     @map("confirmed_at")
+  completedAt           DateTime?     @map("completed_at")
+  createdAt             DateTime      @default(now()) @map("created_at")
+  updatedAt             DateTime      @updatedAt @map("updated_at")
 
   customer      User?                  @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Restrict)
   trip          Trip?                  @relation(fields: [tripId], references: [id], onDelete: SetNull)
@@ -418,15 +422,17 @@ model Booking {
 /// Several reservations sent together (one checkout). Each booking is still confirmed and paid on
 /// its own; the trip gives the customer one reference and one private link for all of them.
 model Trip {
-  id                   Int      @id @default(autoincrement())
-  referenceNo          String   @unique @map("reference_no") @db.VarChar(30)
-  contactName          String   @map("contact_name") @db.VarChar(200)
-  contactEmail         String   @map("contact_email") @db.VarChar(191)
-  contactPhone         String   @map("contact_phone") @db.VarChar(30)
+  id                   Int       @id @default(autoincrement())
+  referenceNo          String    @unique @map("reference_no") @db.VarChar(30)
+  contactName          String    @map("contact_name") @db.VarChar(200)
+  contactEmail         String    @map("contact_email") @db.VarChar(191)
+  contactPhone         String    @map("contact_phone") @db.VarChar(30)
   /// SHA-256 of the private trip link token (also set on each booking so their own pages open with it).
-  guestAccessTokenHash String   @map("guest_access_token_hash") @db.Char(64)
-  idempotencyKey       String   @unique @map("idempotency_key") @db.VarChar(64)
-  createdAt            DateTime @default(now()) @map("created_at")
+  guestAccessTokenHash String    @map("guest_access_token_hash") @db.Char(64)
+  idempotencyKey       String    @unique @map("idempotency_key") @db.VarChar(64)
+  termsAcceptedAt      DateTime? @map("terms_accepted_at")
+  personalDataErasedAt DateTime? @map("personal_data_erased_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
 
   bookings Booking[]
 
@@ -553,20 +559,21 @@ model Notification {
 }
 
 model Inquiry {
-  id           Int           @id @default(autoincrement())
-  userId       Int?          @map("user_id") // set when a logged-in customer submits
-  name         String        @db.VarChar(200)
-  email        String        @db.VarChar(191)
-  phone        String?       @db.VarChar(30)
-  subject      String        @db.VarChar(200)
-  message      String        @db.Text
-  status       InquiryStatus @default(NEW)
-  assignedToId Int?          @map("assigned_to_id")
-  response     String?       @db.Text
-  respondedAt  DateTime?     @map("responded_at")
-  archivedAt   DateTime?     @map("archived_at")
-  createdAt    DateTime      @default(now()) @map("created_at")
-  updatedAt    DateTime      @updatedAt @map("updated_at")
+  id                   Int           @id @default(autoincrement())
+  userId               Int?          @map("user_id") // set when a logged-in customer submits
+  name                 String        @db.VarChar(200)
+  email                String        @db.VarChar(191)
+  phone                String?       @db.VarChar(30)
+  subject              String        @db.VarChar(200)
+  message              String        @db.Text
+  status               InquiryStatus @default(NEW)
+  assignedToId         Int?          @map("assigned_to_id")
+  response             String?       @db.Text
+  respondedAt          DateTime?     @map("responded_at")
+  archivedAt           DateTime?     @map("archived_at")
+  personalDataErasedAt DateTime?     @map("personal_data_erased_at")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
 
   user       User? @relation("InquirySubmitter", fields: [userId], references: [id], onDelete: SetNull)
   assignedTo User? @relation("InquiryAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)

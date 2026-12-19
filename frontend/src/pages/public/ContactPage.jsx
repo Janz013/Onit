@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { Link } from 'react-router-dom'
 import { CheckCircle2, Clock, Mail, MapPin, Phone, Send } from 'lucide-react'
 import Container from '../../components/ui/Container'
 import PageHeader from '../../components/ui/PageHeader'
@@ -104,6 +105,9 @@ export function ContactForm() {
       <Button type="submit" size="lg" disabled={isSubmitting}>
         <Send size={18} aria-hidden /> {isSubmitting ? 'Sending…' : 'Send message'}
       </Button>
+      <p className="text-xs text-slate-500">
+        We use your details only to answer your message. See our <Link to="/privacy" className="font-semibold text-sea-700 hover:underline">Privacy Policy</Link>.
+      </p>
     </form>
   )
 }

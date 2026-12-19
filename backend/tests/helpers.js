@@ -57,6 +57,7 @@ function bookingBody(schedule, n = 2, extra = {}) {
     numTravelers: n,
     travelers: travelers(n),
     contact: { name: 'Juan Dela Cruz', email: 'juan@example.com', phone: '09171234567' },
+    acceptTerms: true,
     ...extra,
   };
 }

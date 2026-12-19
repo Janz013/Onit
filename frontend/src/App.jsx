@@ -5,6 +5,7 @@ import { GuestOnly, RequireAuth } from './components/auth/RouteGuards'
 import { Loading } from './components/ui/States'
 import HomePage from './pages/public/HomePage'
 import AboutPage from './pages/public/AboutPage'
+import LegalPage from './pages/public/LegalPage'
 import ToursPage from './pages/public/ToursPage'
 import TourDetailPage from './pages/public/TourDetailPage'
 import DestinationsPage from './pages/public/DestinationsPage'
@@ -65,6 +66,8 @@ export default function App() {
         <Route path="destinations/:slug" element={<DestinationDetailPage />} />
         <Route path="gallery" element={<GalleryPage />} />
         <Route path="contact" element={<ContactPage />} />
+        <Route path="privacy" element={<LegalPage kind="privacy" />} />
+        <Route path="terms" element={<LegalPage kind="terms" />} />
 
         {/* Reservations: no account needed (paths match the links in emails). */}
         <Route path="book/:slug" element={<BookingWizardPage />} />

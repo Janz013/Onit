@@ -115,6 +115,8 @@ async function createInTx(tx, { scheduleId, numTravelers, travelers, contact, sp
       guestAccessTokenHash: guestTokenHash,
       idempotencyKey,
       tripId,
+      // Every route that creates a reservation requires acceptTerms (validators/booking.js).
+      termsAcceptedAt: new Date(),
       guests: {
         // Only the lead traveler is required: by default the person who booked.
         create: (travelers?.length ? travelers : [{ fullName: contact.name }]).map((t, i) => ({

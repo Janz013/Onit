@@ -3,7 +3,7 @@ const { request, app, prisma, ADMIN, loginAs, newSchedule, captureEmails, flush 
 
 const key = () => crypto.randomUUID();
 const contact = { name: 'Lito Ramos', email: 'lito@example.com', phone: '09172223333' };
-const postTrip = (body, k = key()) => request(app).post('/api/bookings/trips').set('Idempotency-Key', k).send({ contact, ...body });
+const postTrip = (body, k = key()) => request(app).post('/api/bookings/trips').set('Idempotency-Key', k).send({ contact, acceptTerms: true, ...body });
 const getTrip = (ref, token) => request(app).get(`/api/bookings/trips/${ref}`).set('X-Booking-Token', token);
 const seats = async (id) => (await prisma.tourSchedule.findUnique({ where: { id } })).reservedSlots;
 
@@ -84,10 +84,10 @@ describe('Trips: several tours in one checkout', () => {
     const dup = await postTrip({ items: [{ scheduleId: a.id, numTravelers: 1 }, { scheduleId: a.id, numTravelers: 2 }] });
     expect(dup.status).toBe(422);
     expect(dup.body.errors[0].field).toBe('items[1].scheduleId');
-    const noContact = await request(app).post('/api/bookings/trips').set('Idempotency-Key', key()).send({ items: [{ scheduleId: a.id, numTravelers: 1 }] });
+    const noContact = await request(app).post('/api/bookings/trips').set('Idempotency-Key', key()).send({ acceptTerms: true, items: [{ scheduleId: a.id, numTravelers: 1 }] });
     expect(noContact.status).toBe(422);
     expect(noContact.body.errors.map((e) => e.field)).toEqual(['contact.name', 'contact.email', 'contact.phone']);
-    expect((await request(app).post('/api/bookings/trips').send({ contact, items: [{ scheduleId: a.id, numTravelers: 1 }] })).status).toBe(422); // no Idempotency-Key
+    expect((await request(app).post('/api/bookings/trips').send({ contact, acceptTerms: true, items: [{ scheduleId: a.id, numTravelers: 1 }] })).status).toBe(422); // no Idempotency-Key
     expect(await seats(a.id)).toBe(0);
   });
 

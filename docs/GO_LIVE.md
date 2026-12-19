@@ -45,7 +45,23 @@ They run inside the backend every 30 minutes, so the backend must be running. To
 - The reservation, trip and contact forms have a **hidden field** that people never see; submissions that fill it in (bots) are refused.
 - If spam still gets through later, the next step is a CAPTCHA (e.g. Cloudflare Turnstile) on the forms.
 
-## 6. Settings to fill in from the admin
+## 6. Privacy and legal (Data Privacy Act, Internet Transactions Act)
+
+Built in:
+- **Privacy Policy** (`/privacy`) and **Terms of Booking** (`/terms`), linked in the footer, the booking forms and the Contact page. Until you write your own in **Settings → Legal & privacy**, a draft is shown that matches how this website works, filled in with your business details. **Have a Philippine lawyer read both before going live.**
+- Customers must tick "I agree to the Terms of Booking … and the Privacy Policy" to reserve. The date they agreed is saved and shown on the reservation.
+- **Erase a customer on request:** Customers → open the customer → **Erase personal details** (admins only). Their name, email, phone, meeting places, notes, travelers and messages are erased; amounts and payments stay for your books. Refused while they still have a pending or upcoming reservation.
+- **Automatic erasure:** every day the server erases the personal details of reservations whose tour was longer ago than the period set in Settings (default 5 years), and of messages older than that. Set `RETENTION_ENABLED=false` to turn it off.
+
+You still need to:
+- Fill in **Settings → Legal & privacy**: registered business name, DTI/SEC number, DOT accreditation number, privacy contact email. They appear at the bottom of every page.
+- Register the business (DTI or SEC, mayor's permit, BIR) and apply for **DOT accreditation**.
+- Check with the National Privacy Commission whether you must register or file a sworn declaration (mandatory registration is for 250+ employees), and name a person in charge of privacy.
+- Use only photos you took or have permission to use.
+- Have travel or accident insurance for your tours.
+- Backups contain customer data: keep them private, and delete old ones (the backup script keeps only the newest 14).
+
+## 7. Settings to fill in from the admin
 
 - **Settings → Business:** company email (check the spelling), phone, address; **Prices in other currencies** (e.g. USD and EUR rates) so foreign visitors see an estimate.
 - **Settings → Social:** Messenger link, WhatsApp and Viber numbers. They appear in the floating **Chat with us** button on every page.

@@ -237,6 +237,8 @@ function booking(b, { admin = false } = {}) {
       adminNotes: b.adminNotes,
       transfer: b.transferredTo ? { to: b.transferredTo, travelers: b.transferredTravelers, note: b.transferNote, at: b.transferredAt } : null,
       reminders: { trip: b.tripReminderSentAt ?? null, payment: b.paymentReminderSentAt ?? null },
+      termsAcceptedAt: b.termsAcceptedAt ?? null,
+      personalDataErasedAt: b.personalDataErasedAt ?? null,
       updatedAt: b.updatedAt,
     }),
   };

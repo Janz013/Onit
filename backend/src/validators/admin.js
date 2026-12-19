@@ -153,6 +153,7 @@ module.exports = {
 
   customerList: [...c.pageQuery, query('q').optional().isString().trim().isLength({ max: 100 })],
   customerDetail: [c.email('email', query)],
+  customerErase: [c.email(), body('confirm').custom((v) => v === true).withMessage('Confirm that you want to erase this customer’s details')],
   staffCreate: [c.name('firstName', 'First name'), c.name('lastName', 'Last name'), c.email(), c.phone().optional({ values: 'falsy' }), c.password(), body('role').isIn(['ADMIN', 'STAFF'])],
   staffUpdate: [c.idParam(), c.name('firstName', 'First name').optional(), c.name('lastName', 'Last name').optional(), c.phone().optional({ values: 'falsy' }), c.password().optional(), body('role').optional().isIn(['ADMIN', 'STAFF']), body('status').optional().isIn(['ACTIVE', 'INACTIVE'])],
 
@@ -164,7 +165,7 @@ module.exports = {
   testimonialCreate: [c.requiredText('reviewerName', 'Name', 150), body('rating').isInt({ min: 1, max: 5 }).toInt(), c.optionalText('title', 200), c.optionalText('comment', 3000), body('tourPackageId').optional({ values: 'null' }).isInt({ min: 1 }).toInt(), c.bool('isFeatured').optional()],
   reviewUpdate: [c.idParam(), body('status').optional().isIn(['PENDING', 'APPROVED', 'HIDDEN']), c.bool('isFeatured').optional(), c.optionalText('adminReply', 3000), body('reviewerName').optional().isString().withMessage('Name is required').trim().isLength({ min: 1, max: 150 }).withMessage('Use 1–150 characters'), body('rating').optional().isInt({ min: 1, max: 5 }).toInt(), c.optionalText('title', 200), c.optionalText('comment', 3000)],
 
-  settingUpdate: [param('key').isIn(['company', 'social', 'branding', 'about', 'homepage', 'cancellation_policy', 'payment_instructions', 'booking']), body().isObject()],
+  settingUpdate: [param('key').isIn(['company', 'social', 'branding', 'about', 'homepage', 'cancellation_policy', 'payment_instructions', 'booking', 'legal']), body().isObject()],
 
   report: [
     param('type').isIn(['bookings', 'monthly-reservations', 'annual-reservations', 'popular-destinations', 'popular-packages', 'customers', 'payments', 'revenue']),

@@ -1,4 +1,5 @@
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { Link } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import api from '../../lib/api'
 import useApi from '../../hooks/useApi'
@@ -15,6 +16,7 @@ import { isWiseLink } from '../../lib/wiseLink'
 import { EMAIL_RULES, PHONE_PATTERN } from '../../lib/formErrors'
 import Select from '../../components/ui/Select'
 import { CURRENCIES, approxPrices } from '../../lib/currency'
+import { DEFAULT_RETENTION_YEARS, defaultPrivacyPolicy, defaultTerms } from '../../lib/legal'
 
 const URL_RULE = { pattern: { value: /^https:\/\/\S+$/i, message: 'Use a full link starting with https://' } }
 
@@ -82,6 +84,7 @@ const TABS = [
   ['social', 'Social'],
   ['about', 'About'],
   ['homepage', 'Home page'],
+  ['legal', 'Legal & privacy'],
 ]
 
 function useSave(key, onSaved) {
@@ -317,6 +320,114 @@ function ExchangeRatesForm({ value, onSaved }) {
   )
 }
 
+const LEGAL_TEXTS = [
+  { name: 'privacyPolicy', label: 'Privacy Policy', page: '/privacy', draft: defaultPrivacyPolicy },
+  { name: 'terms', label: 'Terms of Booking', page: '/terms', draft: defaultTerms },
+]
+
+/** Business registration, the Privacy Policy and Terms of Booking, and how long customer details are kept. */
+function LegalForm({ value, onSaved }) {
+  const { settings } = useSettings()
+  const toForm = (v) => ({
+    businessName: v?.businessName ?? '',
+    registrationNo: v?.registrationNo ?? '',
+    dotAccreditationNo: v?.dotAccreditationNo ?? '',
+    privacyEmail: v?.privacyEmail ?? '',
+    retentionYears: String(v?.retentionYears ?? DEFAULT_RETENTION_YEARS),
+    privacyPolicy: v?.privacyPolicy ?? '',
+    terms: v?.terms ?? '',
+  })
+  const { register, handleSubmit, setError, setValue, getValues, reset, formState } = useForm({ defaultValues: toForm(value) })
+  const save = useSave('legal', (saved) => {
+    reset(toForm(saved))
+    onSaved()
+  })
+  const onSubmit = (v) =>
+    save(
+      {
+        businessName: v.businessName.trim() || null,
+        registrationNo: v.registrationNo.trim() || null,
+        dotAccreditationNo: v.dotAccreditationNo.trim() || null,
+        privacyEmail: v.privacyEmail.trim() || null,
+        retentionYears: Number(v.retentionYears),
+        privacyPolicy: v.privacyPolicy.trim() || null,
+        terms: v.terms.trim() || null,
+      },
+      setError,
+    )
+  const e = formState.errors
+  // The draft is filled in with the details typed above (not yet saved) and the business details.
+  const draftSettings = (v) => ({ ...settings, legal: { ...settings?.legal, businessName: v.businessName, privacyEmail: v.privacyEmail, retentionYears: Number(v.retentionYears) } })
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+      <FormAlert>{e.root?.message}</FormAlert>
+      <Panel title="Registered business">
+        <p className="mb-4 text-sm text-slate-600">Shown at the bottom of every page, so customers know who they are booking with.</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Registered business name" htmlFor="legal-name" optional hint="As on your DTI or SEC registration." error={e.businessName?.message}>
+            <input id="legal-name" className={inputCls(e.businessName)} {...register('businessName', { maxLength: { value: 200, message: 'Too long' } })} />
+          </Field>
+          <Field label="Registration number" htmlFor="legal-reg" optional hint="For example: DTI Business Name No. 1234567" error={e.registrationNo?.message}>
+            <input id="legal-reg" className={inputCls(e.registrationNo)} {...register('registrationNo', { maxLength: { value: 100, message: 'Too long' } })} />
+          </Field>
+          <Field label="DOT accreditation number" htmlFor="legal-dot" optional error={e.dotAccreditationNo?.message}>
+            <input id="legal-dot" className={inputCls(e.dotAccreditationNo)} {...register('dotAccreditationNo', { maxLength: { value: 100, message: 'Too long' } })} />
+          </Field>
+          <Field label="Privacy contact email" htmlFor="legal-email" optional hint="Where customers send privacy requests. Leave empty to use the business email." error={e.privacyEmail?.message}>
+            <input id="legal-email" type="email" className={inputCls(e.privacyEmail)} {...register('privacyEmail', EMAIL_RULES)} />
+          </Field>
+        </div>
+      </Panel>
+
+      <Panel title="Keeping customer details">
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field
+            label="Erase customer details after"
+            htmlFor="legal-years"
+            hint="Every day, the names, contact details and notes of reservations whose tour was longer ago than this are erased. Amounts and payments are kept for your books."
+            error={e.retentionYears?.message}
+          >
+            <Select id="legal-years" className={inputCls(e.retentionYears)} {...register('retentionYears')}>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 10].map((y) => (
+                <option key={y} value={String(y)}>
+                  {y} year{y === 1 ? '' : 's'}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <p className="mt-3 text-sm text-slate-600">To erase one customer now (when they ask), open them under <Link to="/admin/customers" className="font-semibold text-sea-700 hover:underline">Customers</Link>.</p>
+      </Panel>
+
+      {LEGAL_TEXTS.map((t) => (
+        <Panel key={t.name} title={t.label}>
+          <p className="mb-3 text-sm text-slate-600">
+            Leave empty to show our draft, filled in with your business details. Start a line with <code className="rounded bg-slate-100 px-1">## </code> for a heading and <code className="rounded bg-slate-100 px-1">- </code> for a bullet point; leave a blank line between paragraphs.
+          </p>
+          <Field label={t.label} htmlFor={`legal-${t.name}`} optional error={e[t.name]?.message}>
+            <textarea id={`legal-${t.name}`} rows={14} className={`${inputCls(e[t.name])} font-mono text-[13px] leading-relaxed`} {...register(t.name, { maxLength: { value: 20000, message: 'Must be 20,000 characters or fewer' } })} />
+          </Field>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Btn variant="outline" size="sm" onClick={() => setValue(t.name, t.draft(draftSettings(getValues())), { shouldDirty: true })}>
+              Start from our draft
+            </Btn>
+            <Link to={t.page} target="_blank" rel="noopener" className="text-sm font-semibold text-sea-700 hover:underline">
+              View the page
+            </Link>
+          </div>
+        </Panel>
+      ))}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Btn type="submit" disabled={formState.isSubmitting || !formState.isDirty}>
+          {formState.isSubmitting ? 'Saving…' : 'Save'}
+        </Btn>
+        <p className="text-xs text-slate-500">Have a lawyer read your final Privacy Policy and Terms before you go live.</p>
+      </div>
+    </form>
+  )
+}
+
 export default function SettingsPage() {
   usePageTitle('Website settings')
   const [filters, setFilters] = useUrlFilters(['tab'])
@@ -349,7 +460,13 @@ export default function SettingsPage() {
               {data[tab].updatedBy && ` by ${data[tab].updatedBy}`}
             </p>
           )}
-          {tab === 'payment_instructions' ? <PaymentInstructionsForm key={tab} value={data[tab]?.value} onSaved={onSaved} /> : <SectionForm key={tab} sectionKey={tab} value={data[tab]?.value} onSaved={onSaved} />}
+          {tab === 'payment_instructions' ? (
+            <PaymentInstructionsForm key={tab} value={data[tab]?.value} onSaved={onSaved} />
+          ) : tab === 'legal' ? (
+            <LegalForm key={tab} value={data.legal?.value} onSaved={onSaved} />
+          ) : (
+            <SectionForm key={tab} sectionKey={tab} value={data[tab]?.value} onSaved={onSaved} />
+          )}
           {tab === 'company' && <ExchangeRatesForm key="fx" value={data.company?.value} onSaved={onSaved} />}
         </div>
       )}

@@ -65,7 +65,7 @@ describe('TripPage', () => {
     openTrip()
     expect(await screen.findByTestId('trip-total')).toHaveTextContent('₱7,500')
     await user.click(screen.getByRole('button', { name: 'Send 2 reservations' }))
-    expect(await screen.findByText('Please confirm that you agree to the cancellation and refund policy')).toBeInTheDocument()
+    expect(await screen.findByText('Please agree to the Terms of Booking and the Privacy Policy')).toBeInTheDocument()
     expect(api.post).not.toHaveBeenCalled()
 
     await fillLead(user)
@@ -74,7 +74,7 @@ describe('TripPage', () => {
     await waitFor(() => expect(location()).toBe('/trips/TRP-261218-ABCDEF'))
     const [path, body, config] = api.post.mock.calls[0]
     expect(path).toBe('/bookings/trips')
-    expect(body).toEqual({ items: [{ scheduleId: 3, numTravelers: 2 }, { scheduleId: 4, numTravelers: 1, meetingPlace: 'Canvas Boutique Hotel' }], contact: { name: 'Lito Ramos', email: 'lito@example.com', phone: '+44 7700 900123' } })
+    expect(body).toEqual({ items: [{ scheduleId: 3, numTravelers: 2 }, { scheduleId: 4, numTravelers: 1, meetingPlace: 'Canvas Boutique Hotel' }], contact: { name: 'Lito Ramos', email: 'lito@example.com', phone: '+44 7700 900123' }, acceptTerms: true })
     expect(config.headers['Idempotency-Key']).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
     expect(getToken('TRP-261218-ABCDEF')).toMatch(/^tok_/)
     expect(getToken('OIP-261218-BBBBBB')).toMatch(/^tok_/)

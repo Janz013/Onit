@@ -11,6 +11,10 @@ export default function Footer() {
   const { user } = useAuth()
   const company = settings?.company ?? {}
   const facebook = settings?.social?.facebook
+  const legal = settings?.legal ?? {}
+  const businessName = legal.businessName || company.name || 'On-It Palawan Travel and Tours Services'
+  // Who runs this website (Internet Transactions Act): registered name, registration and accreditation numbers.
+  const registration = [legal.registrationNo, legal.dotAccreditationNo && `DOT accreditation ${legal.dotAccreditationNo}`].filter(Boolean).join(' · ')
 
   return (
     <footer className="mt-auto bg-brand-900 text-brand-100">
@@ -42,6 +46,8 @@ export default function Footer() {
             <li><Link to="/tours" className="hover:text-sea-300">Reserve a tour</Link></li>
             <li><Link to="/bookings/track" className="hover:text-sea-300">Track my reservation</Link></li>
             <li><Link to="/about#policies" className="hover:text-sea-300">Cancellation policy</Link></li>
+            <li><Link to="/terms" className="hover:text-sea-300">Terms of Booking</Link></li>
+            <li><Link to="/privacy" className="hover:text-sea-300">Privacy Policy</Link></li>
           </ul>
         </div>
 
@@ -82,10 +88,17 @@ export default function Footer() {
       </Container>
       <div className="border-t border-white/10">
         <Container className="flex flex-wrap items-center justify-between gap-2 py-5 text-xs text-brand-300">
-          <span>© {new Date().getFullYear()} {company.name || 'On-It Palawan Travel and Tours Services'}. All rights reserved.</span>
+          <span>
+            © {new Date().getFullYear()} {businessName}. All rights reserved.
+            {registration && <span className="block sm:inline sm:before:mx-2 sm:before:content-['·']">{registration}</span>}
+          </span>
+          <span className="flex gap-4">
+            <Link to="/terms" className="hover:text-sea-300">Terms</Link>
+            <Link to="/privacy" className="hover:text-sea-300">Privacy</Link>
           <Link to={user ? '/admin' : '/admin/login'} className="hover:text-sea-300">
             {user ? 'Admin dashboard' : 'Staff login'}
           </Link>
+          </span>
         </Container>
       </div>
     </footer>

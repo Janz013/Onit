@@ -22,6 +22,8 @@ const create = [
   c.phone('contact.phone').optional({ values: 'falsy' }),
   c.optionalText('specialRequests', 1000),
   c.optionalText('meetingPlace', 255),
+  // Consent: the customer must tick "I agree to the Terms of Booking and the Privacy Policy".
+  body('acceptTerms').custom((v) => v === true || v === 'true').withMessage('Please agree to the Terms of Booking and the Privacy Policy'),
   // Honeypot: a hidden field people never fill in.
   body('website').optional().isEmpty().withMessage('Spam detected'),
 ];
@@ -38,6 +40,8 @@ const tripCreate = [
   c.email('contact.email').optional({ values: 'falsy' }),
   c.phone('contact.phone').optional({ values: 'falsy' }),
   c.optionalText('specialRequests', 1000),
+  // Consent: the customer must tick "I agree to the Terms of Booking and the Privacy Policy".
+  body('acceptTerms').custom((v) => v === true || v === 'true').withMessage('Please agree to the Terms of Booking and the Privacy Policy'),
   body('website').optional().isEmpty().withMessage('Spam detected'),
 ];
 

@@ -124,6 +124,12 @@ PENDING ──► CONFIRMED ──► COMPLETED   (only on or after the travel d
 - **Reminder emails.** `reminderService` runs 1 minute after start-up and then every 30 minutes (off in tests, or with `REMINDERS_ENABLED=false`). The day before a confirmed tour it sends a trip reminder; up to 3 days before, while a confirmed reservation has a balance and no "I've paid" note, it sends one payment reminder. Each is sent once: `trip_reminder_sent_at` and `payment_reminder_sent_at` are claimed with a conditional update first, so two servers never send the same email.
 - The admin list filters these with `?flag=payment_claim|cancel_request|transferred`, and the dashboard's **Needs attention** counts them.
 
+### 3.6 Personal data (Data Privacy Act)
+- **Consent.** `POST /api/bookings` and `POST /api/bookings/trips` require `acceptTerms: true`; `terms_accepted_at` is saved on the reservation (and trip).
+- **Erasure on request.** `POST /api/admin/customers/erase { email, confirm: true }` (ADMIN). Refused with 409 while the person has a PENDING reservation or a CONFIRMED one that has not happened yet. Replaces name/email/phone with "Erased customer" / `erased@erased.invalid`, clears meeting place, requests, staff notes, "I've paid" and cancel-request notes, the private link, traveler details; renames their reviews "Former guest"; erases their inquiries; deletes the staff notifications that quote them. Amounts, payments and status history are kept. Sets `personal_data_erased_at`; erased reservations no longer appear under Customers. The activity log records the counts, never the email.
+- **Retention.** `privacyService.start()` (from server.js, daily; off in tests or with `RETENTION_ENABLED=false`) erases reservations whose travel date is older than `legal.retentionYears` (Settings, 1–20, default 5), inquiries older than that, and trips whose reservations are all erased.
+- **Legal pages.** The `legal` setting (public) holds the registered business name, registration and DOT numbers, privacy email, retention period, and the Privacy Policy and Terms texts (`## heading`, `- bullet`, blank line = new paragraph). The server stamps `privacyUpdatedOn` / `termsUpdatedOn` when a text changes. Empty texts show the drafts in `frontend/src/lib/legal.js`.
+
 ---
 
 ## 4. Manual payments
