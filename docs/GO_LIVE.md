@@ -1,6 +1,6 @@
 # Going live: checklist
 
-**To put the site online, follow [DEPLOY_RAILWAY.md](DEPLOY_RAILWAY.md).** This page lists what to set up before and soon after.
+**To put the site online, follow [DEPLOY_HOSTINGER_VPS.md](DEPLOY_HOSTINGER_VPS.md)** (your own server; Gmail works for emails) **or [DEPLOY_RAILWAY.md](DEPLOY_RAILWAY.md)** (managed hosting; emails through Resend). This page lists what to set up before and soon after.
 
 What to do before (and soon after) putting the website online. Each item says why it matters.
 

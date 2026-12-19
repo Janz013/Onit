@@ -1,4 +1,5 @@
-require('dotenv').config({ quiet: true });
+// Always backend/.env, whichever folder the process was started from (e.g. the project folder on a VPS).
+require('dotenv').config({ path: require('path').join(__dirname, '..', '..', '.env'), quiet: true });
 
 const str = (name, fallback) => {
   const v = process.env[name];
