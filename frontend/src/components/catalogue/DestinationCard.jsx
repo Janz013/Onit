@@ -7,7 +7,7 @@ export default function DestinationCard({ destination, index = 0 }) {
   return (
     <Link
       to={`/destinations/${destination.slug}`}
-      className="group relative block aspect-[4/5] overflow-hidden rounded-2xl shadow-sm ring-1 ring-slate-200 sm:aspect-[4/3] lg:aspect-[4/5]"
+      className="group relative block aspect-[4/3] overflow-hidden rounded-2xl shadow-sm ring-1 ring-slate-200 lg:aspect-[4/5]"
     >
       {/* The cover, then this destination's own photos and its tours' photos, slowly changing (cards take turns) */}
       <PhotoCycle

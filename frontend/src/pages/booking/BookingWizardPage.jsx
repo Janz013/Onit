@@ -100,7 +100,7 @@ function StepDate({ schedules, errors, selectedId, onPick }) {
             return (
               <label
                 key={s.id}
-                className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition ${
+                className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 transition sm:p-4 ${
                   checked ? 'border-sea-500 bg-sea-50 ring-2 ring-sea-200' : 'border-slate-200 hover:border-sea-300'
                 }`}
               >
@@ -454,20 +454,25 @@ export default function BookingWizardPage() {
             {step === CONTACT && <StepContact register={register} errors={errors} numTravelers={values.numTravelers || 1} requirements={requirements} meetingPoint={tour.meetingPoint} />}
             {step === REVIEW && <StepReview values={values} tour={tour} schedule={schedule} register={register} errors={errors} goTo={goTo} />}
 
-            <div className="mt-8 flex items-center justify-between gap-3 border-t border-slate-100 pt-6">
+            {/* On phones the actions stick to the bottom of the screen, so a long
+                date list never hides the Continue button. */}
+            <div className="sticky bottom-0 z-10 -mx-6 mt-8 flex items-center gap-3 border-t border-slate-100 bg-white/95 px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-6 lg:backdrop-blur-none">
               {step > DATE ? (
-                <button type="button" onClick={() => goTo(step - 1)} className="inline-flex items-center gap-1 rounded-lg px-4 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+                <button type="button" onClick={() => goTo(step - 1)} className="-ml-3 inline-flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 sm:ml-0 sm:px-4">
                   <ChevronLeft size={16} aria-hidden /> Back
                 </button>
-              ) : (
-                <span />
-              )}
+              ) : null}
+              <p className="ml-auto text-right text-xs leading-tight text-slate-500 lg:hidden">
+                Total
+                <span className="block font-display text-base font-bold text-brand-700">{peso(Number(schedule?.price ?? tour.price) * (values.numTravelers || 1))}</span>
+              </p>
+              <span className="hidden lg:block lg:flex-1" />
               {step < REVIEW ? (
-                <button type="submit" disabled={step === DATE && schedules.length === 0} className="inline-flex items-center gap-1 rounded-lg bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50">
+                <button type="submit" disabled={step === DATE && schedules.length === 0} className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-brand-700 px-5 text-sm font-semibold sm:px-6 text-white hover:bg-brand-800 disabled:opacity-50">
                   Continue <ChevronRight size={16} aria-hidden />
                 </button>
               ) : (
-                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-accent-600 px-6 py-3 font-semibold text-white hover:bg-accent-700 disabled:opacity-60">
+                <button type="submit" disabled={isSubmitting} className="min-h-11 rounded-lg bg-accent-600 px-5 font-semibold sm:px-6 text-white hover:bg-accent-700 disabled:opacity-60">
                   {isSubmitting ? 'Sending…' : 'Send reservation'}
                 </button>
               )}

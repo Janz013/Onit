@@ -101,10 +101,10 @@ export default function HomePage() {
             <section className="bg-white/60 backdrop-blur-md py-16 sm:py-20">
               <Container>
                 <SectionHeading eyebrow="Why On-It Palawan" title="Travel with a local team you can trust" align="center" />
-                <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                <ul className="grid gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
                   {why.map((item) => (
-                    <li key={item} className="rounded-2xl bg-sea-50 p-6 ring-1 ring-sea-100">
-                      <ShieldCheck className="mb-3 text-sea-600" aria-hidden />
+                    <li key={item} className="flex items-start gap-3 rounded-2xl bg-sea-50 p-4 ring-1 ring-sea-100 sm:block sm:p-6">
+                      <ShieldCheck className="shrink-0 text-sea-600 sm:mb-3" aria-hidden />
                       <p className="font-semibold text-brand-700">{item}</p>
                     </li>
                   ))}
@@ -145,16 +145,17 @@ export default function HomePage() {
                 <h2 className="text-2xl font-bold text-white sm:text-3xl">Reserve now, pay us directly</h2>
                 <p className="mx-auto mt-3 max-w-2xl text-brand-100">No card or e-wallet checkout on the website. Your seats are held while we review your reservation.</p>
               </div>
-              <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {/* Phones: icon beside the text, so the four steps take less scrolling */}
+              <ol className="grid gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
                 {STEPS.map((s, i) => (
-                  <li key={s.title} className="rounded-2xl bg-white/5 p-6 ring-1 ring-white/10">
-                    <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-sea-400 text-brand-900">
+                  <li key={s.title} className="grid grid-cols-[auto_1fr] gap-x-4 rounded-2xl bg-white/5 p-5 ring-1 ring-white/10 sm:block sm:p-6">
+                    <span className="row-span-2 flex h-11 w-11 items-center justify-center rounded-full bg-sea-400 text-brand-900 sm:mb-4">
                       <s.icon size={20} aria-hidden />
                     </span>
                     <p className="font-display font-semibold text-white">
                       {i + 1}. {s.title}
                     </p>
-                    <p className="mt-2 text-sm text-brand-100">{s.text}</p>
+                    <p className="mt-1 text-sm text-brand-100 sm:mt-2">{s.text}</p>
                   </li>
                 ))}
               </ol>
