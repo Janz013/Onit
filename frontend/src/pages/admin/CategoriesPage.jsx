@@ -109,7 +109,7 @@ export default function CategoriesPage() {
                   <Badge tone={STATUS_TONE[c.status]}>{titleCase(c.status)}</Badge>
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-right">
-                  <Btn variant="ghost" size="sm" onClick={() => setModal({ category: c })} aria-label={`Edit ${c.name}`}>
+                  <Btn variant="ghost" size="sm" onClick={() => setModal({ category: c })} data-row-action aria-label={`Edit ${c.name}`}>
                     <Pencil size={14} aria-hidden />
                   </Btn>
                   {c.packageCount === 0 && (

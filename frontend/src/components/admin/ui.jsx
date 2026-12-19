@@ -151,17 +151,34 @@ export function BtnLink({ to, variant = 'primary', className = '', children }) {
   )
 }
 
+/** The row's main action: an element marked data-row-action, else the row's first link. */
+const rowTarget = (tr) => tr.querySelector('[data-row-action]') ?? tr.querySelector('a[href]')
+
+/** Clicking anywhere on a row opens it, not just the (sometimes tiny) name link. */
+function openRow(e) {
+  if (e.button !== 0 || e.target.closest('a, button, input, select, textarea, label, summary, [role="button"], [role="menu"]')) return
+  if (window.getSelection?.()?.toString()) return // the user is selecting text
+  const tr = e.target.closest('tbody > tr')
+  const target = tr && rowTarget(tr)
+  if (!target) return
+  if ((e.ctrlKey || e.metaKey) && target.href) return window.open(target.href, '_blank', 'noopener')
+  target.click()
+}
+
 /** Table wrapper that scrolls sideways on small screens. */
 export function Table({ head, children, empty, caption }) {
   const ref = useRef(null)
   const labels = head.map((h) => (typeof h === 'string' ? h : typeof h?.label === 'string' ? h.label : ''))
   // On phones each row becomes a card; every cell shows its column name (see .rtable in index.css).
   useLayoutEffect(() => {
-    ref.current?.querySelectorAll('tbody > tr').forEach((tr) => [...tr.children].forEach((td, i) => td.setAttribute('data-label', labels[i] ?? '')))
+    ref.current?.querySelectorAll('tbody > tr').forEach((tr) => {
+      ;[...tr.children].forEach((td, i) => td.setAttribute('data-label', labels[i] ?? ''))
+      tr.classList.toggle('cursor-pointer', Boolean(rowTarget(tr)))
+    })
   })
   return (
     <div className="overflow-x-auto">
-      <table ref={ref} className="rtable w-full text-left text-sm sm:min-w-[640px]">
+      <table ref={ref} onClick={openRow} className="rtable w-full text-left text-sm sm:min-w-[640px]">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="border-y border-slate-200/80 bg-slate-50/70 text-[11px] uppercase tracking-wider text-slate-500">
           <tr>
