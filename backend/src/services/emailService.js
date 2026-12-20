@@ -233,9 +233,10 @@ function payOptionsBlock(options) {
     .map((o) => {
       const lines = [o.bankName, o.accountName, o.accountNumber].filter(Boolean);
       const qr = publicImageUrl(o.qrUrl);
+      const logo = publicImageUrl(o.logoUrl);
       if (!lines.length && !qr) return '';
       return `<tr><td style="padding:14px 18px;border-top:1px solid #e2e8f0;vertical-align:top">
-        <div style="font-weight:700;color:${BRAND.navy}">${esc(o.label || o.method)}</div>
+        <div style="font-weight:700;color:${BRAND.navy}">${logo ? `<img src="${esc(logo)}" width="28" height="28" alt="" style="width:28px;height:28px;object-fit:contain;vertical-align:middle;margin-right:8px;border-radius:6px;border:1px solid #e2e8f0;background:#fff">` : ''}${esc(o.label || o.method)}</div>
         ${lines.map((l) => `<div style="font-size:14px;color:#334155">${esc(l)}</div>`).join('')}
         ${o.details ? `<div style="font-size:13px;color:#64748b;margin-top:4px">${esc(o.details)}</div>` : ''}
         ${qr ? `<div style="margin-top:8px"><a href="${esc(qr)}" style="font-size:14px;font-weight:700;color:#0369a1;text-decoration:none">Show the ${esc(o.label || o.method)} QR code &rarr;</a></div>` : ''}

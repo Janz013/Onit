@@ -3,6 +3,7 @@ import { Banknote, Check, Copy, Download, ExternalLink, Info, QrCode, X } from '
 import { useSettings } from '../../context/settings'
 import { isWiseLink, wisePayUrl } from '../../lib/wiseLink'
 import { imageUrl, peso } from '../../lib/format'
+import PaymentLogo from './PaymentLogo'
 
 /** Copies an account or mobile number, so customers don't mistype it in their banking app. */
 function CopyButton({ text, label }) {
@@ -50,7 +51,8 @@ function QrDialog({ option, numberLabel, onClose }) {
           <X size={18} aria-hidden />
         </button>
         <p className="text-xs font-semibold uppercase tracking-wider text-sea-700">Scan to pay</p>
-        <h3 id={titleId} className="mt-0.5 font-display text-xl font-bold text-brand-700">
+        <h3 id={titleId} className="mt-1.5 flex items-center justify-center gap-2.5 font-display text-xl font-bold text-brand-700">
+          <PaymentLogo option={option} />
           {option.label}
         </h3>
         <img src={imageUrl(option.qrUrl, 800)} alt={`${option.label} QR code`} className="mx-auto mt-4 aspect-square w-full max-w-72 rounded-xl object-contain ring-1 ring-slate-200" />
@@ -111,8 +113,9 @@ export default function PaymentInstructions({ compact = false, booking = null })
             const empty = lines.length === 0 && !o.accountNumber && !o.details && !qr
             return (
               <li key={`${o.method}-${i}`} className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
-                <div>
-                  <div className="min-w-0">
+                <div className="flex items-start gap-3">
+                  <PaymentLogo option={o} />
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold text-brand-700">{o.label}</p>
                     {o.details && <p className="mt-1 text-sm text-slate-600">{o.details}</p>}
                     {lines.map((l) => (
@@ -127,12 +130,12 @@ export default function PaymentInstructions({ compact = false, booking = null })
                       </p>
                     )}
                     {empty && <p className="mt-1 text-sm italic text-slate-500">Account details are sent with your confirmation.</p>}
+                    {qr && (
+                      <button type="button" onClick={() => setShowQr({ option: o, numberLabel })} className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-sea-700 shadow-sm ring-1 ring-slate-200 hover:ring-sea-400">
+                        <QrCode size={15} aria-hidden /> Show QR code
+                      </button>
+                    )}
                   </div>
-                  {qr && (
-                    <button type="button" onClick={() => setShowQr({ option: o, numberLabel })} className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-sea-700 shadow-sm ring-1 ring-slate-200 hover:ring-sea-400">
-                      <QrCode size={15} aria-hidden /> Show QR code
-                    </button>
-                  )}
                 </div>
               </li>
             )

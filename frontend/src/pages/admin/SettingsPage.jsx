@@ -18,6 +18,7 @@ import Select from '../../components/ui/Select'
 import StoragePanel from '../../components/admin/StoragePanel'
 import HeroPhotosPanel from '../../components/admin/HeroPhotosPanel'
 import QrUpload from '../../components/admin/QrUpload'
+import LogoUpload from '../../components/admin/LogoUpload'
 import { CURRENCIES, approxPrices } from '../../lib/currency'
 import { DEFAULT_RETENTION_YEARS, defaultPrivacyPolicy, defaultTerms } from '../../lib/legal'
 
@@ -176,7 +177,7 @@ const QR_HINT = {
 function PaymentInstructionsForm({ value, onSaved }) {
   const toForm = (v) => ({
     intro: v?.intro ?? '',
-    options: (v?.options ?? []).map((o) => ({ method: o.method, label: o.label ?? '', details: o.details ?? '', bankName: o.bankName ?? '', accountName: o.accountName ?? '', accountNumber: o.accountNumber ?? '', qrUrl: o.qrUrl ?? null, paymentLink: o.paymentLink ?? '', prefillAmount: o.prefillAmount !== false })),
+    options: (v?.options ?? []).map((o) => ({ method: o.method, label: o.label ?? '', details: o.details ?? '', bankName: o.bankName ?? '', accountName: o.accountName ?? '', accountNumber: o.accountNumber ?? '', qrUrl: o.qrUrl ?? null, logoUrl: o.logoUrl ?? null, paymentLink: o.paymentLink ?? '', prefillAmount: o.prefillAmount !== false })),
   })
   const { register, control, handleSubmit, setError, reset, formState } = useForm({ defaultValues: toForm(value) })
   const options = useWatch({ control, name: 'options' })
@@ -191,7 +192,7 @@ function PaymentInstructionsForm({ value, onSaved }) {
         intro: v.intro.trim() || null,
         options: v.options.map((o) => {
           const clean = (x) => x.trim() || null
-          const base = { method: o.method, label: o.label.trim() || METHODS.find((m) => m.value === o.method)?.label, details: clean(o.details) }
+          const base = { method: o.method, label: o.label.trim() || METHODS.find((m) => m.value === o.method)?.label, details: clean(o.details), logoUrl: o.logoUrl || null }
           if (o.method === 'WISE') return { ...base, paymentLink: clean(o.paymentLink), prefillAmount: o.prefillAmount }
           return { ...base, ...(o.method !== 'CASH' && { bankName: clean(o.bankName), accountName: clean(o.accountName), accountNumber: clean(o.accountNumber), qrUrl: QR_METHODS.includes(o.method) ? o.qrUrl || null : null }) }
         }),
@@ -256,6 +257,15 @@ function PaymentInstructionsForm({ value, onSaved }) {
                       </Field>
                     </>
                   )}
+                  <div className="md:col-span-3">
+                    <Controller
+                      control={control}
+                      name={`options.${i}.logoUrl`}
+                      render={({ field }) => (
+                        <LogoUpload value={field.value} onChange={(url) => field.onChange(url)} label={`${METHODS.find((m) => m.value === method)?.label ?? 'Payment'} logo`} error={e.options?.[i]?.logoUrl?.message} />
+                      )}
+                    />
+                  </div>
                   {QR_METHODS.includes(method) && (
                     <div className="md:col-span-3">
                       <Controller
@@ -278,7 +288,7 @@ function PaymentInstructionsForm({ value, onSaved }) {
           })}
         </ul>
         <div className="flex flex-wrap gap-3">
-          <Btn variant="outline" onClick={() => append({ method: 'OTHER', label: '', details: '', bankName: '', accountName: '', accountNumber: '', qrUrl: null, paymentLink: '', prefillAmount: true })}>
+          <Btn variant="outline" onClick={() => append({ method: 'OTHER', label: '', details: '', bankName: '', accountName: '', accountNumber: '', qrUrl: null, logoUrl: null, paymentLink: '', prefillAmount: true })}>
             <Plus size={16} aria-hidden /> Add a payment option
           </Btn>
           <Btn type="submit" disabled={formState.isSubmitting || !formState.isDirty}>

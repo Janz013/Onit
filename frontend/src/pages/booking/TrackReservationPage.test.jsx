@@ -234,7 +234,7 @@ describe('TrackReservationPage', () => {
   describe('GCash QR code and bank details', () => {
     const QR = 'https://res.cloudinary.com/demo/image/upload/v1/site/gcash-qr.png'
     const local = { ...settings, payment_instructions: { intro: null, options: [
-      { method: 'GCASH', label: 'GCash', accountName: 'Juan Dela Cruz', accountNumber: '0917 123 4567', qrUrl: QR },
+      { method: 'GCASH', label: 'GCash', accountName: 'Juan Dela Cruz', accountNumber: '0917 123 4567', qrUrl: QR, logoUrl: 'https://res.cloudinary.com/demo/image/upload/v1/site/gcash-logo.png' },
       { method: 'BANK_TRANSFER', label: 'BPI', bankName: 'BPI', accountName: 'Juan Dela Cruz', accountNumber: '1234-5678-90' },
       { method: 'CASH', label: 'Cash', details: 'Pay at our office.', qrUrl: QR },
     ] } }
@@ -249,6 +249,8 @@ describe('TrackReservationPage', () => {
       // Codes are hidden until the customer opens the one they want.
       expect(await screen.findByText('1234-5678-90')).toBeInTheDocument()
       expect(screen.queryByRole('img', { name: 'GCash QR code' })).not.toBeInTheDocument()
+      // The uploaded GCash logo sits beside its name; options without one get an icon instead.
+      expect(document.querySelectorAll('img[src*="gcash-logo.png"]')).toHaveLength(1)
       const buttons = screen.getAllByRole('button', { name: 'Show QR code' })
       expect(buttons).toHaveLength(1) // only GCash has one: cash never shows a code
       await user.click(buttons[0])

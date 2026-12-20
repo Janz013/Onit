@@ -104,6 +104,18 @@ describe('GCash QR code and bank details', () => {
     expect((await request(app).get('/api/settings/public')).body.data.payment_instructions.options[0]).toMatchObject({ qrUrl: QR, accountNumber: '0917 123 4567' });
   });
 
+  test('a payment logo must be an uploaded image and is shown to customers', async () => {
+    const LOGO = 'https://res.cloudinary.com/demo/image/upload/v1/site/gcash-logo.png';
+    for (const bad of ['javascript:alert(1)', 'http://example.com/logo.png', 'data:image/png;base64,AAAA']) {
+      const res = await admin.put('/api/admin/settings/payment_instructions').send({ options: [{ method: 'CASH', label: 'Cash', logoUrl: bad }] });
+      expect(res.status).toBe(422);
+      expect(res.body.errors[0].field).toBe('options[0].logoUrl');
+    }
+    const ok = await admin.put('/api/admin/settings/payment_instructions').send({ options: [{ ...LOCAL[0], logoUrl: LOGO }, { method: 'CASH', label: 'Cash', logoUrl: null }] });
+    expect(ok.status).toBe(200);
+    expect((await request(app).get('/api/settings/public')).body.data.payment_instructions.options[0]).toMatchObject({ logoUrl: LOGO });
+  });
+
   test('the confirmation email lists the GCash and bank details', async () => {
     await admin.put('/api/admin/settings/payment_instructions').send({ options: LOCAL });
     const sch = await newSchedule({ price: '1500.00' });

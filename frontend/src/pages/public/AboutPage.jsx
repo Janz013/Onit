@@ -5,6 +5,7 @@ import SectionHeading from '../../components/ui/SectionHeading'
 import Button from '../../components/ui/Button'
 import { Loading } from '../../components/ui/States'
 import { useSettings } from '../../context/settings'
+import PolicyText from '../../components/booking/PolicyText'
 import usePageTitle from '../../hooks/usePageTitle'
 
 const DEFAULT_BACKGROUND =
@@ -90,18 +91,11 @@ export default function AboutPage() {
             <section id="policies" className="scroll-mt-24 bg-white py-16">
               <Container className="max-w-3xl">
                 <SectionHeading eyebrow="Policies" title="Cancellation and refunds" />
-                <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6">
-                  <p className="flex items-start gap-2 font-semibold text-rose-800">
-                    <ShieldAlert className="mt-0.5 shrink-0" size={20} aria-hidden /> {policy.summary}
-                  </p>
-                  {policy.refundableCases?.length > 0 && (
-                    <ul className="mt-4 list-disc space-y-2 pl-6 text-slate-700">
-                      {policy.refundableCases.map((c) => (
-                        <li key={c}>{c}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {policy.notes && <p className="mt-4 text-sm text-slate-600">{policy.notes}</p>}
+                <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-6">
+                  <ShieldAlert className="mt-0.5 shrink-0 text-rose-800" size={20} aria-hidden />
+                  <div className="min-w-0 flex-1">
+                    <PolicyText policy={policy} summaryClass="font-semibold text-rose-800" casesClass="text-slate-700" notesClass="text-sm text-slate-600" />
+                  </div>
                 </div>
                 <div className="mt-8 flex flex-wrap gap-3">
                   <Button to="/tours">Browse tours</Button>

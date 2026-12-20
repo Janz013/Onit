@@ -6,7 +6,7 @@ import HeroBackdrop from '../../components/home/HeroBackdrop'
 import HeroPhotoStack from '../../components/home/HeroPhotoStack'
 import HomeCta from '../../components/home/HomeCta'
 import { CardSkeletons, ErrorState } from '../../components/ui/States'
-import TourCard from '../../components/catalogue/TourCard'
+import TourCarousel from '../../components/catalogue/TourCarousel'
 import DestinationCard from '../../components/catalogue/DestinationCard'
 import ReviewCard from '../../components/catalogue/ReviewCard'
 import useApi from '../../hooks/useApi'
@@ -89,9 +89,7 @@ export default function HomePage() {
               {loading ? (
                 <CardSkeletons />
               ) : (
-                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {tours?.map((t, i) => <TourCard key={t.id} tour={t} index={i} />)}
-                </div>
+                tours?.length > 0 && <TourCarousel tours={tours} label="Popular tours" />
               )}
             </Container>
           </section>

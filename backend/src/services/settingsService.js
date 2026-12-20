@@ -67,6 +67,9 @@ function checkPaymentOptions(options) {
       if (!QR_METHODS.includes(o.method)) throw ApiError.unprocessable('This payment option cannot have a QR code', [{ field: `options[${i}].qrUrl`, message: 'Only GCash, Maya, bank transfer or other options can have a QR code' }]);
       if (!isUploadedImage(o.qrUrl)) throw ApiError.unprocessable('Upload the QR code again', [{ field: `options[${i}].qrUrl`, message: 'Upload the QR code again' }]);
     }
+    if (o?.logoUrl != null && o.logoUrl !== '' && !isUploadedImage(o.logoUrl)) {
+      throw ApiError.unprocessable('Upload the logo again', [{ field: `options[${i}].logoUrl`, message: 'Upload the logo again' }]);
+    }
     if (o?.paymentLink == null || o.paymentLink === '') return;
     if (o.method !== 'WISE') throw ApiError.unprocessable('Only the Wise option can have a payment link', [{ field: `options[${i}].paymentLink`, message: 'Only the Wise option can have a payment link' }]);
     if (!isWiseLink(o.paymentLink)) throw ApiError.unprocessable('Enter your Wise payment link', [{ field: `options[${i}].paymentLink`, message: 'Use the link Wise gives you, starting with https://wise.com/pay/' }]);

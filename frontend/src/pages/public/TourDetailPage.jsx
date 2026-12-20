@@ -16,6 +16,7 @@ import { MAX_TRIP_TOURS, addToTrip, tripItemFrom } from '../../lib/tripCart'
 import { approxPrices } from '../../lib/currency'
 import DepartureCalendar from '../../components/booking/DepartureCalendar'
 import TourTypePicker from '../../components/booking/TourTypePicker'
+import PolicyText from '../../components/booking/PolicyText'
 import { priceFor, resolveType } from '../../lib/tourType'
 
 function Section({ title, children, id }) {
@@ -347,17 +348,11 @@ export default function TourDetailPage() {
                 </p>
               )}
               {policy && (
-                <div className="rounded-xl bg-rose-50 p-4">
-                  <p className="flex items-start gap-2 font-semibold text-rose-800">
-                    <ShieldAlert size={18} className="mt-0.5 shrink-0" aria-hidden /> {policy.summary}
-                  </p>
-                  {policy.refundableCases?.length > 0 && (
-                    <ul className="mt-2 list-disc space-y-1 pl-8 text-sm text-slate-700">
-                      {policy.refundableCases.map((c) => (
-                        <li key={c}>{c}</li>
-                      ))}
-                    </ul>
-                  )}
+                <div className="flex items-start gap-2 rounded-xl bg-rose-50 p-4">
+                  <ShieldAlert size={18} className="mt-0.5 shrink-0 text-rose-800" aria-hidden />
+                  <div className="min-w-0 flex-1">
+                    <PolicyText policy={policy} summaryClass="font-semibold text-rose-800" casesClass="text-sm text-slate-700" notesClass="text-sm text-slate-600" />
+                  </div>
                 </div>
               )}
             </Section>
