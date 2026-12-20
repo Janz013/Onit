@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ExternalLink, LogOut, Menu, X } from 'lucide-react'
+import { ExternalLink, LogOut, Menu, Search, X } from 'lucide-react'
 import { useAuth } from '../../context/auth'
 import { navFor } from '../../lib/adminNav'
 import { Avatar } from '../layout/UserMenu'
@@ -8,6 +8,7 @@ import { Loading } from '../ui/States'
 import ToastProvider from './ToastProvider'
 import ConfirmProvider from './ConfirmProvider'
 import NotificationBell from './NotificationBell'
+import { AdminTitleSlot } from '../../context/adminHeader'
 
 function SideNav({ role, onNavigate }) {
   return (
@@ -79,16 +80,27 @@ function Sidebar({ user, onNavigate, onLogout, top }) {
   )
 }
 
-/** "Catalogue / Tour packages" for the page being shown. */
-function useSection(role, pathname) {
-  let best = null
-  for (const g of navFor(role))
-    for (const i of g.items) {
-      const hit = i.end ? pathname === i.to : pathname === i.to || pathname.startsWith(i.to + '/')
-      if (hit && (!best || i.to.length > best.item.to.length)) best = { group: g.group, item: i }
-    }
-  if (!best && pathname.startsWith('/admin/profile')) return { group: null, label: 'Profile & security' }
-  return best ? { group: best.group === best.item.label ? null : best.group, label: best.item.label } : null
+/** Top-bar search: finds reservations from any admin page by opening the filtered list. */
+function ReservationSearch() {
+  const navigate = useNavigate()
+  const onSubmit = (e) => {
+    e.preventDefault()
+    const q = new FormData(e.currentTarget).get('q').trim()
+    navigate(q ? `/admin/reservations?q=${encodeURIComponent(q)}` : '/admin/reservations')
+  }
+  return (
+    <form role="search" onSubmit={onSubmit} className="relative hidden w-64 shrink-0 md:block xl:w-80">
+      <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
+      <input
+        name="q"
+        type="search"
+        aria-label="Search reservations"
+        placeholder="Search reservations"
+        title="Reference, name, email or phone"
+        className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-base text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sea-400 focus:bg-white focus:ring-2 focus:ring-sea-100 sm:text-sm"
+      />
+    </form>
+  )
 }
 
 /** Shell for every /admin page: sidebar (drawer on small screens), top bar, toasts. */
@@ -97,6 +109,7 @@ export default function AdminLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
+  const [titleSlot, setTitleSlot] = useState(null)
 
   useEffect(() => {
     window.scrollTo?.(0, 0)
@@ -113,8 +126,6 @@ export default function AdminLayout() {
     await logout()
     navigate('/admin/login', { replace: true })
   }
-
-  const section = useSection(user?.role, pathname)
 
   return (
     <ToastProvider>
@@ -150,14 +161,13 @@ export default function AdminLayout() {
         )}
 
         <div className="lg:pl-64">
-          <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-slate-200 bg-white px-4 sm:px-6">
+          <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
             <button type="button" onClick={() => setOpen(true)} className="-ml-1 rounded-lg p-2 text-brand-700 hover:bg-slate-100 lg:hidden" aria-label="Open menu">
               <Menu size={22} aria-hidden />
             </button>
-            <p className="min-w-0 flex-1 truncate text-sm">
-              {section?.group && <span className="text-slate-400">{section.group} <span className="mx-1.5 text-slate-300">/</span></span>}
-              <span className="font-semibold text-slate-800">{section?.label}</span>
-            </p>
+            {/* The page's title is placed here by its AdminHeader. */}
+            <div ref={setTitleSlot} className="min-w-0 flex-1" />
+            <ReservationSearch />
             <NotificationBell />
             <Link to="/" className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-sea-300 hover:text-brand-700 sm:inline-flex">
               View website <ExternalLink size={13} aria-hidden />
@@ -167,10 +177,12 @@ export default function AdminLayout() {
               <span className="sr-only">Profile & security</span>
             </Link>
           </header>
-          <main id="admin-main" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-            <Suspense fallback={<Loading className="min-h-[50vh]" />}>
-              <Outlet />
-            </Suspense>
+          <main id="admin-main" className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
+            <AdminTitleSlot.Provider value={titleSlot}>
+              <Suspense fallback={<Loading className="min-h-[50vh]" />}>
+                <Outlet />
+              </Suspense>
+            </AdminTitleSlot.Provider>
           </main>
         </div>
       </div>

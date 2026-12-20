@@ -30,7 +30,7 @@ const [DATE, COUNT, CONTACT, REVIEW] = [0, 1, 2, 3]
 const initialValues = () => ({
   scheduleId: null,
   tourType: null,
-  numTravelers: 1,
+  numTravelers: 0, // the visitor must choose; starting at 1 let people skip past it
   contact: { name: '', email: '', phone: '' },
   specialRequests: '',
   meetingPlace: '',
@@ -64,18 +64,19 @@ function Summary({ tour, schedule, numTravelers, tourType }) {
       </div>
       <div className="space-y-3 p-5 text-sm">
         <p className="font-display text-lg font-bold text-brand-700">{tour.title}</p>
-        <p className="text-slate-600" data-testid="summary-type">{tourTypeLabel(tourType, { long: true })}</p>
+        <p className="text-slate-600" data-testid="summary-type">{tourType ? tourTypeLabel(tourType, { long: true }) : 'Joiners or private: not chosen yet'}</p>
         <p className="flex items-center gap-2 text-slate-600">
           <CalendarDays size={16} aria-hidden />
           {schedule ? `${formatLongDate(schedule.departureDate)}${schedule.departureTime ? ` · ${formatTime(schedule.departureTime)}` : ''}` : 'Choose a date'}
         </p>
         <p className="flex items-center gap-2 text-slate-600">
-          <Users size={16} aria-hidden /> {numTravelers} traveler{numTravelers === 1 ? '' : 's'} × {peso(price)}
+          <Users size={16} aria-hidden /> {numTravelers} traveler{numTravelers === 1 ? '' : 's'}
+          {tourType && <> × {peso(price)}</>}
         </p>
         <div className="flex items-baseline justify-between border-t border-slate-100 pt-3">
           <span className="font-semibold text-slate-700">Estimated total</span>
           <span className="font-display text-2xl font-bold text-brand-700" data-testid="summary-total">
-            {peso(Number(price) * numTravelers)}
+            {tourType ? peso(Number(price) * numTravelers) : '—'}
           </span>
         </div>
         <p className="flex items-start gap-2 rounded-lg bg-sea-50 p-3 text-xs text-sea-900">
@@ -198,6 +199,7 @@ function StepCount({ register, errors, min, max, value, setCount, tour, schedule
               valueAsNumber: true,
               required: 'Please enter the number of travelers',
               validate: (v) => {
+                if (!v) return 'Please choose how many travelers are joining'
                 if (!Number.isInteger(v)) return 'Please enter a whole number'
                 if (v < min) return `This tour needs at least ${min} traveler${min === 1 ? '' : 's'}`
                 if (v > max) return `At most ${max} travelers per reservation. For a bigger group, make another reservation or contact us.`
@@ -337,6 +339,7 @@ export default function BookingWizardPage() {
   const [draft] = useState(() => loadDraft(slug))
   const requestedSchedule = Number(searchParams.get('schedule')) || null
   const requestedType = ['JOINERS', 'PRIVATE'].includes(searchParams.get('type')) ? searchParams.get('type') : null
+  const requestedTravelers = Math.max(0, Math.floor(Number(searchParams.get('travelers')) || 0)) // chosen on the tour page
   const [stepState, setStep] = useState(() => (draft && (!requestedSchedule || requestedSchedule === draft.values?.scheduleId) ? Math.min(draft.step ?? 0, REVIEW) : 0))
   const [idempotencyKey, setIdempotencyKey] = useState(() => draft?.idempotencyKey || newIdempotencyKey())
   const headingRef = useRef(null)
@@ -344,7 +347,7 @@ export default function BookingWizardPage() {
 
   const form = useForm({
     mode: 'onTouched',
-    defaultValues: { ...initialValues(), ...draft?.values, ...(requestedSchedule && { scheduleId: requestedSchedule }), ...(requestedType && { tourType: requestedType }), agree: false },
+    defaultValues: { ...initialValues(), ...draft?.values, ...(requestedSchedule && { scheduleId: requestedSchedule }), ...(requestedType && { tourType: requestedType }), ...(requestedTravelers && { numTravelers: requestedTravelers }), agree: false },
   })
   const { register, control, handleSubmit, trigger, setValue, getValues, setError, clearErrors, formState } = form
   const { errors, isSubmitting } = formState
@@ -352,7 +355,9 @@ export default function BookingWizardPage() {
 
   const schedules = useMemo(() => tour?.schedules ?? [], [tour])
   const schedule = schedules.find((s) => s.id === values.scheduleId) ?? null
-  const tourType = resolveType(tour, values.tourType)
+  // A tour offering both joiners and private has no default: the guest must pick one.
+  const mustChooseType = offeredTypes(tour).length > 1
+  const tourType = mustChooseType ? (offeredTypes(tour).includes(values.tourType) ? values.tourType : null) : resolveType(tour, null)
   const minTravelers = Math.max(1, tour?.minTravelers ?? 1)
   // A restored draft may point at a date that has since closed: start again from the date.
   const step = stepState > DATE && !schedule && tour ? DATE : stepState
@@ -396,6 +401,7 @@ export default function BookingWizardPage() {
     setValue('scheduleId', id, { shouldValidate: true })
   }
 
+  // From 0, "+" jumps straight to the tour's minimum; "−" stops at the minimum.
   const setCount = (n) => setValue('numTravelers', Math.min(maxTravelers, Math.max(minTravelers, n)), { shouldValidate: true })
 
   const next = async () => {
@@ -408,6 +414,10 @@ export default function BookingWizardPage() {
       }
     }
     const ok = await trigger(fieldsOfStep(step))
+    if (step === COUNT && !tourType) {
+      setError('tourType', { type: 'manual', message: 'Please choose joiners or private' })
+      return
+    }
     if (!ok) return
     goTo(step + 1)
   }
@@ -506,7 +516,7 @@ export default function BookingWizardPage() {
             </div>
 
             {step === DATE && <StepDate tour={tour} schedules={schedules} errors={errors} selectedId={values.scheduleId} onPick={pickSchedule} tourType={tourType} />}
-            {step === COUNT && <StepCount register={register} errors={errors} min={minTravelers} max={maxTravelers} value={values.numTravelers} setCount={setCount} tour={tour} schedule={schedule} tourType={tourType} onType={(t) => setValue('tourType', t)} />}
+            {step === COUNT && <StepCount register={register} errors={errors} min={minTravelers} max={maxTravelers} value={values.numTravelers} setCount={setCount} tour={tour} schedule={schedule} tourType={tourType} onType={(t) => { setValue('tourType', t); clearErrors('tourType') }} />}
             {step === CONTACT && <StepContact register={register} errors={errors} numTravelers={values.numTravelers || 1} requirements={requirements} meetingPoint={tour.meetingPoint} />}
             {step === REVIEW && <StepReview values={values} tour={tour} schedule={schedule} tourType={tourType} register={register} errors={errors} goTo={goTo} />}
 
@@ -520,7 +530,7 @@ export default function BookingWizardPage() {
               ) : null}
               <p className="ml-auto text-right text-xs leading-tight text-slate-500 lg:hidden">
                 Total
-                <span className="block font-display text-base font-bold text-brand-700">{peso(Number(priceFor(tour, schedule, tourType)) * (values.numTravelers || 1))}</span>
+                <span className="block font-display text-base font-bold text-brand-700">{tourType ? peso(Number(priceFor(tour, schedule, tourType)) * (values.numTravelers || 0)) : '—'}</span>
               </p>
               <span className="hidden lg:block lg:flex-1" />
               {step < REVIEW ? (
@@ -535,7 +545,7 @@ export default function BookingWizardPage() {
             </div>
           </form>
           <div className="lg:sticky lg:top-24 lg:self-start">
-            <Summary tour={tour} schedule={schedule} tourType={tourType} numTravelers={values.numTravelers || 1} />
+            <Summary tour={tour} schedule={schedule} tourType={tourType} numTravelers={values.numTravelers || 0} />
           </div>
         </div>
       </Container>

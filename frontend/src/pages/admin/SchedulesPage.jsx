@@ -281,7 +281,7 @@ export default function SchedulesPage() {
   const { notify } = useToast()
   const [filters, setFilters] = useUrlFilters(['view', 'tourPackageId', 'status', 'from', 'to', 'past', 'all'])
   const { data: tours } = useApi('/admin/tours', { limit: 100, status: 'ACTIVE' })
-  const listView = filters.view === 'list'
+  const listView = filters.view !== 'calendar' // the departure list is the landing view
   const params = { limit: 31, ...filters, ...(filters.past ? {} : { upcoming: true }), ...(filters.all ? { all: true } : {}) }
   delete params.past
   delete params.view
@@ -319,24 +319,26 @@ export default function SchedulesPage() {
             </Btn>
           </>
         }
+        toolbar={
+          <div className="admin-card inline-flex gap-1 p-1.5" role="tablist" aria-label="Schedules view">
+            {[
+              ['', 'Departure list', List],
+              ['calendar', 'Calendar', CalendarDays],
+            ].map(([v, label, Icon]) => (
+              <button
+                key={label}
+                type="button"
+                role="tab"
+                aria-selected={(listView ? '' : 'calendar') === v}
+                onClick={() => setFilters({ view: v })}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition ${(listView ? '' : 'calendar') === v ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
+              >
+                <Icon size={16} aria-hidden /> {label}
+              </button>
+            ))}
+          </div>
+        }
       />
-      <div className="admin-card mb-4 inline-flex gap-1 p-1.5" role="tablist" aria-label="Schedules view">
-        {[
-          ['', 'Calendar', CalendarDays],
-          ['list', 'Departure list', List],
-        ].map(([v, label, Icon]) => (
-          <button
-            key={label}
-            type="button"
-            role="tab"
-            aria-selected={(filters.view ?? '') === v}
-            onClick={() => setFilters({ view: v })}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition ${(filters.view ?? '') === v ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
-          >
-            <Icon size={16} aria-hidden /> {label}
-          </button>
-        ))}
-      </div>
       {!listView ? (
         <div className="max-w-5xl overflow-hidden admin-card">
           <AvailabilityCalendar tours={tours} />

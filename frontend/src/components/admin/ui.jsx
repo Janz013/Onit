@@ -1,21 +1,46 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, SearchX, X } from 'lucide-react'
+import { useAdminTitleSlot } from '../../context/adminHeader'
 
-export function AdminHeader({ title, subtitle, back, actions }) {
-  return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+/**
+ * A page's title and main buttons. Inside the admin the title sits in the top bar (with a back
+ * arrow on detail pages), and `toolbar` (e.g. tabs) shares one row with the buttons, so the
+ * page's content starts higher. Without the layout the title shows in place.
+ */
+export function AdminHeader({ title, subtitle, back, actions, toolbar }) {
+  const slot = useAdminTitleSlot()
+  const heading = (
+    <div className="flex min-w-0 items-center gap-2">
+      {back && (
+        <Link to={back.to} className="-ml-1.5 shrink-0 rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-brand-700" title={back.label}>
+          <ChevronLeft size={20} aria-hidden />
+          <span className="sr-only">{back.label}</span>
+        </Link>
+      )}
       <div className="min-w-0">
-        {back && (
-          <Link to={back.to} className="mb-2 inline-flex items-center gap-1 rounded-md text-xs font-semibold text-slate-500 transition hover:text-sea-700">
-            <ChevronLeft size={15} aria-hidden /> {back.label}
-          </Link>
+        <h1 className="truncate font-sans text-lg font-semibold leading-tight tracking-tight text-slate-900">{title}</h1>
+        {subtitle && (
+          <p className="hidden truncate text-xs text-slate-500 md:block" title={typeof subtitle === 'string' ? subtitle : undefined}>
+            {subtitle}
+          </p>
         )}
-        <h1 className="font-sans text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-1.5 max-w-3xl text-sm text-slate-500">{subtitle}</p>}
       </div>
+    </div>
+  )
+  const bar = (toolbar || actions) && (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0 max-w-full">{toolbar}</div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
+  )
+  if (slot) return <>{createPortal(heading, slot)}{bar}</>
+  return (
+    <>
+      <div className="mb-4">{heading}</div>
+      {bar}
+    </>
   )
 }
 
@@ -61,9 +86,9 @@ const ICON_TONE = {
 }
 
 /** A key number: label, value and a short note. Links somewhere when `to` is given. */
-export function Stat({ label, value, hint, icon: Icon, tone = 'brand', to, compact = false }) {
+export function Stat({ label, value, hint, icon: Icon, tone = 'brand', to }) {
   const body = (
-    <div className={`admin-card flex h-full flex-col ${compact ? 'p-4' : 'p-5'} transition ${to ? 'group-hover:shadow-md' : ''}`}>
+    <div className={`admin-card flex h-full flex-col p-5 transition ${to ? 'group-hover:shadow-md' : ''}`}>
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-slate-500">{label}</p>
         {Icon && (
@@ -72,7 +97,7 @@ export function Stat({ label, value, hint, icon: Icon, tone = 'brand', to, compa
           </span>
         )}
       </div>
-      <p className={`mt-2 font-semibold leading-none tracking-tight text-slate-900 tabular-nums ${compact ? 'text-2xl' : 'text-[1.75rem]'}`}>{value}</p>
+      <p className="mt-2 text-[1.75rem] font-semibold leading-none tracking-tight text-slate-900 tabular-nums">{value}</p>
       {hint && <p className="mt-2 text-xs text-slate-500">{hint}</p>}
     </div>
   )
@@ -193,10 +218,11 @@ export function Table({ head, children, empty, caption }) {
     })
   })
   return (
-    <div className="overflow-x-auto">
+    // On computers the rows scroll inside the box (headings stay put) instead of the whole page.
+    <div className="overflow-x-auto sm:max-h-[max(22rem,calc(100dvh-15rem))] sm:overflow-y-auto">
       <table ref={ref} onClick={openRow} className="rtable w-full text-left text-sm sm:min-w-[640px]">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className="border-y border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+        <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] shadow-[inset_0_-1px_0_#e2e8f0,inset_0_1px_0_#e2e8f0] uppercase tracking-wider text-slate-500">
           <tr>
             {head.map((h, i) => (
               <th key={i} scope="col" className={`px-4 py-3 font-semibold ${h?.className ?? ''}`}>

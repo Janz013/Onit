@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
-import { Backpack, CalendarDays, Check, ChevronDown, ChevronLeft, Clock, Info, ListPlus, MapPin, ShieldAlert, ShieldCheck, Users, X as XIcon } from 'lucide-react'
+import { Backpack, CalendarDays, Check, ChevronDown, ChevronLeft, Clock, Info, ListPlus, MapPin, Minus, Plus, ShieldAlert, ShieldCheck, Users, X as XIcon } from 'lucide-react'
 import Container from '../../components/ui/Container'
 import Photo from '../../components/ui/Photo'
 import StarRating from '../../components/ui/StarRating'
@@ -17,7 +17,7 @@ import { approxPrices } from '../../lib/currency'
 import DepartureCalendar from '../../components/booking/DepartureCalendar'
 import TourTypePicker from '../../components/booking/TourTypePicker'
 import PolicyText from '../../components/booking/PolicyText'
-import { priceFor, resolveType } from '../../lib/tourType'
+import { offeredTypes, priceFor, resolveType } from '../../lib/tourType'
 
 function Section({ title, children, id }) {
   return (
@@ -64,14 +64,31 @@ export function BookingCard({ tour }) {
   const schedules = useMemo(() => tour.schedules ?? [], [tour.schedules])
   const [selectedId, setSelectedId] = useState(schedules[0]?.id ?? null)
   const selected = schedules.find((s) => s.id === selectedId)
-  const [wantedType, setType] = useState(null)
-  const tourType = resolveType(tour, wantedType)
-  const price = priceFor(tour, selected, tourType)
+  const [wantedType, setWantedType] = useState(null)
+  const [ask, setAsk] = useState('') // what's missing before the tour can go in the trip
+  // Offering both joiners and private: nothing is picked until the guest chooses.
+  const offered = offeredTypes(tour)
+  const tourType = offered.length > 1 ? (offered.includes(wantedType) ? wantedType : null) : resolveType(tour, null)
+  const setType = (t) => {
+    setWantedType(t)
+    setAsk('')
+  }
+  // Travelers start at 0 so nobody adds a tour for 1 by accident; "+" from 0 jumps to the minimum.
+  const minTravelers = Math.max(1, tour.minTravelers ?? 1)
+  const maxTravelers = Math.max(minTravelers, Math.min(tour.maxTravelersPerBooking ?? 50, 50))
+  const [count, setCountState] = useState(0)
+  const setCount = (n) => {
+    setCountState(n < minTravelers ? (n > count ? minTravelers : 0) : Math.min(maxTravelers, n))
+    setAsk('')
+  }
+  const price = tourType ? priceFor(tour, selected, tourType) : Math.min(...offered.map((t) => Number(priceFor(tour, selected, t))))
   const trip = useTripCart()
   const inTrip = selected && trip.some((i) => i.scheduleId === selected.id)
   const tripFull = trip.length >= MAX_TRIP_TOURS && !inTrip
   const addSelected = () => {
-    addToTrip(tripItemFrom(tour, selected, Math.max(1, tour.minTravelers ?? 1), tourType))
+    if (!tourType) return setAsk('Please choose joiners or private first.')
+    if (!count) return setAsk('Please choose how many travelers first.')
+    addToTrip(tripItemFrom(tour, selected, count, tourType))
   }
 
   return (
@@ -79,7 +96,7 @@ export function BookingCard({ tour }) {
       <div className="mb-3">
         <TourTypePicker tour={tour} schedule={selected} value={tourType} onChange={setType} compact />
       </div>
-      <p className="text-sm text-slate-600">Price per person</p>
+      <p className="text-sm text-slate-600">{tourType ? 'Price per person' : 'Price per person, from'}</p>
       <p className="font-display text-2xl font-bold text-brand-700">{peso(price)}</p>
       {approxPrices(price, settings?.company?.exchangeRates).length > 0 && (
         <p className="mt-0.5 text-xs text-slate-500">
@@ -135,11 +152,38 @@ export function BookingCard({ tour }) {
         </p>
       )}
 
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <p className="flex items-center gap-2 text-sm font-semibold text-brand-700">
+          <Users size={16} aria-hidden /> Travelers
+        </p>
+        <div className="flex items-center gap-2" role="group" aria-label="Number of travelers">
+          <button type="button" onClick={() => setCount(count - 1)} disabled={count === 0} aria-label="One traveler fewer" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-brand-700 hover:bg-slate-50 disabled:opacity-40">
+            <Minus size={16} aria-hidden />
+          </button>
+          <span className="w-8 text-center text-base font-semibold tabular-nums text-brand-800" aria-live="polite">
+            {count}
+          </span>
+          <button type="button" onClick={() => setCount(count + 1)} disabled={count >= maxTravelers} aria-label="One more traveler" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-brand-700 hover:bg-slate-50 disabled:opacity-40">
+            <Plus size={16} aria-hidden />
+          </button>
+        </div>
+      </div>
+      {count > 0 && tourType && (
+        <p className="mt-1 text-right text-sm text-slate-600">
+          {count} × {peso(price)} = <strong className="text-brand-700">{peso(Number(price) * count)}</strong>
+        </p>
+      )}
+      {ask && (
+        <p className="mt-2 text-sm font-medium text-rose-700" role="alert">
+          {ask}
+        </p>
+      )}
+
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           type="button"
           disabled={!selected}
-          onClick={() => navigate(`/book/${tour.slug}?schedule=${selected.id}&type=${tourType}`)}
+          onClick={() => navigate(`/book/${tour.slug}?schedule=${selected.id}${tourType ? `&type=${tourType}` : ''}${count ? `&travelers=${count}` : ''}`)}
           className="rounded-lg bg-accent-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Reserve now

@@ -41,6 +41,13 @@ describe('Admin layout and roles', () => {
       { auth: fakeAuth(user) },
     )
 
+  it('the top-bar search opens the reservations list filtered by what was typed', async () => {
+    const user = userEvent.setup()
+    layout(staffUser)
+    await user.type(screen.getByRole('searchbox', { name: 'Search reservations' }), 'OIP-261218{Enter}')
+    expect(location()).toBe('/admin/reservations?q=OIP-261218')
+  })
+
   it('staff do not see admin-only areas', () => {
     layout(staffUser)
     const nav = screen.getAllByRole('navigation', { name: 'Admin' })[0]
@@ -125,10 +132,15 @@ describe('SchedulesPage', () => {
     vi.clearAllMocks()
     mockGet(api, { '/admin/tours': { data: [{ id: 1, title: 'Underground River Tour' }] }, '/admin/schedules': { data: [sched], meta: { page: 1, totalPages: 1, total: 1 } } })
   })
-  const open = (url = '/admin/schedules?view=list') => renderAt(url, <Route path="/admin/schedules" element={<SchedulesPage />} />, { auth: fakeAuth(adminUser) })
+  const open = (url = '/admin/schedules') => renderAt(url, <Route path="/admin/schedules" element={<SchedulesPage />} />, { auth: fakeAuth(adminUser) })
 
-  it('opens on the availability calendar; the departure list is a tab', async () => {
+  it('opens on the departure list; the availability calendar is a tab', async () => {
     open('/admin/schedules')
+    expect(await screen.findByRole('tab', { name: /Departure list/, selected: true })).toBeInTheDocument()
+  })
+
+  it('shows the availability calendar on its tab, without loading the list', async () => {
+    open('/admin/schedules?view=calendar')
     expect(await screen.findByRole('tab', { name: /Calendar/, selected: true })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Next month' })).toBeInTheDocument()
     expect(api.get).not.toHaveBeenCalledWith('/admin/schedules', expect.anything())
@@ -388,18 +400,13 @@ describe('OverviewPage', () => {
     popularPackages: [],
   }
 
-  it('greets on the home page photos, with shortcuts to the daily jobs', async () => {
+  it('greets in a slim strip with the day\'s summary and shortcuts', async () => {
     vi.clearAllMocks()
     mockGet(api, { '/admin/stats': { data: stats } })
-    const { container } = renderAt('/admin', <Route path="/admin" element={<OverviewPage />} />, {
-      auth: fakeAuth(adminUser),
-      settings: { homepage: { heroBackgrounds: ['https://res.cloudinary.com/demo/image/upload/v1/site/bay.jpg'] } },
-    })
+    renderAt('/admin', <Route path="/admin" element={<OverviewPage />} />, { auth: fakeAuth(adminUser) })
     expect(await screen.findByRole('heading', { name: /Good day/ })).toBeInTheDocument()
-    expect(container.querySelector('img[src*="site/bay.jpg"]')).not.toBeNull() // the staff's own home page photo
-    expect(screen.getByRole('link', { name: /Review reservations\s*3 waiting for confirmation/ })).toHaveAttribute('href', '/admin/reservations?status=PENDING')
-    expect(screen.getByRole('link', { name: /Departure calendar/ })).toHaveAttribute('href', '/admin/schedules')
+    expect(screen.getByRole('heading', { name: /Good day/ }).nextElementSibling).toHaveTextContent(/3 reservations waiting for confirmation/)
+    expect(screen.getByRole('link', { name: /Review reservations \(3\)/ })).toHaveAttribute('href', '/admin/reservations?status=PENDING')
     expect(screen.getByRole('link', { name: /Add a tour/ })).toHaveAttribute('href', '/admin/tours/new')
-    expect(screen.getByRole('link', { name: /^Payments/ })).toHaveAttribute('href', '/admin/payments')
   })
 })

@@ -29,7 +29,7 @@ async function fillUpToReview(user, { travelers = 2, onTravelers } = {}) {
   await cont(user)
   await screen.findByRole('heading', { name: 'How many are travelling?' })
   if (onTravelers) await onTravelers()
-  for (let i = 1; i < travelers; i++) await user.click(screen.getByRole('button', { name: 'Add a traveler' }))
+  for (let i = 0; i < travelers; i++) await user.click(screen.getByRole('button', { name: 'Add a traveler' }))
   await cont(user)
   await screen.findByRole('heading', { name: 'Lead traveler details' })
   await user.type(screen.getByLabelText(/Lead traveler's full name/), 'Maria Santos')
@@ -99,6 +99,10 @@ describe('BookingWizardPage', () => {
     await screen.findByRole('heading', { name: 'How many are travelling?' })
     expect(screen.getByText('Between 1 and 20 per reservation.')).toBeInTheDocument()
     const input = screen.getByLabelText('How many travelers?')
+    // Starts at 0 so nobody books for 1 by accident: they must choose.
+    expect(input).toHaveValue(0)
+    await cont(user)
+    expect(await screen.findByText('Please choose how many travelers are joining')).toBeInTheDocument()
     await user.clear(input)
     await user.type(input, '25')
     await cont(user)
@@ -116,6 +120,7 @@ describe('BookingWizardPage', () => {
     await screen.findByRole('heading', { name: 'Choose your departure date' })
     await cont(user)
     await screen.findByRole('heading', { name: 'How many are travelling?' })
+    await user.click(screen.getByRole('button', { name: 'Add a traveler' }))
     await cont(user)
     await screen.findByRole('heading', { name: 'Lead traveler details' })
     expect(screen.getByText(/For this tour: Hotel pick-up within the city/)).toBeInTheDocument()
@@ -137,6 +142,8 @@ describe('BookingWizardPage', () => {
     renderWizard()
     await screen.findByRole('heading', { name: 'Choose your departure date' })
     await cont(user)
+    await screen.findByRole('heading', { name: 'How many are travelling?' })
+    await user.click(screen.getByRole('button', { name: 'Add a traveler' }))
     await cont(user)
     await screen.findByRole('heading', { name: 'Lead traveler details' })
     await cont(user)
@@ -194,6 +201,8 @@ describe('BookingWizardPage', () => {
     const first = renderWizard()
     await screen.findByRole('heading', { name: 'Choose your departure date' })
     await cont(user)
+    await screen.findByRole('heading', { name: 'How many are travelling?' })
+    await user.click(screen.getByRole('button', { name: 'Add a traveler' }))
     await cont(user)
     await user.type(await screen.findByLabelText(/Lead traveler's full name/), 'Maria Santos')
     first.unmount()
@@ -227,11 +236,18 @@ describe('BookingWizardPage: joiners or private', () => {
     await fillUpToReview(user, {
       onTravelers: async () => {
         expect(screen.getByRole('heading', { name: 'Joiners or private tour?' })).toBeInTheDocument()
-        expect(screen.getByRole('radio', { name: /Joiners/ })).toHaveAttribute('aria-checked', 'true')
+        // Nothing is picked for the guest: they must choose before continuing.
+        expect(screen.getByRole('radio', { name: /Joiners/ })).toHaveAttribute('aria-checked', 'false')
+        expect(screen.getByRole('radio', { name: /Private/ })).toHaveAttribute('aria-checked', 'false')
+        expect(screen.getByTestId('summary-type')).toHaveTextContent('not chosen yet')
+        await cont(user)
+        expect(await screen.findByText('Please choose joiners or private')).toBeInTheDocument()
+        expect(screen.getByText('Please choose how many travelers are joining')).toBeInTheDocument()
         await user.click(screen.getByRole('radio', { name: /Private/ }))
+        expect(screen.queryByText('Please choose joiners or private')).not.toBeInTheDocument()
         expect(screen.getByRole('radio', { name: /Private/ })).toHaveTextContent('₱4,000 / person')
         expect(screen.getByTestId('summary-type')).toHaveTextContent('Private tour')
-        expect(screen.getByTestId('summary-total')).toHaveTextContent('₱4,000')
+        expect(screen.getByTestId('summary-total')).toHaveTextContent('₱0') // no travelers chosen yet
       },
     })
     expect(screen.getByText('Private tour', { selector: 'dd' })).toBeInTheDocument()
@@ -240,6 +256,15 @@ describe('BookingWizardPage: joiners or private', () => {
     await user.click(screen.getByRole('button', { name: 'Send reservation' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
     expect(api.post.mock.calls[0][1]).toMatchObject({ scheduleId: 4, tourType: 'PRIVATE', numTravelers: 2 })
+  })
+
+  it('starts with the number of travelers chosen on the tour page', async () => {
+    const user = userEvent.setup()
+    renderWizard(`/book/${SLUG}?schedule=4&type=JOINERS&travelers=3`)
+    await screen.findByRole('heading', { name: 'Choose your departure date' })
+    await cont(user)
+    await screen.findByRole('heading', { name: 'How many are travelling?' })
+    expect(screen.getByLabelText('How many travelers?')).toHaveValue(3)
   })
 
   it('starts with the type chosen on the tour page', async () => {

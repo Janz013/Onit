@@ -90,8 +90,23 @@ describe('TourDetailPage: joiners or private', () => {
     expect(within(types).getByRole('radio', { name: /Joiners/ })).toHaveTextContent('₱2,500')
     await user.click(within(types).getByRole('radio', { name: /Private/ }))
     expect(card.getByText('₱4,000', { selector: 'p' })).toBeInTheDocument()
+    await user.click(card.getByRole('button', { name: 'One more traveler' }))
     await user.click(card.getByRole('button', { name: 'Reserve now' }))
-    expect(screen.getByTestId('location')).toHaveTextContent('/book/underground-river-tour?schedule=2&type=PRIVATE')
+    expect(screen.getByTestId('location')).toHaveTextContent('/book/underground-river-tour?schedule=2&type=PRIVATE&travelers=1')
+  })
+
+  it('picks neither type for the guest: "from" price, and the trip needs a choice first', async () => {
+    const user = userEvent.setup()
+    renderTour()
+    await screen.findByRole('heading', { level: 1 })
+    const card = within(bookingCard())
+    card.getAllByRole('radio', { name: /Joiners|Private/ }).forEach((r) => expect(r).toHaveAttribute('aria-checked', 'false'))
+    expect(card.getByText('Price per person, from')).toBeInTheDocument()
+    await user.click(card.getByRole('button', { name: /Add to my trip/ }))
+    expect(card.getByRole('alert')).toHaveTextContent('Please choose joiners or private first.')
+    await user.click(card.getByRole('button', { name: 'Reserve now' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/book/underground-river-tour?schedule=2')
+    expect(screen.getByTestId('location')).not.toHaveTextContent('type=')
   })
 
   it('says when a tour is private only', async () => {

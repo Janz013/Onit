@@ -174,7 +174,7 @@ export default function ReportsPage() {
                 {empty ? (
                   <p className="p-8 text-center text-sm text-slate-500">Nothing to show for this period.</p>
                 ) : (
-                  <div className="max-h-[65vh] overflow-auto">
+                  <div className="max-h-[max(22rem,calc(100dvh-15rem))] overflow-auto">
                     <table className="w-full min-w-[640px] text-left text-sm">
                       <caption className="sr-only">{data.title}</caption>
                       <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
