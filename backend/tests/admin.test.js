@@ -490,9 +490,27 @@ describe('Settings, reports, activity log, dashboard', () => {
     expect(xlsx.body.subarray(0, 2).toString()).toBe('PK');
     const pdf = await admin.get('/api/admin/reports/payments?format=pdf').buffer(true).parse(bin);
     expect(pdf.body.subarray(0, 4).toString()).toBe('%PDF');
+    expect(pdf.body.toString('latin1')).toMatch(/\/Subtype \/Image/); // the logo letterhead
     const { csvCell } = require('../src/services/reportService');
     expect(csvCell('=HYPERLINK("http://evil")')).toBe(`"'=HYPERLINK(""http://evil"")"`);
     expect(csvCell('-1500.00')).toBe('-1500.00');
+  });
+
+  test('PDF tables: codes read as words, and columns fit their content', () => {
+    const PDFDocument = require('pdfkit');
+    const { humanize, table } = require('../src/utils/pdf');
+    expect(['PARTIALLY_PAID', 'GCASH', 'BANK_TRANSFER', 'CANCELLED', 'OIP-1', 'Paid', 42].map(humanize)).toEqual(['Partly paid', 'GCash', 'Bank transfer', 'Cancelled', 'OIP-1', 'Paid', 42]);
+    // A long text column gives way; the money column keeps its single line.
+    const doc = new PDFDocument({ size: 'A4', margin: 40 });
+    const start = doc.y;
+    table(doc, [{ key: 'note', label: 'Note' }, { key: 'amount', label: 'Amount', type: 'money', align: 'right' }], [{ note: 'word '.repeat(200), amount: 'PHP 1,234,567.00' }], { fit: true });
+    const rowH = doc.y - start;
+    doc.font('Helvetica').fontSize(8.5);
+    const usable = doc.page.width - 80;
+    const amountW = doc.font('Helvetica-Bold').widthOfString('PHP 1,234,567.00') + 10;
+    const expected = doc.font('Helvetica').heightOfString('word '.repeat(200), { width: usable - amountW - 8 });
+    expect(rowH).toBeLessThan(expected + 40);
+    doc.end();
   });
 
   test('dashboard overview has the required figures', async () => {

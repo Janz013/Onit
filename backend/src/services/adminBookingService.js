@@ -140,35 +140,50 @@ async function printSlip(id, res) {
   doc.font('Helvetica').fontSize(8).fillColor(pdf.MUTED).text(`Booked ${b.createdAt.toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })}`, right - 200, top + 2, { width: 200, align: 'right' });
   doc.y = top + 44;
 
-  // Tour and payment, side by side
+  // Tour on the left; payment (with the payments received) and contact stacked on the right, both columns ending level.
   const gap = 12;
   const colW = (width - gap) / 2;
   const balance = Math.max(0, Number(b.totalAmount) - Number(b.amountPaid));
   const departs = time12(b.schedule?.departureTime);
-  const cardsTop = doc.y;
-  const leftBottom = pdf.card(doc, 'Tour', [
+  const payments = b.payments.filter((p) => !p.voidedAt);
+  const method = (m) => (m === 'GCASH' ? 'GCash' : titleCase(m));
+  const tourRows = [
     ['Tour', b.tourPackage.title, { bold: true }],
     ['Destination', b.tourPackage.destination?.name],
     ['Travel date', longDate(b.travelDate), { bold: true }],
     ['Pick-up time', b.pickupTime ? time12(b.pickupTime) : departs ? `Tour departs ${departs}` : 'To be confirmed'],
     ['Meeting point', b.tourPackage.meetingPoint || '—'],
     ['Pick-up place', b.meetingPlace || 'Not given yet'],
-  ], x, cardsTop, colW);
-  const rightBottom = pdf.card(doc, 'Payment', [
+    ['Special requests', b.specialRequests || 'None'],
+  ];
+  const paymentRows = [
     ['Travelers', `${b.numTravelers} × ${pdf.php(b.unitPrice)}`],
     ['Total amount', pdf.php(b.totalAmount), { bold: true }],
     ['Amount paid', pdf.php(b.amountPaid)],
     ['Balance due', pdf.php(balance), { bold: true, color: balance > 0 ? '#9f1239' : '#065f46' }],
-  ], x + colW + gap, cardsTop, colW);
-  doc.y = Math.max(leftBottom, rightBottom) + gap;
-
-  const contactBottom = pdf.card(doc, 'Contact', [
+    ...(payments.length ? [{ divider: 'Payments received' }] : []),
+    ...payments.map((p) => {
+      const refund = p.type === 'REFUND';
+      return [
+        '',
+        `${shortDate(p.paymentDate)} · ${refund ? 'Refund, ' : ''}${method(p.method)}`,
+        { wide: true, sub: p.transactionReference ? `Ref. ${p.transactionReference}` : undefined, right: `${refund ? '- ' : ''}${pdf.php(p.amount)}`, rightColor: refund ? '#9f1239' : undefined },
+      ];
+    }),
+  ];
+  const contactRows = [
     ['Booked by', b.contactName, { bold: true }],
     ['Email', b.contactEmail],
     ['Phone', b.contactPhone],
-    ['Special requests', b.specialRequests || '—'],
-  ], x, doc.y, width);
-  doc.y = contactBottom + 18;
+  ];
+  const cardsTop = doc.y;
+  const rightH = pdf.cardHeight(doc, paymentRows, colW) + gap + pdf.cardHeight(doc, contactRows, colW);
+  const leftH = pdf.cardHeight(doc, tourRows, colW);
+  const leftBottom = pdf.card(doc, 'Tour', tourRows, x, cardsTop, colW, { minHeight: rightH });
+  const payBottom = pdf.card(doc, 'Payment', paymentRows, x + colW + gap, cardsTop, colW);
+  const contactMin = leftH - (payBottom - cardsTop) - gap;
+  const rightBottom = pdf.card(doc, 'Contact', contactRows, x + colW + gap, payBottom + gap, colW, { minHeight: contactMin });
+  doc.y = Math.max(leftBottom, rightBottom) + 18;
 
   // Travelers
   const partial = b.guests.length < b.numTravelers;
@@ -177,30 +192,19 @@ async function printSlip(id, res) {
     doc,
     [{ key: 'n', label: '#', width: 0.3 }, { key: 'name', label: 'Full name', width: 2.6 }, { key: 'type', label: 'Type', width: 0.8 }, { key: 'birth', label: 'Birth date', width: 1.1 }, { key: 'nat', label: 'Nationality', width: 1.2 }],
     b.guests.map((g, i) => ({ n: i + 1, name: `${g.fullName}${g.isLead ? '  (lead)' : ''}`, type: titleCase(g.guestType), birth: shortDate(g.birthDate), nat: g.nationality ?? '' })),
-    { headerFill: pdf.NAVY, headerColor: '#ffffff', fontSize: 9 }
+    { fontSize: 9 }
   );
 
-  const payments = b.payments.filter((p) => !p.voidedAt);
-  if (payments.length) {
-    doc.y += 16;
-    pdf.sectionTitle(doc, 'Payments received');
-    pdf.table(
-      doc,
-      [{ key: 'date', label: 'Date', width: 1 }, { key: 'type', label: 'Type', width: 0.8 }, { key: 'method', label: 'Method', width: 1 }, { key: 'ref', label: 'Reference', width: 1.4 }, { key: 'amount', label: 'Amount', width: 1, align: 'right' }],
-      payments.map((p) => ({ date: shortDate(p.paymentDate), type: titleCase(p.type), method: p.method === 'GCASH' ? 'GCash' : titleCase(p.method), ref: p.transactionReference ?? '', amount: pdf.php(p.amount) })),
-      { headerFill: pdf.NAVY, headerColor: '#ffffff', fontSize: 9 }
-    );
-  }
-
-  // Reminder for the traveler, kept on the same page when it fits
+  // Reminder for the traveler and the staff signature, side by side, kept together on one page
   const note = `Please bring this slip (printed or on your phone) and a valid ID on the day of the tour. Quote ${b.referenceNo} when you pay or contact us.`;
   doc.font('Helvetica').fontSize(8.5);
-  const noteH = doc.heightOfString(note, { width: width - 24 }) + 18;
-  if (doc.y + 18 + noteH > doc.page.height - doc.page.margins.bottom) doc.addPage();
+  const boxH = Math.max(86, doc.heightOfString(note, { width: colW - 24 }) + 18);
+  if (doc.y + 18 + boxH > doc.page.height - doc.page.margins.bottom) doc.addPage();
   const ny = doc.y + 18;
-  doc.roundedRect(x, ny, width, noteH, 6).fill('#f0f9ff');
-  doc.rect(x, ny, 3, noteH).fill(pdf.SKY);
-  doc.fillColor('#075985').text(note, x + 14, ny + 9, { width: width - 24 });
+  doc.roundedRect(x, ny, colW, boxH, 6).fill('#f0f9ff');
+  doc.rect(x, ny, 3, boxH).fill(pdf.SKY);
+  doc.font('Helvetica').fontSize(8.5).fillColor('#075985').text(note, x + 14, ny + 10, { width: colW - 24 });
+  pdf.signatureBox(doc, x + colW + gap, ny, colW, boxH, { title: 'Verified by' });
 
   pdf.footer(doc, `${company.name} · ${b.referenceNo}`);
   doc.end();

@@ -208,7 +208,8 @@ r.get('/reports/:type', adminOnly, validate(v.report), async (req, res) => {
   const report = await reports.run(req.data.type, req.data);
   const format = req.data.format ?? 'json';
   if (format === 'json') return ok(res, report);
-  const company = (await prisma.websiteSetting.findUnique({ where: { key: 'company' } }))?.value?.name ?? 'On-It Palawan Travel and Tours';
+  const companyInfo = (await prisma.websiteSetting.findUnique({ where: { key: 'company' } }))?.value ?? {};
+  const company = companyInfo.name ?? 'On-It Palawan Travel and Tours';
   const filename = `${req.data.type}-${localYmd()}.${format}`;
   await prisma.activityLog.create({ data: { userId: req.user.id, action: 'REPORT_EXPORTED', entityType: 'Report', details: { type: req.data.type, format }, ipAddress: req.ip?.slice(0, 45) } });
   if (format === 'csv') {
@@ -221,7 +222,7 @@ r.get('/reports/:type', adminOnly, validate(v.report), async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     return res.send(Buffer.from(await reports.toXlsx(report, company)));
   }
-  reports.toPdf(report, company, res, filename);
+  reports.toPdf(report, { ...companyInfo, name: company }, res, filename);
 });
 
 // ── Activity log (ADMIN) ──

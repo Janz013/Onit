@@ -14,6 +14,9 @@ function logo() {
   if (logoBytes === undefined) logoBytes = fs.existsSync(LOGO) ? fs.readFileSync(LOGO) : null;
   return logoBytes;
 }
+/** "PARTIALLY_PAID" → "Partly paid", "GCASH" → "GCash", "BANK_TRANSFER" → "Bank transfer". */
+const WORDS = { PARTIALLY_PAID: 'Partly paid', GCASH: 'GCash' };
+const humanize = (v) => (typeof v === 'string' && /^[A-Z][A-Z_]+$/.test(v) ? WORDS[v] ?? v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, ' ') : v);
 // pdfkit's built-in fonts can't draw "₱", so PDFs use "PHP".
 const php = (v) => `PHP ${Number(v ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -26,53 +29,126 @@ function startPdf(res, filename, { landscape = false } = {}) {
   return doc;
 }
 
-function header(doc, companyName, title, subtitle) {
-  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(16).text(companyName);
-  doc.moveDown(0.2).font('Helvetica-Bold').fontSize(13).text(title);
-  if (subtitle) doc.font('Helvetica').fontSize(9).fillColor(MUTED).text(subtitle);
-  doc.moveDown(0.6).strokeColor('#38bdf8').lineWidth(2).moveTo(doc.page.margins.left, doc.y).lineTo(doc.page.width - doc.page.margins.right, doc.y).stroke();
-  doc.moveDown(0.8).fillColor('#000000');
-}
+const KEEP_ON_ONE_LINE = ['money', 'int', 'date', 'check'];
 
-/** Two-column label/value block. */
-function keyValues(doc, rows) {
-  const x = doc.page.margins.left;
-  for (const [k, v] of rows) {
-    const y = doc.y;
-    doc.font('Helvetica').fontSize(9).fillColor(MUTED).text(k, x, y, { width: 150 });
-    doc.font('Helvetica').fontSize(10).fillColor('#000000').text(String(v ?? '—'), x + 160, y, { width: doc.page.width - x * 2 - 160 });
-    doc.moveDown(0.35);
+/**
+ * Column widths that fit the content: each column gets the width of its longest line; when that is too wide
+ * for the page, only text columns give way (the widest first), so numbers, dates and short words never wrap.
+ */
+function fitWidths(doc, columns, rows, usable, fontSize) {
+  const natural = columns.map((c) => {
+    if (c.type === 'check') return 34;
+    let w = doc.font('Helvetica-Bold').fontSize(fontSize).widthOfString(String(c.label));
+    doc.font('Helvetica-Bold'); // totals rows are bold, so measure as bold
+    for (const r of rows) w = Math.max(w, doc.widthOfString(String(r[c.key] ?? '')));
+    return Math.ceil(w) + 10;
+  });
+  const sum = natural.reduce((a, n) => a + n, 0);
+  if (sum <= usable) return natural.map((n) => n + ((usable - sum) * n) / sum);
+  const fixed = columns.map((c) => KEEP_ON_ONE_LINE.includes(c.type));
+  const room = usable - natural.reduce((a, n, i) => a + (fixed[i] ? n : 0), 0);
+  const flex = natural.filter((_, i) => !fixed[i]);
+  if (!flex.length || room < flex.length * 40) return null; // too tight to be clever: fall back to the weights
+  // Largest cap with sum(min(width, cap)) <= room, so short text columns keep their full width.
+  let lo = 0;
+  let hi = Math.max(...flex);
+  for (let k = 0; k < 30; k++) {
+    const mid = (lo + hi) / 2;
+    if (flex.reduce((a, n) => a + Math.min(n, mid), 0) <= room) lo = mid;
+    else hi = mid;
   }
-  doc.x = x;
+  return natural.map((n, i) => (fixed[i] ? n : Math.min(n, lo)));
 }
 
-/** Simple table with header row, zebra striping, page breaks and repeated headers. */
-function table(doc, columns, rows, { headerFill = '#e2e8f0', headerColor = '#000000', fontSize = 8 } = {}) {
+/**
+ * Table with a navy header row, light row lines, page breaks and a repeated header.
+ * Column options: `align`, `width` (relative), `type: 'check'` (an empty tick box for pen and paper),
+ * `color(row)` (text colour per cell). `{ total: true }` styles the last row as a totals row and keeps it on
+ * the same page as the row before it. `{ fit: true }` sizes the columns to their content.
+ */
+function table(doc, columns, rows, { headerFill = NAVY, headerColor = '#ffffff', fontSize = 8.5, total = false, fit = false } = {}) {
   const left = doc.page.margins.left;
   const usable = doc.page.width - left - doc.page.margins.right;
   const totalWeight = columns.reduce((sum, c) => sum + (c.width ?? 1), 0);
-  const widths = columns.map((c) => ((c.width ?? 1) / totalWeight) * usable);
-  const pad = fontSize > 8 ? 5 : 3;
-  const drawRow = (cells, { bold = false, fill, color = '#000000' } = {}) => {
-    const heights = cells.map((cell, i) => doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(fontSize).heightOfString(String(cell ?? ''), { width: widths[i] - 6 }));
-    const h = Math.max(...heights) + pad * 2;
-    if (doc.y + h > doc.page.height - doc.page.margins.bottom) {
+  const widths = (fit && fitWidths(doc, columns, rows, usable, fontSize)) || columns.map((c) => ((c.width ?? 1) / totalWeight) * usable);
+  const pad = fontSize > 8 ? 5 : 3.5;
+  const rowHeight = (cells, font) => Math.max(...cells.map((cell, i) => doc.font(font).fontSize(fontSize).heightOfString(String(cell ?? ''), { width: widths[i] - 8 })), fontSize + 2) + pad * 2;
+  const drawRow = (cells, { head = false, bold = head, fill, color = '#0f172a', source, keepWith = 0 } = {}) => {
+    const font = bold ? 'Helvetica-Bold' : 'Helvetica';
+    const h = rowHeight(cells, font);
+    if (doc.y + h + keepWith > doc.page.height - doc.page.margins.bottom) {
       doc.addPage();
-      if (!bold) drawRow(columns.map((c) => c.label), { bold: true, fill: headerFill, color: headerColor });
+      if (!head) drawRow(columns.map((c) => c.label), { head: true, fill: headerFill, color: headerColor });
     }
     const y = doc.y;
     if (fill) doc.rect(left, y, usable, h).fill(fill);
     let x = left;
     cells.forEach((cell, i) => {
-      doc.fillColor(color).font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(fontSize)
-        .text(String(cell ?? ''), x + 3, y + pad, { width: widths[i] - 6, align: columns[i].align ?? 'left' });
+      const col = columns[i];
+      if (!head && col.type === 'check') {
+        doc.lineWidth(0.8).strokeColor('#94a3b8').rect(x + widths[i] / 2 - 4.5, y + pad + 0.5, 9, 9).stroke();
+      } else {
+        const c = (!head && source && col.color?.(source)) || color;
+        doc.fillColor(c).font(font).fontSize(fontSize).text(String(cell ?? ''), x + 4, y + pad, { width: widths[i] - 8, align: col.align ?? 'left' });
+      }
       x += widths[i];
     });
+    if (!head) doc.lineWidth(0.5).strokeColor(LINE).moveTo(left, y + h).lineTo(left + usable, y + h).stroke();
     doc.y = y + h;
     doc.x = left;
   };
-  drawRow(columns.map((c) => c.label), { bold: true, fill: headerFill, color: headerColor });
-  rows.forEach((r, idx) => drawRow(columns.map((c) => r[c.key]), { fill: idx % 2 ? '#f8fafc' : undefined }));
+  drawRow(columns.map((c) => c.label), { head: true, fill: headerFill, color: headerColor });
+  rows.forEach((r, idx) => {
+    const isTotal = total && idx === rows.length - 1;
+    // The row just before the totals row brings the totals row's height along, so totals never sit alone.
+    const keepWith = total && idx === rows.length - 2 ? rowHeight(columns.map((c) => rows[idx + 1][c.key]), 'Helvetica-Bold') : 0;
+    drawRow(columns.map((c) => r[c.key]), isTotal ? { bold: true, fill: '#e0f2fe', color: NAVY, source: r } : { fill: idx % 2 ? '#f8fafc' : undefined, source: r, keepWith });
+  });
+}
+
+/**
+ * Title block under the letterhead: a small spaced-out label, the title in navy, and a muted line under it.
+ * `aside` is a short right-aligned note (e.g. when the document was made for).
+ */
+function titleBlock(doc, { eyebrow, title, subtitle, aside }) {
+  const x = doc.page.margins.left;
+  const width = doc.page.width - x - doc.page.margins.right;
+  const top = doc.y;
+  const titleW = aside ? width - 230 : width;
+  if (aside) doc.font('Helvetica').fontSize(8).fillColor(MUTED).text(aside, x + width - 220, top + 2, { width: 220, align: 'right' });
+  doc.font('Helvetica-Bold').fontSize(8).fillColor(MUTED).text(eyebrow.toUpperCase(), x, top, { characterSpacing: 1, width: titleW });
+  doc.font('Helvetica-Bold').fontSize(18).fillColor(NAVY).text(title, x, top + 12, { width: titleW });
+  if (subtitle) doc.moveDown(0.15).font('Helvetica').fontSize(9).fillColor(MUTED).text(subtitle, x, doc.y, { width: titleW });
+  doc.x = x;
+  doc.y += 14;
+}
+
+/** A row of figure boxes: [{ label, value, color }]. */
+function stats(doc, items) {
+  if (!items.length) return;
+  const x = doc.page.margins.left;
+  const width = doc.page.width - x - doc.page.margins.right;
+  const gap = 10;
+  const w = (width - gap * (items.length - 1)) / items.length;
+  const y = doc.y;
+  items.forEach((it, i) => {
+    const bx = x + i * (w + gap);
+    doc.lineWidth(0.8).roundedRect(bx, y, w, 44, 6).fillAndStroke('#f8fafc', LINE);
+    doc.font('Helvetica-Bold').fontSize(7).fillColor(MUTED).text(String(it.label).toUpperCase(), bx + 12, y + 9, { width: w - 24, characterSpacing: 0.6, lineBreak: false, ellipsis: true });
+    doc.font('Helvetica-Bold').fontSize(13).fillColor(it.color ?? NAVY).text(String(it.value), bx + 12, y + 21, { width: w - 24, lineBreak: false, ellipsis: true });
+  });
+  doc.x = x;
+  doc.y = y + 44 + 16;
+}
+
+/** A soft box for an empty list ("No reservations for this departure."). */
+function emptyNote(doc, text) {
+  const x = doc.page.margins.left;
+  const width = doc.page.width - x - doc.page.margins.right;
+  const y = doc.y;
+  doc.lineWidth(0.8).roundedRect(x, y, width, 40, 6).fillAndStroke('#f8fafc', LINE);
+  doc.font('Helvetica').fontSize(9.5).fillColor(MUTED).text(text, x, y + 15, { width, align: 'center' });
+  doc.y = y + 52;
 }
 
 /**
@@ -136,24 +212,68 @@ function sectionTitle(doc, text) {
 
 /**
  * A light card holding label/value rows. Returns the card's bottom y.
- * `rows` are [label, value, { bold, color }].
+ * `rows` are [label, value, { bold, color, right, wide, sub }]: `right` is a right-aligned amount on the same line,
+ * `wide` lets the value use the label's space too, and `sub` is a small muted line under the value;
+ * or { divider: 'Heading' } for a thin rule with a small heading inside the card.
+ * `minHeight` stretches the card, so two columns of cards can end level.
  */
-function card(doc, title, rows, x, y, width) {
+function cardLayout(doc, rows, width) {
   const pad = 12;
   const labelW = Math.min(110, width * 0.38);
-  const valueW = width - pad * 2 - labelW;
-  let h = pad + 16;
-  for (const [, v, o] of rows) h += doc.font(o?.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9).heightOfString(String(v ?? '—'), { width: valueW }) + 6;
-  h += pad - 6;
-  doc.roundedRect(x, y, width, h, 6).fillAndStroke('#f8fafc', LINE);
+  const lines = rows.map((r) => {
+    if (r.divider) return { h: 26 };
+    const [, v, o] = r;
+    doc.font('Helvetica-Bold').fontSize(9);
+    const rightW = o?.right ? doc.widthOfString(String(o.right)) + 10 : 0;
+    const valueW = width - pad * 2 - (o?.wide ? 0 : labelW) - rightW;
+    let h = doc.font(o?.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9).heightOfString(String(v ?? '—'), { width: valueW }) + 6;
+    if (o?.sub) h += doc.font('Helvetica').fontSize(8).heightOfString(String(o.sub), { width: valueW }) + 1;
+    return { h: Math.max(h, 18), valueW };
+  });
+  return { pad, labelW, lines, height: pad + 16 + lines.reduce((a, l) => a + l.h, 0) + pad - 6 };
+}
+
+const cardHeight = (doc, rows, width) => cardLayout(doc, rows, width).height;
+
+function card(doc, title, rows, x, y, width, { minHeight = 0 } = {}) {
+  const { pad, labelW, lines, height } = cardLayout(doc, rows, width);
+  const h = Math.max(height, minHeight);
+  doc.lineWidth(1).roundedRect(x, y, width, h, 6).fillAndStroke('#f8fafc', LINE);
   doc.font('Helvetica-Bold').fontSize(9).fillColor(NAVY).text(title.toUpperCase(), x + pad, y + pad, { width: width - pad * 2, characterSpacing: 0.6 });
   let cy = y + pad + 16;
-  for (const [k, v, o] of rows) {
-    doc.font('Helvetica').fontSize(8.5).fillColor(MUTED).text(k, x + pad, cy + 0.5, { width: labelW - 6 });
-    doc.font(o?.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9).fillColor(o?.color ?? '#0f172a').text(String(v ?? '—'), x + pad + labelW, cy, { width: valueW });
-    cy = Math.max(cy + 12, doc.y) + 6;
-  }
+  rows.forEach((r, i) => {
+    if (r.divider) {
+      doc.lineWidth(0.6).strokeColor(LINE).moveTo(x + pad, cy + 5).lineTo(x + width - pad, cy + 5).stroke();
+      doc.font('Helvetica-Bold').fontSize(7.5).fillColor(MUTED).text(r.divider.toUpperCase(), x + pad, cy + 11, { characterSpacing: 0.6, lineBreak: false });
+      cy += lines[i].h;
+      return;
+    }
+    const [k, v, o] = r;
+    const vx = x + pad + (o?.wide ? 0 : labelW);
+    if (!o?.wide) doc.font('Helvetica').fontSize(8.5).fillColor(MUTED).text(k, x + pad, cy + 0.5, { width: labelW - 6 });
+    doc.font(o?.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9).fillColor(o?.color ?? '#0f172a').text(String(v ?? '—'), vx, cy, { width: lines[i].valueW });
+    if (o?.sub) doc.font('Helvetica').fontSize(8).fillColor(MUTED).text(String(o.sub), vx, doc.y + 1, { width: lines[i].valueW });
+    if (o?.right) doc.font('Helvetica-Bold').fontSize(9).fillColor(o.rightColor ?? '#0f172a').text(String(o.right), x + pad, cy, { width: width - pad * 2, align: 'right' });
+    cy += lines[i].h;
+  });
   return y + h;
 }
 
-module.exports = { startPdf, header, keyValues, table, footer, php, letterhead, pill, sectionTitle, card, NAVY, MUTED, SKY };
+/** A framed box with lines for the staff member's signature and the date. */
+function signatureBox(doc, x, y, width, height, { title = 'Verified by', name } = {}) {
+  const pad = 12;
+  doc.lineWidth(1).roundedRect(x, y, width, height, 6).fillAndStroke('#ffffff', LINE);
+  doc.font('Helvetica-Bold').fontSize(9).fillColor(NAVY).text(title.toUpperCase(), x + pad, y + pad, { characterSpacing: 0.6, lineBreak: false });
+  const lineY = y + height - 24;
+  const dateW = 78;
+  const sigW = width - pad * 3 - dateW;
+  doc.lineWidth(0.8).strokeColor('#94a3b8');
+  doc.moveTo(x + pad, lineY).lineTo(x + pad + sigW, lineY).stroke();
+  doc.moveTo(x + width - pad - dateW, lineY).lineTo(x + width - pad, lineY).stroke();
+  if (name) doc.font('Helvetica').fontSize(9).fillColor('#0f172a').text(name, x + pad, lineY - 13, { width: sigW, align: 'center', lineBreak: false });
+  doc.font('Helvetica').fontSize(7.5).fillColor(MUTED);
+  doc.text('Signature over printed name', x + pad, lineY + 4, { width: sigW, align: 'center', lineBreak: false });
+  doc.text('Date', x + width - pad - dateW, lineY + 4, { width: dateW, align: 'center', lineBreak: false });
+}
+
+module.exports = { startPdf, table, humanize, footer, php, letterhead, titleBlock, stats, emptyNote, pill, sectionTitle, card, cardHeight, signatureBox, NAVY, MUTED, SKY };

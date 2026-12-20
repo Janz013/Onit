@@ -8,7 +8,7 @@ const prisma = require('../config/prisma');
 const { ymdOf } = require('../utils/dates');
 const { wiseOption, wisePayUrl } = require('../utils/wiseLink');
 
-const BRAND = { navy: '#0e3d5c', button: '#4d7c0f', sea: '#38bdf8' };
+const BRAND = { navy: '#0e3d5c', sea: '#38bdf8' };
 const FALLBACK_COMPANY = { name: 'On-It Palawan Travel and Tours Services', email: null, phone: null };
 
 const esc = (v) =>
@@ -63,40 +63,56 @@ function publicImageUrl(url) {
 
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
-function layout(company, title, bodyHtml, preheader = '') {
-  const logo = publicImageUrl(company.logoUrl);
-  const place = [company.city, company.country].filter(Boolean).join(', ') || company.address || '';
+// The agency's wide logo, served by the website itself; used until a logo is uploaded in Settings → Branding.
+const DEFAULT_LOGO = '/brand/logo-wide-clear.png';
+const PAGE_BG = '#e6f4fb';
+
+/**
+ * The frame every email shares: the logo centred on a light sea-blue page, a white card with the title,
+ * an optional "Questions?" strip (customer emails), and the agency's details underneath.
+ */
+function layout(company, title, bodyHtml, { preheader = '', help = true } = {}) {
+  // The bundled logos (/brand/…) have a white background; emails use the transparent version on the blue page.
+  const builtIn = !company.logoUrl || company.logoUrl.startsWith('/brand/');
+  const logo = publicImageUrl(builtIn ? DEFAULT_LOGO : company.logoUrl) ?? publicImageUrl(DEFAULT_LOGO);
   const site = env.CLIENT_URL.replace(/\/$/, '');
   const contactLine = [company.phone, company.email].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
   const brand = logo
-    ? `<img src="${esc(logo)}" alt="${esc(company.name)}" height="44" style="display:block;height:44px;width:auto;border:0">`
-    : `<div style="font-size:20px;font-weight:700;color:${BRAND.navy};letter-spacing:-0.2px">${esc(company.shortName || company.name)}</div>
-       ${place ? `<div style="font-size:13px;color:#64748b;margin-top:2px">Travel and Tours · ${esc(place)}</div>` : ''}`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title></head>
-<body style="margin:0;padding:0;background:#f4f6f8;font-family:${FONT};color:#1e293b;-webkit-font-smoothing:antialiased">
+    ? `<img src="${esc(logo)}" alt="${esc(company.name)}" height="64" style="display:block;margin:0 auto;height:64px;width:auto;border:0">`
+    : `<div style="font-size:24px;font-weight:800;color:${BRAND.navy};letter-spacing:-0.3px">${esc(company.shortName || company.name)}</div>`;
+  const helpStrip = help
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:28px;background:#eef7fc;border-radius:10px">
+        <tr><td style="padding:14px 18px;font-size:14px;color:#334155">Questions about your trip?</td>
+        <td align="right" style="padding:14px 18px;font-size:14px;font-weight:700;white-space:nowrap"><a href="${esc(site)}/contact" style="color:#0369a1;text-decoration:none">Message us</a></td></tr>
+      </table>`
+    : '';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(title)}</title></head>
+<body style="margin:0;padding:0;background:${PAGE_BG};font-family:${FONT};color:#1e293b;-webkit-font-smoothing:antialiased">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(preheader)}&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8"><tr><td align="center" style="padding:32px 12px">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
-      <tr><td style="padding:0 4px 16px">${brand}</td></tr>
-      <tr><td style="background:#ffffff;border-radius:14px;border:1px solid #e2e8f0;border-top:4px solid ${BRAND.sea};padding:32px 32px 28px">
-        <h1 style="margin:0 0 20px;font-size:22px;line-height:1.3;font-weight:700;color:${BRAND.navy}">${esc(title)}</h1>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PAGE_BG}"><tr><td align="center" style="padding:36px 12px 28px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+      <tr><td align="center" style="padding:0 0 26px">${brand}</td></tr>
+      <tr><td style="background:#ffffff;border-radius:12px;padding:34px 32px 30px">
+        <h1 style="margin:0 0 22px;font-size:22px;line-height:1.3;font-weight:700;color:${BRAND.navy};text-align:center">${esc(title)}</h1>
         <div style="font-size:15px;line-height:1.6;color:#334155">${bodyHtml}</div>
+        ${helpStrip}
       </td></tr>
-      <tr><td style="padding:24px 8px 8px;font-size:12px;line-height:1.6;color:#64748b;text-align:center">
-        <strong style="color:#475569">${esc(company.name)}</strong><br>
+      <tr><td style="padding:28px 12px 6px;font-size:12px;line-height:1.7;color:#64748b;text-align:center">
+        <strong style="color:${BRAND.navy}">${esc(company.name)}</strong><br>
         ${company.address ? `${esc(company.address)}<br>` : ''}
         ${contactLine ? `${contactLine}<br>` : ''}
         <a href="${esc(site)}" style="color:#0369a1;text-decoration:none">${esc(site.replace(/^https?:\/\//, ''))}</a>${company.facebook ? ` &nbsp;·&nbsp; <a href="${esc(company.facebook)}" style="color:#0369a1;text-decoration:none">Facebook</a>` : ''}
-        <br><br>You received this email because of a reservation or message made with this email address on our website. Questions? Just reply to this email.
+        <br><br><span style="color:#94a3b8">You received this email because of a reservation or message made with this email address on our website. You can reply to this email.<br>© ${new Date().getFullYear()} ${esc(company.name)}</span>
       </td></tr>
     </table>
   </td></tr></table>
 </body></html>`;
 }
 
+/** A centred, rounded navy button. */
 const button = (url, label) =>
-  `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 8px"><tr><td style="border-radius:8px;background:${BRAND.button}">
-    <a href="${esc(url)}" style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">${esc(label)}</a>
+  `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:26px auto 8px"><tr><td align="center" style="border-radius:999px;background:${BRAND.navy}">
+    <a href="${esc(url)}" style="display:inline-block;padding:13px 30px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px">${esc(label)}</a>
   </td></tr></table>`;
 
 /** Small muted note under a button or at the end of an email. */
@@ -167,14 +183,14 @@ function toText(title, bodyHtml, company) {
   return `${title}\n\n${text}\n\n--\n${company.name}${contact ? `\n${contact}` : ''}\n${env.CLIENT_URL}`;
 }
 
-async function send(to, subject, title, bodyHtml, { preheader = '' } = {}) {
+async function send(to, subject, title, bodyHtml, { preheader = '', help = true } = {}) {
   const company = await getCompany();
   const recipients = Array.isArray(to) ? to.filter(Boolean) : [to].filter(Boolean);
   if (!recipients.length) return null;
   return mailer.sendMail({
     to: recipients.join(', '),
     subject,
-    html: layout(company, title, bodyHtml, preheader),
+    html: layout(company, title, bodyHtml, { preheader, help }),
     text: toText(title, bodyHtml, company),
     // Replies go back to the sending account (MAIL_FROM), which is known to work.
   });
@@ -191,7 +207,7 @@ function bookingReceived(b, { guestToken } = {}) {
   const link = trackingUrl(b.referenceNo, guestToken);
   const body = `
     <p style="margin:0 0 12px">Hi ${esc(b.contactName)},</p>
-    <p style="margin:0">Thank you for choosing us! We have received your reservation and your seats are on hold while our team reviews it.</p>
+    <p style="margin:0">Thank you for choosing us! We have received your reservation, and our team is reviewing it now.</p>
     ${bookingSummary(b)}
     ${steps([
       'Our team checks the details and emails you as soon as your reservation is <strong>confirmed</strong>.',
@@ -327,7 +343,7 @@ function adminNewBooking(b) {
     <p>Contact: ${esc(b.contactName)} · ${esc(b.contactEmail)} · ${esc(b.contactPhone)}</p>
     ${b.specialRequests ? `<p>Special requests: ${esc(b.specialRequests)}</p>` : ''}
     ${button(`${env.CLIENT_URL}/admin/reservations/${b.id}`, 'Review reservation')}`;
-  return dispatch(send(env.ADMIN_NOTIFY_EMAILS, `New reservation ${b.referenceNo}`, 'New reservation', body), 'adminNewBooking');
+  return dispatch(send(env.ADMIN_NOTIFY_EMAILS, `New reservation ${b.referenceNo}`, 'New reservation', body, { help: false }), 'adminNewBooking');
 }
 
 /** To the agency: a new contact-form inquiry. */
@@ -338,7 +354,7 @@ function adminNewInquiry(i) {
     <p><strong>${esc(i.subject)}</strong></p>
     <p style="white-space:pre-line">${esc(i.message)}</p>
     ${button(`${env.CLIENT_URL}/admin/inquiries/${i.id}`, 'Open inquiry')}`;
-  return dispatch(send(env.ADMIN_NOTIFY_EMAILS, `New inquiry: ${i.subject}`, 'New inquiry', body), 'adminNewInquiry');
+  return dispatch(send(env.ADMIN_NOTIFY_EMAILS, `New inquiry: ${i.subject}`, 'New inquiry', body, { help: false }), 'adminNewInquiry');
 }
 
 /** Staff reply to an inquiry. */
@@ -404,7 +420,7 @@ function adminPaymentClaim(b) {
     <p>Reference: <strong>${esc(b.paymentClaimReference)}</strong>${b.paymentClaimAmount != null ? `<br>Amount: <strong>${esc(peso(b.paymentClaimAmount))}</strong>` : ''}${b.paymentClaimNote ? `<br>Note: ${esc(b.paymentClaimNote)}` : ''}</p>
     <p>Please check your Wise, GCash or bank account, then record the payment.</p>
     ${button(`${env.CLIENT_URL}/admin/reservations/${b.id}`, 'Open reservation')}`;
-  return dispatch(send(env.ADMIN_NOTIFY_EMAILS, `Payment to check: ${b.referenceNo}`, 'Customer says they paid', body), 'adminPaymentClaim');
+  return dispatch(send(env.ADMIN_NOTIFY_EMAILS, `Payment to check: ${b.referenceNo}`, 'Customer says they paid', body, { help: false }), 'adminPaymentClaim');
 }
 
 function passwordReset(u, token) {
@@ -414,7 +430,7 @@ function passwordReset(u, token) {
     <p>We received a request to reset your password. This link expires in ${env.PASSWORD_RESET_TOKEN_TTL_MINUTES} minutes.</p>
     ${button(url, 'Reset password')}
     ${note('If you did not request this, you can ignore this email. Your password stays the same.')}`;
-  return dispatch(send(u.email, 'Reset your password', 'Reset your password', body), 'passwordReset');
+  return dispatch(send(u.email, 'Reset your password', 'Reset your password', body, { help: false }), 'passwordReset');
 }
 
 module.exports = {

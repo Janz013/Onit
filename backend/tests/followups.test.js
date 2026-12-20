@@ -133,6 +133,9 @@ describe('Departure manifest', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('application/pdf');
     expect(res.body.subarray(0, 5).toString()).toBe('%PDF-');
+    const raw = res.body.toString('latin1');
+    expect(raw).toMatch(/\/Subtype \/Image/); // the logo letterhead
+    expect(raw.match(/\/Type \/Page\b(?!s)/g)).toHaveLength(1); // one booking: one page, no blank page
     expect((await request(app).get(`/api/admin/schedules/${sch.id}/manifest`)).status).toBe(401);
     expect((await admin.get('/api/admin/schedules/99999999/manifest')).status).toBe(404);
   });
