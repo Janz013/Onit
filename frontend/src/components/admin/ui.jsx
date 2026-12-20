@@ -21,10 +21,10 @@ export function AdminHeader({ title, subtitle, back, actions }) {
 
 export function Panel({ title, actions, children, className = '', padded = true }) {
   return (
-    <section className={`overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${className}`}>
+    <section className={`overflow-hidden rounded-xl border border-slate-200 bg-white ${className}`}>
       {(title || actions) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
-          {title && <h2 className="font-sans text-sm font-semibold text-slate-800">{title}</h2>}
+          {title && <h2 className="font-sans text-[15px] font-semibold text-slate-900">{title}</h2>}
           {actions}
         </div>
       )}
@@ -51,43 +51,37 @@ export function Badge({ tone = 'slate', children }) {
 }
 
 
-const SOLID = {
-  amber: 'from-amber-400 to-orange-500 shadow-orange-500/30',
-  sea: 'from-sea-400 to-sea-600 shadow-sea-600/30',
-  red: 'from-rose-400 to-rose-600 shadow-rose-600/30',
-  brand: 'from-brand-500 to-brand-700 shadow-brand-700/30',
-  slate: 'from-slate-400 to-slate-600 shadow-slate-600/30',
+/** Flat icon colours for stat cards: a soft tint behind a coloured icon, no gradients or glows. */
+const ICON_TONE = {
+  amber: 'bg-amber-50 text-amber-600',
+  sea: 'bg-sea-50 text-sea-600',
+  red: 'bg-rose-50 text-rose-600',
+  brand: 'bg-brand-50 text-brand-600',
+  slate: 'bg-slate-100 text-slate-500',
 }
-const GLOW = { amber: 'bg-amber-400/15', sea: 'bg-sea-400/15', red: 'bg-rose-400/15', brand: 'bg-brand-400/15', slate: 'bg-slate-400/15' }
-const BAR = { amber: 'from-amber-400 to-orange-500', sea: 'from-sea-400 to-sea-600', red: 'from-rose-400 to-rose-600', brand: 'from-brand-500 to-brand-700', slate: 'from-slate-300 to-slate-500' }
 
+/** A key number: label, value and a short note. Links somewhere when `to` is given. */
 export function Stat({ label, value, hint, icon: Icon, tone = 'brand', to }) {
   const body = (
-    <div className={`relative flex h-full items-start gap-4 overflow-hidden rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition ${to ? 'hover:-translate-y-0.5 hover:shadow-lg hover:shadow-slate-200/70' : ''}`}>
-      <span className={`pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full ${GLOW[tone]}`} aria-hidden />
-      <span className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${BAR[tone]}`} aria-hidden />
-      {Icon && (
-        <span className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-lg ${SOLID[tone]}`}>
-          <Icon size={20} aria-hidden />
-        </span>
-      )}
-      <div className="relative min-w-0">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-        <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight text-slate-900">{value}</p>
-        {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+    <div className={`flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 transition ${to ? 'group-hover:border-slate-300 group-hover:shadow-sm' : ''}`}>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm font-medium text-slate-500">{label}</p>
+        {Icon && (
+          <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${ICON_TONE[tone] ?? ICON_TONE.slate}`}>
+            <Icon size={16} aria-hidden />
+          </span>
+        )}
       </div>
+      <p className="mt-2 text-[1.75rem] font-semibold leading-none tracking-tight text-slate-900 tabular-nums">{value}</p>
+      {hint && <p className="mt-2 text-xs text-slate-500">{hint}</p>}
     </div>
   )
-  return to ? <Link to={to} className="block rounded-xl focus-visible:outline-2 focus-visible:outline-sea-500">{body}</Link> : body
+  return to ? <Link to={to} className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-sea-500">{body}</Link> : body
 }
 
-/** Small coloured icon for a panel heading. */
-export function PanelIcon({ icon: Icon, tone = 'sea' }) {
-  return (
-    <span className={`mr-2 inline-grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br align-middle text-white shadow-sm ${SOLID[tone]}`}>
-      <Icon size={15} aria-hidden />
-    </span>
-  )
+/** Small icon before a panel heading. */
+export function PanelIcon({ icon: Icon }) {
+  return <Icon size={16} className="mr-2 inline-block align-[-3px] text-slate-400" aria-hidden />
 }
 
 /** Accessible modal: focus moves in, Escape closes, focus returns to the opener. */

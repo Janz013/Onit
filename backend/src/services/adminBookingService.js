@@ -91,49 +91,118 @@ async function updateMeetingPlace(id, meetingPlace, req) {
   return get(id);
 }
 
-/** Printable reservation slip (PDF). */
+const SLIP_STATUS = {
+  PENDING: ['Pending review', '#fef3c7', '#92400e'],
+  CONFIRMED: ['Confirmed', '#d1fae5', '#065f46'],
+  REJECTED: ['Rejected', '#ffe4e6', '#9f1239'],
+  CANCELLED: ['Cancelled', '#ffe4e6', '#9f1239'],
+  COMPLETED: ['Completed', '#e2e8f0', '#334155'],
+};
+const SLIP_PAYMENT = {
+  UNPAID: ['Unpaid', '#ffe4e6', '#9f1239'],
+  PARTIALLY_PAID: ['Partly paid', '#fef3c7', '#92400e'],
+  PAID: ['Paid in full', '#d1fae5', '#065f46'],
+  REFUNDED: ['Refunded', '#e2e8f0', '#334155'],
+};
+const titleCase = (v) => String(v ?? '').toLowerCase().replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+/** "07:30" → "7:30 AM". */
+const time12 = (hhmm) => {
+  if (!hhmm) return null;
+  const [h, m] = hhmm.split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
+const longDate = (d) => new Date(`${ymdOf(d)}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const shortDate = (d) => (d ? new Date(`${ymdOf(d)}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '');
+
+/** Printable reservation slip (PDF): letterhead with the logo, status, tour and payment cards, travelers, payments. */
 async function printSlip(id, res) {
   const b = await getRaw(id);
-  const company = (await prisma.websiteSetting.findUnique({ where: { key: 'company' } }))?.value ?? { name: 'On-It Palawan Travel and Tours Services' };
+  const company = (await prisma.websiteSetting.findUnique({ where: { key: 'company' } }))?.value ?? {};
+  if (!company.name) company.name = 'On-It Palawan Travel and Tours Services';
   const doc = pdf.startPdf(res, `reservation-${b.referenceNo}.pdf`);
-  pdf.header(doc, company.name, `Reservation ${b.referenceNo}`, [company.email, company.phone, company.address].filter(Boolean).join(' · '));
-  pdf.keyValues(doc, [
-    ['Status', b.status],
-    ['Payment status', b.paymentStatus.replace('_', ' ')],
-    ['Tour', b.tourPackage.title],
+  const x = doc.page.margins.left;
+  const width = doc.page.width - x - doc.page.margins.right;
+
+  pdf.letterhead(doc, company);
+
+  // Title, reference and status
+  const top = doc.y;
+  doc.font('Helvetica-Bold').fontSize(8).fillColor(pdf.MUTED).text('RESERVATION SLIP', x, top, { characterSpacing: 1 });
+  doc.font('Helvetica-Bold').fontSize(20).fillColor(pdf.NAVY).text(b.referenceNo, x, top + 12);
+  const [sLabel, sFill, sColor] = SLIP_STATUS[b.status] ?? [titleCase(b.status), '#e2e8f0', '#334155'];
+  const [pLabel, pFill, pColor] = SLIP_PAYMENT[b.paymentStatus] ?? [titleCase(b.paymentStatus), '#e2e8f0', '#334155'];
+  doc.font('Helvetica-Bold').fontSize(8);
+  const pW = doc.widthOfString(pLabel) + 14;
+  const sW = doc.widthOfString(sLabel) + 14;
+  const right = x + width;
+  pdf.pill(doc, pLabel, right - pW, top + 16, { fill: pFill, color: pColor });
+  pdf.pill(doc, sLabel, right - pW - 6 - sW, top + 16, { fill: sFill, color: sColor });
+  doc.font('Helvetica').fontSize(8).fillColor(pdf.MUTED).text(`Booked ${b.createdAt.toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })}`, right - 200, top + 2, { width: 200, align: 'right' });
+  doc.y = top + 44;
+
+  // Tour and payment, side by side
+  const gap = 12;
+  const colW = (width - gap) / 2;
+  const balance = Math.max(0, Number(b.totalAmount) - Number(b.amountPaid));
+  const departs = time12(b.schedule?.departureTime);
+  const cardsTop = doc.y;
+  const leftBottom = pdf.card(doc, 'Tour', [
+    ['Tour', b.tourPackage.title, { bold: true }],
     ['Destination', b.tourPackage.destination?.name],
-    ['Travel date', `${ymdOf(b.travelDate)}${b.schedule.departureTime ? ` at ${b.schedule.departureTime}` : ''}`],
-    ['Meeting point', b.tourPackage.meetingPoint],
-    ['Customer meeting place', b.meetingPlace || 'Not given yet'],
-    ['Travelers', b.numTravelers],
-    ['Price per person', pdf.php(b.unitPrice)],
-    ['Total amount', pdf.php(b.totalAmount)],
+    ['Travel date', longDate(b.travelDate), { bold: true }],
+    ['Pick-up time', b.pickupTime ? time12(b.pickupTime) : departs ? `Tour departs ${departs}` : 'To be confirmed'],
+    ['Meeting point', b.tourPackage.meetingPoint || '—'],
+    ['Pick-up place', b.meetingPlace || 'Not given yet'],
+  ], x, cardsTop, colW);
+  const rightBottom = pdf.card(doc, 'Payment', [
+    ['Travelers', `${b.numTravelers} × ${pdf.php(b.unitPrice)}`],
+    ['Total amount', pdf.php(b.totalAmount), { bold: true }],
     ['Amount paid', pdf.php(b.amountPaid)],
-    ['Balance', pdf.php(Math.max(0, Number(b.totalAmount) - Number(b.amountPaid)))],
-    ['Booked by', b.contactName],
-    ['Email / phone', `${b.contactEmail} / ${b.contactPhone}`],
-    ['Booked on', b.createdAt.toLocaleString('en-PH', { timeZone: 'Asia/Manila' })],
+    ['Balance due', pdf.php(balance), { bold: true, color: balance > 0 ? '#9f1239' : '#065f46' }],
+  ], x + colW + gap, cardsTop, colW);
+  doc.y = Math.max(leftBottom, rightBottom) + gap;
+
+  const contactBottom = pdf.card(doc, 'Contact', [
+    ['Booked by', b.contactName, { bold: true }],
+    ['Email', b.contactEmail],
+    ['Phone', b.contactPhone],
     ['Special requests', b.specialRequests || '—'],
-  ]);
+  ], x, doc.y, width);
+  doc.y = contactBottom + 18;
+
+  // Travelers
   const partial = b.guests.length < b.numTravelers;
-  doc.moveDown(0.6).font('Helvetica-Bold').fontSize(11).fillColor('#0e3d5c').text(partial ? `Lead traveler (${b.numTravelers} traveler(s) in total)` : 'Travelers');
-  doc.moveDown(0.3);
+  pdf.sectionTitle(doc, partial ? `Lead traveler (${b.numTravelers} in total)` : `Travelers (${b.numTravelers})`);
   pdf.table(
     doc,
-    [{ key: 'n', label: '#', width: 0.3 }, { key: 'name', label: 'Full name', width: 2.5 }, { key: 'type', label: 'Type', width: 0.8 }, { key: 'birth', label: 'Birth date', width: 1 }, { key: 'nat', label: 'Nationality', width: 1.2 }],
-    b.guests.map((g, i) => ({ n: i + 1, name: `${g.fullName}${g.isLead ? ' (lead)' : ''}`, type: g.guestType, birth: ymdOf(g.birthDate) ?? '', nat: g.nationality ?? '' }))
+    [{ key: 'n', label: '#', width: 0.3 }, { key: 'name', label: 'Full name', width: 2.6 }, { key: 'type', label: 'Type', width: 0.8 }, { key: 'birth', label: 'Birth date', width: 1.1 }, { key: 'nat', label: 'Nationality', width: 1.2 }],
+    b.guests.map((g, i) => ({ n: i + 1, name: `${g.fullName}${g.isLead ? '  (lead)' : ''}`, type: titleCase(g.guestType), birth: shortDate(g.birthDate), nat: g.nationality ?? '' })),
+    { headerFill: pdf.NAVY, headerColor: '#ffffff', fontSize: 9 }
   );
+
   const payments = b.payments.filter((p) => !p.voidedAt);
   if (payments.length) {
-    doc.moveDown(0.8).font('Helvetica-Bold').fontSize(11).fillColor('#0e3d5c').text('Payments');
-    doc.moveDown(0.3);
+    doc.y += 16;
+    pdf.sectionTitle(doc, 'Payments received');
     pdf.table(
       doc,
       [{ key: 'date', label: 'Date', width: 1 }, { key: 'type', label: 'Type', width: 0.8 }, { key: 'method', label: 'Method', width: 1 }, { key: 'ref', label: 'Reference', width: 1.4 }, { key: 'amount', label: 'Amount', width: 1, align: 'right' }],
-      payments.map((p) => ({ date: ymdOf(p.paymentDate), type: p.type, method: p.method.replace('_', ' '), ref: p.transactionReference ?? '', amount: pdf.php(p.amount) }))
+      payments.map((p) => ({ date: shortDate(p.paymentDate), type: titleCase(p.type), method: p.method === 'GCASH' ? 'GCash' : titleCase(p.method), ref: p.transactionReference ?? '', amount: pdf.php(p.amount) })),
+      { headerFill: pdf.NAVY, headerColor: '#ffffff', fontSize: 9 }
     );
   }
-  pdf.footer(doc);
+
+  // Reminder for the traveler, kept on the same page when it fits
+  const note = `Please bring this slip (printed or on your phone) and a valid ID on the day of the tour. Quote ${b.referenceNo} when you pay or contact us.`;
+  doc.font('Helvetica').fontSize(8.5);
+  const noteH = doc.heightOfString(note, { width: width - 24 }) + 18;
+  if (doc.y + 18 + noteH > doc.page.height - doc.page.margins.bottom) doc.addPage();
+  const ny = doc.y + 18;
+  doc.roundedRect(x, ny, width, noteH, 6).fill('#f0f9ff');
+  doc.rect(x, ny, 3, noteH).fill(pdf.SKY);
+  doc.fillColor('#075985').text(note, x + 14, ny + 9, { width: width - 24 });
+
+  pdf.footer(doc, `${company.name} · ${b.referenceNo}`);
   doc.end();
 }
 

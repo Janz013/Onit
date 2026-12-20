@@ -227,6 +227,10 @@ describe('Reservation management', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toBe('application/pdf');
     expect(res.body.subarray(0, 4).toString()).toBe('%PDF');
+    const raw = res.body.toString('latin1');
+    // One page: the footer must not spill onto a second, blank page.
+    expect(raw.match(/\/Type \/Page\b(?!s)/g)).toHaveLength(1);
+    expect(raw).toContain('/Subtype /Image'); // the logo
   });
 });
 

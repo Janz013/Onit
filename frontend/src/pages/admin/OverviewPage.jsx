@@ -23,7 +23,7 @@ function Attention({ attention }) {
   if (!items.length)
     return (
       <p className="flex items-center gap-2 text-sm text-slate-500">
-        <CheckCircle2 size={18} className="text-sea-500" aria-hidden /> Nothing needs your attention right now.
+        <CheckCircle2 size={18} className="text-sea-600" aria-hidden /> Nothing needs your attention right now.
       </p>
     )
   return (
@@ -31,7 +31,7 @@ function Attention({ attention }) {
       {items.map(({ n, label, to, icon: Icon }) => (
         <li key={to}>
           <Link to={to} className="group flex items-center gap-3 rounded-lg px-2 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50">
-            <span className="rounded-lg bg-amber-50 p-2 text-amber-700 ring-1 ring-inset ring-amber-200">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-600">
               <Icon size={16} aria-hidden />
             </span>
             <span className="flex-1">
@@ -132,13 +132,13 @@ export default function OverviewPage() {
       </div>
       <p className="mt-2 text-xs text-slate-500">{data.revenue.note}</p>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
-        <Panel title={<><PanelIcon icon={BellRing} tone="amber" />Needs attention</>}>
+      <div className="mt-6 grid gap-6 xl:grid-cols-3 xl:items-start">
+        <Panel title={<><PanelIcon icon={BellRing} />Needs attention</>}>
           <Attention attention={data.attention} />
         </Panel>
         <Panel
           className="xl:col-span-2"
-          title={<><PanelIcon icon={BarChart3} tone="sea" />{series === 'bookings' ? 'Reservations per month' : 'Payments received per month (net of refunds)'}</>}
+          title={<><PanelIcon icon={BarChart3} />{series === 'bookings' ? 'Reservations per month' : 'Payments received per month (net of refunds)'}</>}
           actions={
             <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium" role="group" aria-label="Chart">
               {[
@@ -160,8 +160,8 @@ export default function OverviewPage() {
         </Panel>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
-        <Panel className="xl:col-span-2" title={<><PanelIcon icon={ClipboardList} tone="brand" />Latest reservations</>} actions={<Link to="/admin/reservations" className="text-sm font-semibold text-sea-700 hover:underline">View all</Link>} padded={false}>
+      <div className="mt-6 grid gap-6 xl:grid-cols-3 xl:items-start">
+        <Panel className="xl:col-span-2" title={<><PanelIcon icon={ClipboardList} />Latest reservations</>} actions={<Link to="/admin/reservations" className="text-sm font-semibold text-sea-700 hover:underline">View all</Link>} padded={false}>
           {data.recentBookings.length === 0 ? (
             <p className="p-5 text-sm text-slate-500">No reservations yet.</p>
           ) : (
@@ -184,7 +184,7 @@ export default function OverviewPage() {
             </ul>
           )}
         </Panel>
-        <Panel title={<><PanelIcon icon={CalendarClock} tone="sea" />Departures in the next 7 days</>} padded={false} actions={<Link to="/admin/schedules" className="text-sm font-semibold text-sea-700 hover:underline">Schedules</Link>}>
+        <Panel title={<><PanelIcon icon={CalendarClock} />Departures in the next 7 days</>} padded={false} actions={<Link to="/admin/schedules" className="text-sm font-semibold text-sea-700 hover:underline">Schedules</Link>}>
           {data.upcomingDepartures.length === 0 ? (
             <p className="p-5 text-sm text-slate-500">No departures in the next 7 days.</p>
           ) : (
@@ -192,7 +192,7 @@ export default function OverviewPage() {
               {data.upcomingDepartures.map((s) => (
                 <li key={s.id}>
                   <Link to={`/admin/reservations?scheduleId=${s.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-slate-50">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-sea-50 text-center leading-none text-sea-700 ring-1 ring-inset ring-sea-200">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-center leading-none text-slate-700">
                       <span>
                         <span className="block text-[10px] font-semibold uppercase">{formatDate(s.departureDate, { month: 'short' })}</span>
                         <span className="block text-sm font-bold">{formatDate(s.departureDate, { day: 'numeric' })}</span>
@@ -215,11 +215,11 @@ export default function OverviewPage() {
       </div>
 
       {data.popularPackages.length > 0 && (
-        <Panel className="mt-6" title={<><PanelIcon icon={Trophy} tone="amber" />Most booked tours</>} padded={false}>
+        <Panel className="mt-6" title={<><PanelIcon icon={Trophy} />Most booked tours</>} padded={false}>
           <ul className="divide-y divide-slate-100">
             {data.popularPackages.map((p) => (
               <li key={p.tourPackage.id} className="flex flex-wrap items-center gap-4 px-5 py-3 text-sm">
-                <Package size={18} className="text-amber-500" aria-hidden />
+                <Package size={16} className="text-slate-400" aria-hidden />
                 <span className="flex-1 font-medium text-slate-800">{p.tourPackage.title}</span>
                 <span className="tabular-nums text-slate-600">{p.bookings} reservation(s)</span>
                 <span className="tabular-nums text-slate-600">{p.travelers} traveler(s)</span>
