@@ -12,6 +12,7 @@ import ReservationsPage from './ReservationsPage'
 import SchedulesPage from './SchedulesPage'
 import TourEditorPage from './TourEditorPage'
 import SettingsPage from './SettingsPage'
+import OverviewPage from './OverviewPage'
 import { addDaysYmd, todayYmd } from '../../lib/dates'
 
 vi.mock('../../lib/api', async () => (await import('../../test/mockApi')).createApiMock())
@@ -334,5 +335,36 @@ describe('Reservations list quick actions', () => {
     await user.type(within(dialog).getByLabelText(/Reason/), 'Weather warning')
     await user.click(within(dialog).getByRole('button', { name: 'Reject' }))
     expect(api.patch).toHaveBeenCalledWith('/admin/bookings/10/status', { status: 'REJECTED', remarks: 'Weather warning' })
+  })
+})
+
+describe('OverviewPage', () => {
+  const stats = {
+    today: inDays(0),
+    reservations: { pending: 3, confirmed: 5, total: 12 },
+    revenue: { thisMonth: '5000.00', total: '20000.00', outstanding: '7500.00', note: 'Payments recorded by staff.' },
+    customers: 9,
+    tourPackages: { active: 4 },
+    destinations: { active: 2 },
+    attention: { pendingReservations: 3, newInquiries: 0, pendingReviews: 0 },
+    monthly: [],
+    recentBookings: [],
+    upcomingDepartures: [],
+    popularPackages: [],
+  }
+
+  it('greets on the home page photos, with shortcuts to the daily jobs', async () => {
+    vi.clearAllMocks()
+    mockGet(api, { '/admin/stats': { data: stats } })
+    const { container } = renderAt('/admin', <Route path="/admin" element={<OverviewPage />} />, {
+      auth: fakeAuth(adminUser),
+      settings: { homepage: { heroBackgrounds: ['https://res.cloudinary.com/demo/image/upload/v1/site/bay.jpg'] } },
+    })
+    expect(await screen.findByRole('heading', { name: /Good day/ })).toBeInTheDocument()
+    expect(container.querySelector('img[src*="site/bay.jpg"]')).not.toBeNull() // the staff's own home page photo
+    expect(screen.getByRole('link', { name: /Review reservations\s*3 waiting for confirmation/ })).toHaveAttribute('href', '/admin/reservations?status=PENDING')
+    expect(screen.getByRole('link', { name: /Departure calendar/ })).toHaveAttribute('href', '/admin/schedules')
+    expect(screen.getByRole('link', { name: /Add a tour/ })).toHaveAttribute('href', '/admin/tours/new')
+    expect(screen.getByRole('link', { name: /^Payments/ })).toHaveAttribute('href', '/admin/payments')
   })
 })

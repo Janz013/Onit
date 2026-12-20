@@ -72,7 +72,7 @@ export default function HomePage() {
         </Container>
       ) : (
         <>
-          {/* Tours, Why choose us and Destinations sit on a frosted panel so they read easily over the photo */}
+          {/* Tours, Destinations and Why choose us sit on a frosted panel so they read easily over the photo */}
           {/* Tours */}
           <section className="bg-white/60 backdrop-blur-md py-16 sm:py-20">
             <Container>
@@ -96,23 +96,6 @@ export default function HomePage() {
             </Container>
           </section>
 
-          {/* Why choose us */}
-          {why.length > 0 && (
-            <section className="bg-white/60 backdrop-blur-md py-16 sm:py-20">
-              <Container>
-                <SectionHeading eyebrow="Why On-It Palawan" title="Travel with a local team you can trust" align="center" />
-                <ul className="grid gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-                  {why.map((item) => (
-                    <li key={item} className="flex items-start gap-3 rounded-2xl bg-sea-50 p-4 ring-1 ring-sea-100 sm:block sm:p-6">
-                      <ShieldCheck className="shrink-0 text-sea-600 sm:mb-3" aria-hidden />
-                      <p className="font-semibold text-brand-700">{item}</p>
-                    </li>
-                  ))}
-                </ul>
-              </Container>
-            </section>
-          )}
-
           {/* Destinations */}
           {(loading || data?.featuredDestinations?.length > 0) && (
             <section className="bg-white/60 backdrop-blur-md py-16 sm:py-20">
@@ -133,6 +116,23 @@ export default function HomePage() {
                     {data.featuredDestinations.map((d, i) => <DestinationCard key={d.id} destination={d} index={i} />)}
                   </div>
                 )}
+              </Container>
+            </section>
+          )}
+
+          {/* Why choose us */}
+          {why.length > 0 && (
+            <section className="bg-white/60 backdrop-blur-md py-16 sm:py-20">
+              <Container>
+                <SectionHeading eyebrow="Why On-It Palawan" title="Travel with a local team you can trust" align="center" />
+                <ul className="grid gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                  {why.map((item) => (
+                    <li key={item} className="flex items-start gap-3 rounded-2xl bg-sea-50 p-4 ring-1 ring-sea-100 sm:block sm:p-6">
+                      <ShieldCheck className="shrink-0 text-sea-600 sm:mb-3" aria-hidden />
+                      <p className="font-semibold text-brand-700">{item}</p>
+                    </li>
+                  ))}
+                </ul>
               </Container>
             </section>
           )}
