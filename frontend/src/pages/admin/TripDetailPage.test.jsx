@@ -45,7 +45,8 @@ describe('Reservations list: tours reserved together', () => {
     expect(head).toHaveAttribute('href', '/admin/trips/7')
     const headRow = head.closest('tr')
     expect(within(headRow).getByText('2 tours')).toBeInTheDocument()
-    expect(within(headRow).getAllByText('₱10,000')).toHaveLength(2) // total and balance
+    expect(within(headRow).getByText('₱10,000')).toBeInTheDocument() // total
+    expect(within(headRow).getByText('₱10,000 due')).toBeInTheDocument() // balance, under it
     expect(screen.getByRole('link', { name: '└ -1' })).toHaveAttribute('href', '/admin/reservations/21')
     expect(screen.getByRole('link', { name: '└ -2' })).toBeInTheDocument()
     // Tour lines are handled through the whole reservation, single reservations as before.

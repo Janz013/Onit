@@ -200,5 +200,6 @@
     text-align: left;
   }
   .rtable tbody > tr > td[data-label='']::before { content: none; }
+  .rtable tbody > tr > td:empty { display: none; }
   .rtable tbody > tr > td:first-child { padding-top: 0 !important; }
 }

@@ -9,6 +9,7 @@ import { useToast } from '../../context/toast'
 import { AdminHeader, Badge, Panel, Table } from '../../components/admin/ui'
 import FilterSelect from '../../components/admin/FilterSelect'
 import SearchBox from '../../components/admin/SearchBox'
+import FilterBar from '../../components/admin/FilterBar'
 import { VoidDialog } from '../../components/admin/PaymentDialogs'
 import StatusBadge from '../../components/booking/StatusBadge'
 import Pagination from '../../components/ui/Pagination'
@@ -28,11 +29,11 @@ function DateRange({ filters, setFilters, label }) {
   return (
     <>
       <label className="flex items-center gap-2 text-sm">
-        <span className="text-slate-500">{label} from</span>
+        <span className="text-xs font-medium text-slate-500">{label} from</span>
         <DateInput className={dateInput} value={filters.from ?? ''} onChange={(e) => setFilters({ from: e.target.value })} />
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <span className="text-slate-500">to</span>
+        <span className="text-xs font-medium text-slate-500">to</span>
         <DateInput className={dateInput} value={filters.to ?? ''} onChange={(e) => setFilters({ to: e.target.value })} />
       </label>
     </>
@@ -51,16 +52,24 @@ function Received({ filters, setFilters }) {
   return (
     <>
       <Panel padded={false}>
-        <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
-          <SearchBox value={filters.reference ?? ''} onChange={(reference) => setFilters({ reference })} placeholder="Reservation reference" label="Search by reference" />
+        <FilterBar
+          search={<SearchBox value={filters.reference ?? ''} onChange={(reference) => setFilters({ reference })} placeholder="Reservation reference" label="Search by reference" />}
+          activeCount={['method', 'type', 'from', 'to', 'includeVoided'].filter((k) => filters[k]).length}
+          moreActive={['from', 'to', 'includeVoided'].filter((k) => filters[k]).length}
+          onClear={() => setFilters({ method: '', type: '', from: '', to: '', includeVoided: '' })}
+          more={
+            <>
+              <DateRange filters={filters} setFilters={setFilters} label="Paid" />
+              <label className="flex items-center gap-2 text-sm text-slate-600">
+                <input type="checkbox" className="h-4 w-4 accent-sea-600" checked={filters.includeVoided === 'true'} onChange={(e) => setFilters({ includeVoided: e.target.checked ? 'true' : '' })} />
+                Show voided
+              </label>
+            </>
+          }
+        >
           <FilterSelect label="Method" value={filters.method} onChange={(method) => setFilters({ method })} options={Object.entries(PAYMENT_METHOD).map(([value, label]) => ({ value, label }))} />
           <FilterSelect label="Type" value={filters.type} onChange={(type) => setFilters({ type })} options={TYPES} allLabel="Payments and refunds" />
-          <DateRange filters={filters} setFilters={setFilters} label="Paid" />
-          <label className="flex items-center gap-2 text-sm text-slate-600">
-            <input type="checkbox" className="h-4 w-4 accent-sea-600" checked={filters.includeVoided === 'true'} onChange={(e) => setFilters({ includeVoided: e.target.checked ? 'true' : '' })} />
-            Show voided
-          </label>
-        </div>
+        </FilterBar>
         {totals && (
           <dl className="grid grid-cols-3 divide-x divide-slate-100 border-b border-slate-100 text-center">
             <div className="p-4">
@@ -212,7 +221,7 @@ export default function PaymentsPage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => tab !== t.id && switchTo(t.id)}
-            className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${tab === t.id ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-brand-700'}`}
+            className={`flex-1 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition ${tab === t.id ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-brand-700'}`}
           >
             {t.label}
           </button>
