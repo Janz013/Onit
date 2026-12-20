@@ -155,7 +155,11 @@ function bookingSummary(b) {
 }
 
 function dispatch(promise, label) {
-  return promise.catch((err) => console.error(`[email] ${label} failed:`, err.message));
+  // Resolves (never rejects) so a mail problem can't break the request; callers that care check `.failed`.
+  return promise.catch((err) => {
+    console.error(`[email] ${label} failed:`, err.message);
+    return { failed: true, error: err.message };
+  });
 }
 
 /** Plain-text copy of an email (mail apps and spam filters expect one next to the HTML). */
