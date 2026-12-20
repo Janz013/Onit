@@ -41,13 +41,6 @@ describe('Admin layout and roles', () => {
       { auth: fakeAuth(user) },
     )
 
-  it('the top-bar search opens the reservations list filtered by what was typed', async () => {
-    const user = userEvent.setup()
-    layout(staffUser)
-    await user.type(screen.getByRole('searchbox', { name: 'Search reservations' }), 'OIP-261218{Enter}')
-    expect(location()).toBe('/admin/reservations?q=OIP-261218')
-  })
-
   it('staff do not see admin-only areas', () => {
     layout(staffUser)
     const nav = screen.getAllByRole('navigation', { name: 'Admin' })[0]

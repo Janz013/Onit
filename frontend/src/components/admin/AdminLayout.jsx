@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ExternalLink, LogOut, Menu, Search, X } from 'lucide-react'
+import { ExternalLink, LogOut, Menu, X } from 'lucide-react'
 import { useAuth } from '../../context/auth'
 import { navFor } from '../../lib/adminNav'
 import { Avatar } from '../layout/UserMenu'
@@ -80,29 +80,6 @@ function Sidebar({ user, onNavigate, onLogout, top }) {
   )
 }
 
-/** Top-bar search: finds reservations from any admin page by opening the filtered list. */
-function ReservationSearch() {
-  const navigate = useNavigate()
-  const onSubmit = (e) => {
-    e.preventDefault()
-    const q = new FormData(e.currentTarget).get('q').trim()
-    navigate(q ? `/admin/reservations?q=${encodeURIComponent(q)}` : '/admin/reservations')
-  }
-  return (
-    <form role="search" onSubmit={onSubmit} className="relative hidden w-64 shrink-0 md:block xl:w-80">
-      <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
-      <input
-        name="q"
-        type="search"
-        aria-label="Search reservations"
-        placeholder="Search reservations"
-        title="Reference, name, email or phone"
-        className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-base text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sea-400 focus:bg-white focus:ring-2 focus:ring-sea-100 sm:text-sm"
-      />
-    </form>
-  )
-}
-
 /** Shell for every /admin page: sidebar (drawer on small screens), top bar, toasts. */
 export default function AdminLayout() {
   const { user, logout } = useAuth()
@@ -167,7 +144,6 @@ export default function AdminLayout() {
             </button>
             {/* The page's title is placed here by its AdminHeader. */}
             <div ref={setTitleSlot} className="min-w-0 flex-1" />
-            <ReservationSearch />
             <NotificationBell />
             <Link to="/" className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-sea-300 hover:text-brand-700 sm:inline-flex">
               View website <ExternalLink size={13} aria-hidden />
