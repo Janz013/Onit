@@ -24,10 +24,11 @@ const renderWizard = (url = `/book/${SLUG}?schedule=4`) =>
 const location = () => screen.getByTestId('location').textContent
 const cont = (user) => user.click(screen.getByRole('button', { name: /continue/i }))
 
-async function fillUpToReview(user, { travelers = 2 } = {}) {
+async function fillUpToReview(user, { travelers = 2, onTravelers } = {}) {
   await screen.findByRole('heading', { name: 'Choose your departure date' })
   await cont(user)
   await screen.findByRole('heading', { name: 'How many are travelling?' })
+  if (onTravelers) await onTravelers()
   for (let i = 1; i < travelers; i++) await user.click(screen.getByRole('button', { name: 'Add a traveler' }))
   await cont(user)
   await screen.findByRole('heading', { name: 'Lead traveler details' })
@@ -221,11 +222,18 @@ describe('BookingWizardPage: joiners or private', () => {
     const user = userEvent.setup()
     renderWizard()
     await screen.findByRole('heading', { name: 'Choose your departure date' })
-    expect(screen.getByRole('radio', { name: /Joiners/ })).toHaveAttribute('aria-checked', 'true')
-    await user.click(screen.getByRole('radio', { name: /Private/ }))
-    expect(screen.getByTestId('summary-type')).toHaveTextContent('Private tour')
-    expect(screen.getByTestId('summary-total')).toHaveTextContent('₱4,000')
-    await fillUpToReview(user)
+    // The choice is on the Travelers step, as two big cards with the price per person.
+    expect(screen.queryByRole('radiogroup', { name: 'Tour type' })).not.toBeInTheDocument()
+    await fillUpToReview(user, {
+      onTravelers: async () => {
+        expect(screen.getByRole('heading', { name: 'Joiners or private tour?' })).toBeInTheDocument()
+        expect(screen.getByRole('radio', { name: /Joiners/ })).toHaveAttribute('aria-checked', 'true')
+        await user.click(screen.getByRole('radio', { name: /Private/ }))
+        expect(screen.getByRole('radio', { name: /Private/ })).toHaveTextContent('₱4,000 / person')
+        expect(screen.getByTestId('summary-type')).toHaveTextContent('Private tour')
+        expect(screen.getByTestId('summary-total')).toHaveTextContent('₱4,000')
+      },
+    })
     expect(screen.getByText('Private tour', { selector: 'dd' })).toBeInTheDocument()
     expect(screen.getByTestId('summary-total')).toHaveTextContent('₱8,000')
     await user.click(screen.getByRole('checkbox', { name: /I agree/ }))
@@ -235,8 +243,11 @@ describe('BookingWizardPage: joiners or private', () => {
   })
 
   it('starts with the type chosen on the tour page', async () => {
+    const user = userEvent.setup()
     renderWizard(`/book/${SLUG}?schedule=4&type=PRIVATE`)
     await screen.findByRole('heading', { name: 'Choose your departure date' })
+    await cont(user)
+    await screen.findByRole('heading', { name: 'How many are travelling?' })
     expect(screen.getByRole('radio', { name: /Private/ })).toHaveAttribute('aria-checked', 'true')
   })
 
@@ -244,9 +255,7 @@ describe('BookingWizardPage: joiners or private', () => {
     mockGet(api, { [`/tours/${SLUG}`]: { data: { ...both, offersJoiners: false } } })
     const user = userEvent.setup()
     renderWizard()
-    await screen.findByRole('heading', { name: 'Choose your departure date' })
-    expect(screen.queryByRole('radiogroup', { name: 'Tour type' })).not.toBeInTheDocument()
-    await fillUpToReview(user, { travelers: 1 })
+    await fillUpToReview(user, { travelers: 1, onTravelers: async () => expect(screen.queryByRole('radiogroup', { name: 'Tour type' })).not.toBeInTheDocument() })
     await user.click(screen.getByRole('checkbox', { name: /I agree/ }))
     await user.click(screen.getByRole('button', { name: 'Send reservation' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))

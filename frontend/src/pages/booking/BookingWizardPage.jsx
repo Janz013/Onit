@@ -41,8 +41,8 @@ const initialValues = () => ({
 const toFormPath = (field) => String(field).replace(/\[(\d+)\]/g, '.$1')
 
 function stepOfField(path) {
-  if (path.startsWith('scheduleId') || path.startsWith('tourType')) return DATE
-  if (path.startsWith('numTravelers')) return COUNT
+  if (path.startsWith('scheduleId')) return DATE
+  if (path.startsWith('numTravelers') || path.startsWith('tourType')) return COUNT
   if (path.startsWith('contact') || path.startsWith('specialRequests') || path.startsWith('meetingPlace') || path.startsWith('travelers')) return CONTACT
   return REVIEW
 }
@@ -105,17 +105,11 @@ function PickedDate({ schedule, price }) {
   )
 }
 
-function StepDate({ tour, schedules, errors, selectedId, onPick, tourType, onType }) {
+function StepDate({ tour, schedules, errors, selectedId, onPick, tourType }) {
   // Private has one price for every date; joiners pay each date's price.
   const priceOf = (s) => priceFor(tour, s, tourType)
   return (
     <fieldset>
-      {offeredTypes(tour).length > 1 && (
-        <div className="mb-6">
-          <p className="mb-2 text-sm font-semibold text-brand-700">Joiners or private?</p>
-          <TourTypePicker tour={tour} schedule={schedules.find((s) => s.id === selectedId)} value={tourType} onChange={onType} />
-        </div>
-      )}
       <legend className="sr-only">Departure date</legend>
       {schedules.length === 0 ? (
         <p className="rounded-lg bg-slate-50 p-4 text-slate-600">
@@ -164,9 +158,29 @@ function StepDate({ tour, schedules, errors, selectedId, onPick, tourType, onTyp
   )
 }
 
-function StepCount({ register, errors, min, max, value, setCount }) {
+function StepCount({ register, errors, min, max, value, setCount, tour, schedule, tourType, onType }) {
+  const choose = offeredTypes(tour).length > 1
   return (
     <div>
+      <section aria-labelledby="tour-type-heading" className={choose ? 'mb-8 rounded-2xl bg-gradient-to-br from-sea-50 to-white p-4 ring-1 ring-sea-100 sm:p-5' : 'mb-6'}>
+        {choose ? (
+          <>
+            <h3 id="tour-type-heading" className="text-base font-bold text-brand-700">Joiners or private tour?</h3>
+            <p className="mb-4 mt-0.5 text-sm text-slate-600">Choose how you want to travel. You can change this until you send the reservation.</p>
+            <TourTypePicker tour={tour} schedule={schedule} value={tourType} onChange={onType} large />
+            {errors.tourType && (
+              <p className="mt-3 text-sm text-rose-700" role="alert">
+                {errors.tourType.message}
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <h3 id="tour-type-heading" className="sr-only">Tour type</h3>
+            <TourTypePicker tour={tour} schedule={schedule} value={tourType} onChange={onType} />
+          </>
+        )}
+      </section>
       <Field label="How many travelers?" htmlFor="numTravelers" error={errors.numTravelers?.message} hint={`Between ${min} and ${max} per reservation.`}>
         <div className="flex items-center gap-3">
           <button type="button" onClick={() => setCount(value - 1)} disabled={value <= min} aria-label="Remove a traveler" className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-brand-700 hover:bg-slate-50 disabled:opacity-40">
@@ -491,8 +505,8 @@ export default function BookingWizardPage() {
               <FormAlert>{errors.root?.message}</FormAlert>
             </div>
 
-            {step === DATE && <StepDate tour={tour} schedules={schedules} errors={errors} selectedId={values.scheduleId} onPick={pickSchedule} tourType={tourType} onType={(t) => setValue('tourType', t)} />}
-            {step === COUNT && <StepCount register={register} errors={errors} min={minTravelers} max={maxTravelers} value={values.numTravelers} setCount={setCount} />}
+            {step === DATE && <StepDate tour={tour} schedules={schedules} errors={errors} selectedId={values.scheduleId} onPick={pickSchedule} tourType={tourType} />}
+            {step === COUNT && <StepCount register={register} errors={errors} min={minTravelers} max={maxTravelers} value={values.numTravelers} setCount={setCount} tour={tour} schedule={schedule} tourType={tourType} onType={(t) => setValue('tourType', t)} />}
             {step === CONTACT && <StepContact register={register} errors={errors} numTravelers={values.numTravelers || 1} requirements={requirements} meetingPoint={tour.meetingPoint} />}
             {step === REVIEW && <StepReview values={values} tour={tour} schedule={schedule} tourType={tourType} register={register} errors={errors} goTo={goTo} />}
 
