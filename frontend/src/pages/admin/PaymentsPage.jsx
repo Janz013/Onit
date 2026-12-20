@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Ban } from 'lucide-react'
 import useApi from '../../hooks/useApi'
+import QuickStats from '../../components/admin/QuickStats'
 import usePageTitle from '../../hooks/usePageTitle'
 import useUrlFilters from '../../hooks/useUrlFilters'
 import { useAuth } from '../../context/auth'
@@ -213,7 +214,8 @@ export default function PaymentsPage() {
   return (
     <>
       <AdminHeader title="Payments" subtitle="Money received outside the website (cash, GCash, Maya, bank). To record a payment, open the reservation." />
-      <div role="tablist" aria-label="Payments view" className="mb-4 flex gap-1 rounded-xl bg-slate-100 p-1 sm:inline-flex">
+      <QuickStats />
+      <div role="tablist" aria-label="Payments view" className="admin-card mb-4 flex gap-1 p-1.5 sm:inline-flex">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -221,7 +223,7 @@ export default function PaymentsPage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => tab !== t.id && switchTo(t.id)}
-            className={`flex-1 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition ${tab === t.id ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-brand-700'}`}
+            className={`flex-1 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === t.id ? 'bg-brand-700 text-white shadow-md shadow-brand-700/25' : 'text-slate-600 hover:bg-slate-50 hover:text-brand-700'}`}
           >
             {t.label}
           </button>

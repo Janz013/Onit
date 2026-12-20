@@ -126,7 +126,7 @@ function TourPreview({ v, destinations, cover, stagedCover, variant }) {
   const dest = destinations.find((d) => String(d.id) === String(v.destinationId))
   const days = Number(v.durationDays) || 1
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+    <div className="overflow-hidden admin-card">
       <p className="flex items-center gap-1.5 border-b border-slate-100 px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
         <Eye size={14} aria-hidden /> Card preview
       </p>

@@ -9,6 +9,7 @@ import { applyServerErrors } from '../../lib/formErrors'
 import { Field, FormAlert } from '../../components/ui/Form'
 import { inputCls } from '../../components/ui/inputCls'
 import useApi from '../../hooks/useApi'
+import QuickStats from '../../components/admin/QuickStats'
 import usePageTitle from '../../hooks/usePageTitle'
 import useUrlFilters from '../../hooks/useUrlFilters'
 import { AdminHeader, Btn, Modal, Panel, Table, NoResults } from '../../components/admin/ui'
@@ -260,6 +261,7 @@ export default function ReservationsPage() {
   return (
     <>
       <AdminHeader title="Reservations" subtitle="Every reservation made on the website. Open one to confirm, reject, complete or cancel it." />
+      <QuickStats />
       <Panel padded={false}>
         <FilterBar
           search={<SearchBox value={filters.q ?? ''} onChange={(q) => setFilters({ q })} placeholder="Reference, name, email or phone" label="Search reservations" />}
