@@ -331,7 +331,7 @@ export default function SchedulesPage() {
             role="tab"
             aria-selected={(filters.view ?? '') === v}
             onClick={() => setFilters({ view: v })}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${(filters.view ?? '') === v ? 'bg-brand-700 text-white shadow-md shadow-brand-700/25' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition ${(filters.view ?? '') === v ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
           >
             <Icon size={16} aria-hidden /> {label}
           </button>

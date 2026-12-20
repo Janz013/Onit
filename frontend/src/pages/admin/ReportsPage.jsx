@@ -111,7 +111,7 @@ export default function ReportsPage() {
                     type="button"
                     aria-current={on ? 'page' : undefined}
                     onClick={() => setFilters({ type: r.id === REPORTS[0].id ? '' : r.id, status: '', tourPackageId: '', method: '', includeVoided: '', year: '' })}
-                    className={`relative w-full whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm transition lg:whitespace-normal ${on ? 'bg-brand-700 text-white shadow-md shadow-brand-700/25' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
+                    className={`relative w-full whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition lg:whitespace-normal ${on ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
                   >
                                         <span className={`block ${on ? 'font-semibold' : 'font-medium'}`}>{r.label}</span>
                     {on && <span className="mt-0.5 hidden text-xs leading-snug text-brand-100 lg:block">{r.help}</span>}
@@ -177,7 +177,7 @@ export default function ReportsPage() {
                   <div className="max-h-[65vh] overflow-auto">
                     <table className="w-full min-w-[640px] text-left text-sm">
                       <caption className="sr-only">{data.title}</caption>
-                      <thead className="sticky top-0 border-b border-brand-100 bg-brand-50 text-xs uppercase tracking-wide text-brand-600">
+                      <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
                           {data.columns.map((c) => (
                             <th key={c.key} scope="col" className={`whitespace-nowrap px-3 py-2.5 font-semibold ${c.type === 'money' || c.type === 'int' ? 'text-right' : ''}`}>

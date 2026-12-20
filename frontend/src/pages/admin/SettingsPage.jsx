@@ -475,7 +475,7 @@ export default function SettingsPage() {
       <AdminHeader title="Website settings" subtitle="Text and details shown on the public website." />
       <div className="no-scrollbar mb-6 flex gap-1 overflow-x-auto admin-card p-1.5" role="tablist" aria-label="Settings sections">
         {TABS.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setFilters({ tab: k })} className={`whitespace-nowrap rounded-xl px-4 py-2 text-sm transition ${tab === k ? 'font-semibold bg-brand-700 text-white shadow-md shadow-brand-700/25' : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setFilters({ tab: k })} className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm transition ${tab === k ? 'font-semibold bg-brand-700 text-white' : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}>
             {label}
           </button>
         ))}

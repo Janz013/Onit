@@ -223,7 +223,7 @@ export default function PaymentsPage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => tab !== t.id && switchTo(t.id)}
-            className={`flex-1 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === t.id ? 'bg-brand-700 text-white shadow-md shadow-brand-700/25' : 'text-slate-600 hover:bg-slate-50 hover:text-brand-700'}`}
+            className={`flex-1 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition ${tab === t.id ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50 hover:text-brand-700'}`}
           >
             {t.label}
           </button>

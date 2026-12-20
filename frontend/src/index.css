@@ -65,13 +65,13 @@
   }
 }
 
-/* Admin cards: white, rounded, lifted by a soft shadow instead of a grey outline. In the
+/* Admin cards: white, with a hairline edge and a faint shadow. In the
  * components layer so a page can still add its own utilities. */
 @layer components {
   .admin-card {
-    border-radius: 1rem;
+    border-radius: 0.75rem;
     background: #fff;
-    box-shadow: 0 0 0 1px rgb(15 23 42 / 0.05), 0 1px 2px rgb(8 36 55 / 0.05), 0 12px 32px -16px rgb(8 36 55 / 0.22);
+    box-shadow: 0 0 0 1px rgb(15 23 42 / 0.07), 0 1px 2px rgb(15 23 42 / 0.04);
   }
 }
 
