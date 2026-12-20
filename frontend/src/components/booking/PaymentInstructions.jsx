@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Banknote, Check, Copy, Download, ExternalLink, Info, QrCode, X } from 'lucide-react'
 import { useSettings } from '../../context/settings'
 import { isWiseLink, wisePayUrl } from '../../lib/wiseLink'
-import { imageUrl, peso } from '../../lib/format'
+import { downloadImageUrl, imageUrl, peso } from '../../lib/format'
 import PaymentLogo from './PaymentLogo'
 
 /** Copies an account or mobile number, so customers don't mistype it in their banking app. */
@@ -64,7 +64,7 @@ function QrDialog({ option, numberLabel, onClose }) {
           </p>
         )}
         <p className="mt-3 text-xs text-slate-500">Open your {option.label} app and scan this code. On this phone? Save the picture, then use “Upload QR” in the app.</p>
-        <a href={imageUrl(option.qrUrl, 1000)} target="_blank" rel="noopener noreferrer" download className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-slate-50">
+        <a href={downloadImageUrl(option.qrUrl, `${option.label} QR code`)} download={`${option.label} QR code.png`} className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-slate-50">
           <Download size={15} aria-hidden /> Save picture
         </a>
       </div>

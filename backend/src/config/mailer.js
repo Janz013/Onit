@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const nodemailer = require('nodemailer');
 const MailComposer = require('nodemailer/lib/mail-composer');
 const env = require('./env');
@@ -29,10 +31,26 @@ if (env.mailConfigured && !quiet) {
   console.log(`[mailer] Sending email through ${via}`);
 }
 
+/**
+ * The agency logo travels inside the email (an inline attachment shown with <img src="cid:onit-logo">),
+ * so inboxes that hide pictures from the web until "Display images" is clicked still show it.
+ */
+const LOGO_CID = 'onit-logo';
+const LOGO_FILE = path.join(__dirname, '..', '..', 'assets', 'brand', 'logo-email.png');
+let logoBase64 = null;
+function inlineImages(html) {
+  if (!html || !html.includes(`cid:${LOGO_CID}`)) return [];
+  logoBase64 ??= fs.readFileSync(LOGO_FILE).toString('base64');
+  return [{ filename: 'logo.png', contentType: 'image/png', cid: LOGO_CID, base64: logoBase64 }];
+}
+/** For nodemailer (Gmail API and SMTP): inline parts of a multipart/related message. */
+const nodemailerParts = (inline) => inline.map((a) => ({ filename: a.filename, contentType: a.contentType, cid: a.cid, content: Buffer.from(a.base64, 'base64'), contentDisposition: 'inline' }));
+
 const RESEND_URL = 'https://api.resend.com/emails';
 
 /** Sends through Resend. Throws with Resend's own explanation (never the key) when it refuses. */
 async function sendWithResend({ to, subject, html, text }) {
+  const inline = inlineImages(html);
   const res = await fetch(RESEND_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
@@ -42,6 +60,7 @@ async function sendWithResend({ to, subject, html, text }) {
       subject,
       html,
       text,
+      ...(inline.length && { attachments: inline.map((a) => ({ filename: a.filename, content: a.base64, content_type: a.contentType, content_id: a.cid })) }),
       ...(env.MAIL_REPLY_TO && { reply_to: env.MAIL_REPLY_TO }),
     }),
     signal: AbortSignal.timeout(15_000),
@@ -94,6 +113,7 @@ async function sendWithGmail({ to, subject, html, text }, { retried = false } = 
     subject,
     html,
     text,
+    attachments: nodemailerParts(inlineImages(html)),
     ...(env.MAIL_REPLY_TO && { replyTo: env.MAIL_REPLY_TO }),
   })
     .compile()
@@ -121,10 +141,10 @@ async function sendWithGmail({ to, subject, html, text }, { retried = false } = 
 async function sendMail({ to, subject, html, text }) {
   if (env.emailProvider === 'resend') return sendWithResend({ to, subject, html, text });
   if (env.emailProvider === 'gmail') return sendWithGmail({ to, subject, html, text });
-  const info = await transporter.sendMail({ from: env.MAIL_FROM, to, subject, html, text, ...(env.MAIL_REPLY_TO && { replyTo: env.MAIL_REPLY_TO }) });
+  const info = await transporter.sendMail({ from: env.MAIL_FROM, to, subject, html, text, attachments: nodemailerParts(inlineImages(html)), ...(env.MAIL_REPLY_TO && { replyTo: env.MAIL_REPLY_TO }) });
   if (!env.mailConfigured && !quiet) console.log('[mailer] (not sent)', { to, subject });
   return info;
 }
 
 // Exported as an object (not destructured by callers) so tests can spy on sendMail.
-module.exports = { transporter, sendMail, sendWithResend, sendWithGmail };
+module.exports = { transporter, sendMail, sendWithResend, sendWithGmail, inlineImages, LOGO_CID };

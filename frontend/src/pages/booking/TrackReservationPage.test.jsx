@@ -256,7 +256,7 @@ describe('TrackReservationPage', () => {
       await user.click(buttons[0])
       const dialog = await screen.findByRole('dialog', { name: 'GCash' })
       expect(within(dialog).getByRole('img', { name: 'GCash QR code' })).toHaveAttribute('src', 'https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_800,c_limit/v1/site/gcash-qr.png')
-      expect(within(dialog).getByRole('link', { name: /Save picture/ })).toHaveAttribute('href', 'https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_1000,c_limit/v1/site/gcash-qr.png')
+      expect(within(dialog).getByRole('link', { name: /Save picture/ })).toHaveAttribute('href', 'https://res.cloudinary.com/demo/image/upload/f_png,w_1000,c_limit,fl_attachment:gcash-qr-code/v1/site/gcash-qr.png')
       await user.keyboard('{Escape}')
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(screen.getByText('1234-5678-90')).toBeInTheDocument()
