@@ -138,10 +138,10 @@ function pickupLine(b) {
 function bookingSummary(b) {
   const pickup = pickupLine(b);
   const rows = [
-    ['Tour', `<strong>${esc(b.tourPackage?.title)}</strong>`],
+    ['Tour', `<strong>${esc(b.tourPackage?.title)}</strong><br><span style="color:#64748b">${b.tourType === 'PRIVATE' ? 'Private tour (just your group)' : 'Joiners (shared with other travelers)'}</span>`],
     ['Date', `${esc(formatDate(b.travelDate))}${pickup ? `<br><span style="color:#64748b">${esc(pickup)}</span>` : ''}`],
     ['Travelers', esc(b.numTravelers)],
-    ...(b.meetingPlace ? [['Meeting place', esc(b.meetingPlace)]] : []),
+    ...(b.meetingPlace ? [['Pick-up location', esc(b.meetingPlace)]] : []),
     ['Status', esc(STATUS_LABEL[b.status] ?? b.status)],
   ];
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:20px 0 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">
@@ -216,7 +216,7 @@ function bookingReceived(b, { guestToken } = {}) {
     ${steps([
       'Our team checks the details and emails you as soon as your reservation is <strong>confirmed</strong>.',
       'After confirmation, you pay us directly. You will find the payment options on your reservation page. Nothing is charged online.',
-      `On the day of the tour, please be ready${b.meetingPlace ? ` at <strong>${esc(b.meetingPlace)}</strong>` : ''}${formatTime(b.schedule?.departureTime) ? ` from ${esc(formatTime(b.schedule.departureTime))}` : ''}.${b.meetingPlace ? '' : ' You can add your hotel or meeting place on your reservation page.'}`,
+      `On the day of the tour, please be ready${b.meetingPlace ? ` at <strong>${esc(b.meetingPlace)}</strong>` : ''}${formatTime(b.schedule?.departureTime) ? ` from ${esc(formatTime(b.schedule.departureTime))}` : ''}.${b.meetingPlace ? '' : ' You can add your hotel or pick-up location on your reservation page.'}`,
     ])}
     ${button(link, 'View your reservation')}
     ${note('This button is your private link to the reservation. Please keep this email and do not share the link.')}`;

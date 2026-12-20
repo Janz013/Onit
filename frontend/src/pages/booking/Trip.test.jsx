@@ -69,12 +69,12 @@ describe('TripPage', () => {
     expect(api.post).not.toHaveBeenCalled()
 
     await fillLead(user)
-    await user.type(screen.getByLabelText(/^Meeting place/, { selector: '#mp-4' }), 'Canvas Boutique Hotel')
+    await user.type(screen.getByLabelText(/^Pick-up location/, { selector: '#mp-4' }), 'Canvas Boutique Hotel')
     await user.click(screen.getByRole('button', { name: 'Send 2 reservations' }))
     await waitFor(() => expect(location()).toBe('/trips/TRP-261218-ABCDEF'))
     const [path, body, config] = api.post.mock.calls[0]
     expect(path).toBe('/bookings/trips')
-    expect(body).toEqual({ items: [{ scheduleId: 3, numTravelers: 2 }, { scheduleId: 4, numTravelers: 1, meetingPlace: 'Canvas Boutique Hotel' }], contact: { name: 'Lito Ramos', email: 'lito@example.com', phone: '+44 7700 900123' }, acceptTerms: true })
+    expect(body).toEqual({ items: [{ scheduleId: 3, numTravelers: 2, tourType: 'JOINERS' }, { scheduleId: 4, numTravelers: 1, tourType: 'JOINERS', meetingPlace: 'Canvas Boutique Hotel' }], contact: { name: 'Lito Ramos', email: 'lito@example.com', phone: '+44 7700 900123' }, acceptTerms: true })
     expect(config.headers['Idempotency-Key']).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
     expect(getToken('TRP-261218-ABCDEF')).toMatch(/^tok_/)
     expect(getToken('OIP-261218-BBBBBB')).toMatch(/^tok_/)
@@ -141,5 +141,29 @@ describe('TripTrackPage', () => {
     mockGet(api, { '/bookings/trips/TRP-261218-ABCDEF': apiError(404, 'Trip not found') })
     renderAt('/trips/TRP-261218-ABCDEF?t=bad_token_123456789012', <Route path="/trips/:referenceNo" element={<TripTrackPage />} />)
     expect(await screen.findByText(/This link is not valid any more/)).toBeInTheDocument()
+  })
+})
+
+describe('Private tours in a trip', () => {
+  const both = { ...tourDetail, offersJoiners: true, offersPrivate: true, privatePrice: '4000.00' }
+
+  it('keeps the private choice and price, and sends it', async () => {
+    mockGet(api, { [`/tours/${SLUG}`]: { data: both } })
+    const user = userEvent.setup()
+    addToTrip(tripItemFrom(both, sched(3), 2, 'PRIVATE'))
+    api.post.mockResolvedValue({ status: 201, data: { success: true, data: { trip: { referenceNo: 'TRP-261218-ABCDEF', totalAmount: '8000.00', bookings: [trackedBooking()] }, guestAccessToken: 'tok_'.padEnd(43, 'z') } } })
+    openTrip()
+    expect(await screen.findByTestId('trip-total')).toHaveTextContent('₱8,000')
+    expect(screen.getByText('Private tour')).toBeInTheDocument()
+    await fillLead(user)
+    await user.click(screen.getByRole('button', { name: /Send 1 reservation/ }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+    expect(api.post.mock.calls[0][1].items).toEqual([{ scheduleId: 3, numTravelers: 2, tourType: 'PRIVATE' }])
+  })
+
+  it('flags a private tour that is no longer offered as private', async () => {
+    addToTrip(tripItemFrom(both, sched(3), 2, 'PRIVATE'))
+    openTrip() // the fresh tour (default fixture) offers joiners only
+    expect(await screen.findByRole('alert')).toHaveTextContent('no longer offered as private')
   })
 })

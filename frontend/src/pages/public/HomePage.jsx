@@ -53,7 +53,7 @@ export default function HomePage() {
               Discover Palawan with <span className="text-sea-300">On-It</span>
             </h1>
             <p className="mt-5 text-lg text-brand-100">
-              Day tours to the Underground River and beyond, with licensed guides, hotel pick-up and fees included. Reserve your seats online in minutes.
+              Day tours to the Underground River and beyond, with licensed guides, hotel pick-up and fees included. Reserve your tour online in minutes.
             </p>
             <Button to="/tours" size="lg" className="mt-8 shadow-xl">
               <Search size={18} aria-hidden /> Find tours
@@ -143,7 +143,7 @@ export default function HomePage() {
               <div className="mb-10 text-center">
                 <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-sea-300">How booking works</p>
                 <h2 className="text-2xl font-bold text-white sm:text-3xl">Reserve now, pay us directly</h2>
-                <p className="mx-auto mt-3 max-w-2xl text-brand-100">No card or e-wallet checkout on the website. Your seats are held while we review your reservation.</p>
+                <p className="mx-auto mt-3 max-w-2xl text-brand-100">No card or e-wallet checkout on the website. Your spot is saved while we review your reservation.</p>
               </div>
               {/* Phones: icon beside the text, so the four steps take less scrolling */}
               <ol className="grid gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">

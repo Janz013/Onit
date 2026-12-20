@@ -73,3 +73,34 @@ describe('TourDetailPage', () => {
     expect(await screen.findByText("We couldn't find that tour")).toBeInTheDocument()
   })
 })
+
+describe('TourDetailPage: joiners or private', () => {
+  const both = { ...tourDetail, offersJoiners: true, offersPrivate: true, privatePrice: '4000.00' }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGet(api, { '/tours/underground-river-tour': { data: both } })
+  })
+
+  it('shows both types with their prices and passes the choice on', async () => {
+    const user = userEvent.setup()
+    renderTour()
+    await screen.findByRole('heading', { level: 1 })
+    const card = within(bookingCard())
+    const types = card.getByRole('radiogroup', { name: 'Tour type' })
+    expect(within(types).getByRole('radio', { name: /Joiners/ })).toHaveTextContent('₱2,500')
+    await user.click(within(types).getByRole('radio', { name: /Private/ }))
+    expect(card.getByText('₱4,000', { selector: 'p' })).toBeInTheDocument()
+    await user.click(card.getByRole('button', { name: 'Reserve now' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/book/underground-river-tour?schedule=2&type=PRIVATE')
+  })
+
+  it('says when a tour is private only', async () => {
+    mockGet(api, { '/tours/underground-river-tour': { data: { ...both, offersJoiners: false } } })
+    renderTour()
+    await screen.findByRole('heading', { level: 1 })
+    const card = within(bookingCard())
+    expect(card.queryByRole('radiogroup', { name: 'Tour type' })).not.toBeInTheDocument()
+    expect(card.getByText('Private tour')).toBeInTheDocument()
+    expect(card.getByText('₱4,000', { selector: 'p' })).toBeInTheDocument()
+  })
+})

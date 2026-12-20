@@ -73,6 +73,7 @@ describe('BookingWizardPage', () => {
     expect(path).toBe('/bookings')
     expect(body).toEqual({
       scheduleId: 4,
+      tourType: 'JOINERS',
       numTravelers: 2,
       contact: { name: 'Maria Santos', email: 'maria@example.com', phone: '0917 555 0101' },
       acceptTerms: true,
@@ -107,7 +108,7 @@ describe('BookingWizardPage', () => {
     expect(await screen.findByRole('heading', { name: 'Lead traveler details' })).toBeInTheDocument()
   })
 
-  it('sends the meeting place the customer typed', async () => {
+  it('sends the pick-up location the customer typed', async () => {
     const user = userEvent.setup()
     api.post.mockResolvedValue({ status: 201, data: { success: true, data: { booking: trackedBooking(), guestAccessToken: 'tok_'.padEnd(43, 'x') } } })
     renderWizard()
@@ -120,7 +121,7 @@ describe('BookingWizardPage', () => {
     await user.type(screen.getByLabelText(/Lead traveler's full name/), 'Maria Santos')
     await user.type(screen.getByLabelText('Email'), 'maria@example.com')
     await user.type(screen.getByLabelText('Mobile number'), '0917 555 0101')
-    await user.type(screen.getByLabelText(/^Meeting place/), '  Hotel Centro, Rizal Ave  ')
+    await user.type(screen.getByLabelText(/^Pick-up location/), '  Hotel Centro, Rizal Ave  ')
     await cont(user)
     await screen.findByRole('heading', { name: 'Review and send your reservation' })
     expect(screen.getByText('Hotel Centro, Rizal Ave', { exact: false, selector: 'dd' })).toBeInTheDocument()
@@ -204,5 +205,51 @@ describe('BookingWizardPage', () => {
   it('shows not found for an unknown tour', async () => {
     renderWizard('/book/nope')
     expect(await screen.findByText(/not found|couldn.t find/i)).toBeInTheDocument()
+  })
+})
+
+describe('BookingWizardPage: joiners or private', () => {
+  const both = { ...tourDetail, offersJoiners: true, offersPrivate: true, privatePrice: '4000.00' }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sessionStorage.clear()
+    mockGet(api, { [`/tours/${SLUG}`]: { data: both } })
+    api.post.mockResolvedValue({ status: 201, data: { success: true, data: { booking: trackedBooking(), guestAccessToken: 'tok_'.padEnd(43, 'x') } } })
+  })
+
+  it('lets the guest choose private, prices it per person and sends the choice', async () => {
+    const user = userEvent.setup()
+    renderWizard()
+    await screen.findByRole('heading', { name: 'Choose your departure date' })
+    expect(screen.getByRole('radio', { name: /Joiners/ })).toHaveAttribute('aria-checked', 'true')
+    await user.click(screen.getByRole('radio', { name: /Private/ }))
+    expect(screen.getByTestId('summary-type')).toHaveTextContent('Private tour')
+    expect(screen.getByTestId('summary-total')).toHaveTextContent('₱4,000')
+    await fillUpToReview(user)
+    expect(screen.getByText('Private tour', { selector: 'dd' })).toBeInTheDocument()
+    expect(screen.getByTestId('summary-total')).toHaveTextContent('₱8,000')
+    await user.click(screen.getByRole('checkbox', { name: /I agree/ }))
+    await user.click(screen.getByRole('button', { name: 'Send reservation' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+    expect(api.post.mock.calls[0][1]).toMatchObject({ scheduleId: 4, tourType: 'PRIVATE', numTravelers: 2 })
+  })
+
+  it('starts with the type chosen on the tour page', async () => {
+    renderWizard(`/book/${SLUG}?schedule=4&type=PRIVATE`)
+    await screen.findByRole('heading', { name: 'Choose your departure date' })
+    expect(screen.getByRole('radio', { name: /Private/ })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('a private-only tour sends private without asking', async () => {
+    mockGet(api, { [`/tours/${SLUG}`]: { data: { ...both, offersJoiners: false } } })
+    const user = userEvent.setup()
+    renderWizard()
+    await screen.findByRole('heading', { name: 'Choose your departure date' })
+    expect(screen.queryByRole('radiogroup', { name: 'Tour type' })).not.toBeInTheDocument()
+    await fillUpToReview(user, { travelers: 1 })
+    await user.click(screen.getByRole('checkbox', { name: /I agree/ }))
+    await user.click(screen.getByRole('button', { name: 'Send reservation' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+    expect(api.post.mock.calls[0][1]).toMatchObject({ tourType: 'PRIVATE' })
   })
 })

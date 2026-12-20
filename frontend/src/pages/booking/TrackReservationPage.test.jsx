@@ -169,8 +169,8 @@ describe('TrackReservationPage', () => {
     })
   })
 
-  describe('Meeting place', () => {
-    it('lets the customer add their meeting place and shows it', async () => {
+  describe('Pick-up location', () => {
+    it('lets the customer add their pick-up location and shows it', async () => {
       const user = userEvent.setup()
       saveToken(REF, TOKEN)
       const booking = trackedBooking({ travelDate: inDays(30), meetingPlace: null })
@@ -179,11 +179,11 @@ describe('TrackReservationPage', () => {
       renderAt(`/bookings/track/${REF}`, routes)
       expect(await screen.findByText('Not given yet')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Add' }))
-      await user.type(screen.getByLabelText(/^Meeting place/), ' Hotel Centro ')
-      await user.click(screen.getByRole('button', { name: 'Save meeting place' }))
+      await user.type(screen.getByLabelText(/^Pick-up location/), ' Hotel Centro ')
+      await user.click(screen.getByRole('button', { name: 'Save pick-up location' }))
       expect(await screen.findByText('Hotel Centro')).toBeInTheDocument()
       expect(api.patch).toHaveBeenCalledWith(`/bookings/track/${REF}/meeting-place`, { meetingPlace: 'Hotel Centro' }, { headers: { 'X-Booking-Token': TOKEN } })
-      expect(screen.getByText(/Meeting place saved/)).toBeInTheDocument()
+      expect(screen.getByText(/Pick-up location saved/)).toBeInTheDocument()
     })
 
     it('cannot be changed once the reservation is cancelled', async () => {

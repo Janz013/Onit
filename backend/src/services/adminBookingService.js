@@ -149,11 +149,12 @@ async function printSlip(id, res) {
   const method = (m) => (m === 'GCASH' ? 'GCash' : titleCase(m));
   const tourRows = [
     ['Tour', b.tourPackage.title, { bold: true }],
+    ['Tour type', b.tourType === 'PRIVATE' ? 'Private (just this group)' : 'Joiners (shared tour)'],
     ['Destination', b.tourPackage.destination?.name],
     ['Travel date', longDate(b.travelDate), { bold: true }],
     ['Pick-up time', b.pickupTime ? time12(b.pickupTime) : departs ? `Tour departs ${departs}` : 'To be confirmed'],
     ['Meeting point', b.tourPackage.meetingPoint || '—'],
-    ['Pick-up place', b.meetingPlace || 'Not given yet'],
+    ['Pick-up location', b.meetingPlace || 'Not given yet'],
     ['Special requests', b.specialRequests || 'None'],
   ];
   const paymentRows = [

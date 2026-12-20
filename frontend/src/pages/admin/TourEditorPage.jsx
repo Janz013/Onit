@@ -19,11 +19,75 @@ import { stagedCount, uploadStagedPhotos } from '../../lib/photoUpload'
 import { applyServerErrors } from '../../lib/formErrors'
 import Select from '../../components/ui/Select'
 
+const priceError = (val, label) => {
+  const t = String(val ?? '').trim()
+  if (!t) return `Enter the ${label}`
+  return PRICE_RE.test(t) || 'Enter an amount like 2500 or 2500.50'
+}
+
+function PesoInput({ id, error, ...rest }) {
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-slate-400" aria-hidden>
+        ₱
+      </span>
+      <input id={id} inputMode="decimal" placeholder="2500" className={`${inputCls(error)} pl-7`} {...rest} />
+    </div>
+  )
+}
+
+/** Joiners (shared tour) and/or private (the group's own vehicle or boat), each with its price per person. */
+function TourTypeFields({ register, control, errors: e }) {
+  const [joiners, priv] = useWatch({ control, name: ['offersJoiners', 'offersPrivate'] })
+  const box = 'flex items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm'
+  return (
+    <div className="space-y-3 sm:col-span-2 lg:col-span-3">
+      <p className="text-sm font-medium text-slate-700">Tour types guests can choose</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={box}>
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-sea-600" {...register('offersJoiners', { validate: (val, all) => val || all.offersPrivate || 'Offer at least joiners or private' })} />
+          <span>
+            <span className="block font-semibold text-brand-700">Joiners</span>
+            <span className="text-slate-500">Guests share the tour with other travelers.</span>
+          </span>
+        </label>
+        <label className={box}>
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-sea-600" {...register('offersPrivate')} />
+          <span>
+            <span className="block font-semibold text-brand-700">Private</span>
+            <span className="text-slate-500">Just the guest's group, with its own vehicle or boat. Never blocks joiners on the same date.</span>
+          </span>
+        </label>
+      </div>
+      {e.offersJoiners && (
+        <p className="text-sm text-rose-700" role="alert">
+          {e.offersJoiners.message}
+        </p>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {joiners && (
+          <Field label={priv ? 'Joiners price per person (₱)' : 'Price per person (₱)'} htmlFor="t-price" error={e.price?.message} hint={priv ? 'A departure date can have its own joiners price.' : undefined}>
+            <PesoInput id="t-price" error={e.price} {...register('price', { validate: (val, all) => !all.offersJoiners || priceError(val, 'price') })} />
+          </Field>
+        )}
+        {priv && (
+          <Field label="Private price per person (₱)" htmlFor="t-pprice" error={e.privatePrice?.message} hint="The same on every date.">
+            <PesoInput id="t-pprice" error={e.privatePrice} {...register('privatePrice', { validate: (val, all) => !all.offersPrivate || priceError(val, 'private price') })} />
+          </Field>
+        )}
+      </div>
+    </div>
+  )
+}
+
 const toForm = (t) => ({
   title: t?.title ?? '',
   destinationId: t?.destinationId ?? t?.destination?.id ?? '',
   categoryId: t?.categoryId ?? t?.category?.id ?? '',
   price: t?.price ?? '',
+  offersJoiners: t?.offersJoiners ?? true,
+  offersPrivate: t?.offersPrivate ?? false,
+  privatePrice: t?.privatePrice ?? '',
   durationDays: t?.durationDays ?? 1,
   durationNights: t?.durationNights ?? 0,
   minTravelers: t?.minTravelers ?? 1,
@@ -45,8 +109,10 @@ const toForm = (t) => ({
   bookAheadDays: t?.bookAheadDays ?? 90,
 })
 
-const FIELDS = ['title', 'destinationId', 'categoryId', 'price', 'durationDays', 'durationNights', 'minTravelers', 'maxTravelersPerBooking', 'cancellationCutoffDays', 'meetingPoint', 'shortDescription', 'description', 'travelRequirements', 'whatToBring', 'status', 'dailyDepartureTime', 'bookAheadDays']
+const FIELDS = ['title', 'destinationId', 'categoryId', 'price', 'offersJoiners', 'privatePrice', 'durationDays', 'durationNights', 'minTravelers', 'maxTravelersPerBooking', 'cancellationCutoffDays', 'meetingPoint', 'shortDescription', 'description', 'travelRequirements', 'whatToBring', 'status', 'dailyDepartureTime', 'bookAheadDays']
 const PRICE_RE = /^\d{1,10}(\.\d{1,2})?$/
+// The "from" price guests see: joiners if offered, otherwise the private price.
+const shownPrice = (v) => (v.offersJoiners === false ? v.privatePrice : v.price)
 const STATUS_OPTIONS = [
   { value: 'ACTIVE', label: 'Active', text: 'Shown on the website and bookable' },
   { value: 'INACTIVE', label: 'Inactive', text: 'Hidden from the website' },
@@ -81,7 +147,7 @@ function TourPreview({ v, destinations, cover, stagedCover, variant }) {
             </p>
             <div className="mt-3 border-t border-slate-100 pt-3">
               <span className="block text-xs text-slate-500">From</span>
-              <span className="font-display text-xl font-bold text-brand-700">{PRICE_RE.test(String(v.price ?? '')) ? peso(v.price) : '₱ —'}</span>
+              <span className="font-display text-xl font-bold text-brand-700">{PRICE_RE.test(String(shownPrice(v) ?? '')) ? peso(shownPrice(v)) : '₱ —'}</span>
               <span className="text-xs text-slate-500"> / person</span>
             </div>
           </div>
@@ -120,7 +186,7 @@ function TourSide({ control, destinations, current, staged }) {
     { label: 'Title', done: Boolean(v.title?.trim()), href: '#basics' },
     { label: 'Destination and category', done: Boolean(v.destinationId && v.categoryId), href: '#basics' },
     { label: 'Cover photo', done: editing ? Boolean(current.coverImageUrl) : Boolean(staged.cover), href: '#photos' },
-    { label: 'Price per person', done: PRICE_RE.test(String(v.price ?? '')), href: '#pricing' },
+    { label: 'Price per person', done: PRICE_RE.test(String(shownPrice(v) ?? '')) && (!v.offersPrivate || !v.offersJoiners || PRICE_RE.test(String(v.privatePrice ?? ''))), href: '#pricing' },
     { label: 'Short description', done: Boolean(v.shortDescription?.trim()), href: '#basics', optional: true },
     { label: "What's included", done: Boolean(v.inclusions?.trim()), href: '#included', optional: true },
     { label: 'Itinerary', done: (v.itinerary?.length ?? 0) > 0, href: '#itinerary', optional: true },
@@ -151,7 +217,11 @@ function TourForm({ tour, destinations, categories }) {
       title: v.title.trim(),
       destinationId: Number(v.destinationId),
       categoryId: Number(v.categoryId),
-      price: String(v.price).trim(),
+      // A private-only tour's base price is its private price (the server sets it).
+      price: v.offersJoiners ? String(v.price).trim() : String(v.privatePrice).trim(),
+      offersJoiners: v.offersJoiners,
+      offersPrivate: v.offersPrivate,
+      privatePrice: v.offersPrivate ? String(v.privatePrice).trim() : null,
       durationDays: Number(v.durationDays),
       durationNights: Number(v.durationNights),
       minTravelers: Number(v.minTravelers),
@@ -291,14 +361,7 @@ function TourForm({ tour, destinations, categories }) {
 
           <Section id="pricing" icon={Wallet} tone="accent" title="Price, length and group size" description="What guests pay, how long it takes and how many can book at once.">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label="Price per person (₱)" htmlFor="t-price" error={e.price?.message}>
-                <div className="relative">
-                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-slate-400" aria-hidden>
-                    ₱
-                  </span>
-                  <input id="t-price" inputMode="decimal" placeholder="2500" className={`${inputCls(e.price)} pl-7`} {...register('price', { required: 'Enter the price', pattern: { value: PRICE_RE, message: 'Enter an amount like 2500 or 2500.50' } })} />
-                </div>
-              </Field>
+              <TourTypeFields register={register} control={control} errors={e} />
               <Field label="Days" htmlFor="t-days" error={e.durationDays?.message}>
                 <input id="t-days" type="number" className={inputCls(e.durationDays)} {...register('durationDays', num('the number of days', 1, 60))} />
               </Field>

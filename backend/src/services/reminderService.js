@@ -1,6 +1,6 @@
 /**
  * Automatic reminder emails, each sent at most once per reservation:
- * - trip reminder: the day before the tour (pick-up time and meeting place),
+ * - trip reminder: the day before the tour (pick-up time and pick-up location),
  * - payment reminder: up to PAYMENT_REMINDER_DAYS before the tour, while a balance is unpaid.
  * Every send is claimed first with a conditional update, so two servers never send the same email.
  */

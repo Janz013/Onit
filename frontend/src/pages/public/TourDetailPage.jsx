@@ -15,6 +15,8 @@ import useTripCart from '../../hooks/useTripCart'
 import { MAX_TRIP_TOURS, addToTrip, tripItemFrom } from '../../lib/tripCart'
 import { approxPrices } from '../../lib/currency'
 import DepartureCalendar from '../../components/booking/DepartureCalendar'
+import TourTypePicker from '../../components/booking/TourTypePicker'
+import { priceFor, resolveType } from '../../lib/tourType'
 
 function Section({ title, children, id }) {
   return (
@@ -61,20 +63,26 @@ export function BookingCard({ tour }) {
   const schedules = useMemo(() => tour.schedules ?? [], [tour.schedules])
   const [selectedId, setSelectedId] = useState(schedules[0]?.id ?? null)
   const selected = schedules.find((s) => s.id === selectedId)
+  const [wantedType, setType] = useState(null)
+  const tourType = resolveType(tour, wantedType)
+  const price = priceFor(tour, selected, tourType)
   const trip = useTripCart()
   const inTrip = selected && trip.some((i) => i.scheduleId === selected.id)
   const tripFull = trip.length >= MAX_TRIP_TOURS && !inTrip
   const addSelected = () => {
-    addToTrip(tripItemFrom(tour, selected, Math.max(1, tour.minTravelers ?? 1)))
+    addToTrip(tripItemFrom(tour, selected, Math.max(1, tour.minTravelers ?? 1), tourType))
   }
 
   return (
     <div className="rounded-2xl bg-white p-5 shadow-lg ring-1 ring-slate-200">
+      <div className="mb-3">
+        <TourTypePicker tour={tour} schedule={selected} value={tourType} onChange={setType} compact />
+      </div>
       <p className="text-sm text-slate-600">Price per person</p>
-      <p className="font-display text-2xl font-bold text-brand-700">{peso(selected?.price ?? tour.price)}</p>
-      {approxPrices(selected?.price ?? tour.price, settings?.company?.exchangeRates).length > 0 && (
+      <p className="font-display text-2xl font-bold text-brand-700">{peso(price)}</p>
+      {approxPrices(price, settings?.company?.exchangeRates).length > 0 && (
         <p className="mt-0.5 text-xs text-slate-500">
-          About {approxPrices(selected?.price ?? tour.price, settings.company.exchangeRates).map((p) => p.label).join(' · ')} <span className="text-slate-400">(estimate; you pay in pesos)</span>
+          About {approxPrices(price, settings.company.exchangeRates).map((p) => p.label).join(' · ')} <span className="text-slate-400">(estimate; you pay in pesos)</span>
         </p>
       )}
       {tour.rating?.count > 0 && (
@@ -130,7 +138,7 @@ export function BookingCard({ tour }) {
         <button
           type="button"
           disabled={!selected}
-          onClick={() => navigate(`/book/${tour.slug}?schedule=${selected.id}`)}
+          onClick={() => navigate(`/book/${tour.slug}?schedule=${selected.id}&type=${tourType}`)}
           className="rounded-lg bg-accent-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Reserve now

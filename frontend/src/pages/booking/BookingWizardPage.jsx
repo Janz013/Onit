@@ -19,6 +19,8 @@ import { clearDraft, loadDraft, newIdempotencyKey, saveDraft } from '../../lib/b
 import { MEETING_PLACE_RULES } from '../../lib/meetingPlace'
 import ConsentText from '../../components/booking/ConsentText'
 import DepartureCalendar from '../../components/booking/DepartureCalendar'
+import TourTypePicker from '../../components/booking/TourTypePicker'
+import { offeredTypes, priceFor, resolveType, tourTypeLabel } from '../../lib/tourType'
 import { saveToken } from '../../lib/trackingToken'
 
 // Only the lead traveler's details are asked for; the others are just counted.
@@ -27,6 +29,7 @@ const [DATE, COUNT, CONTACT, REVIEW] = [0, 1, 2, 3]
 
 const initialValues = () => ({
   scheduleId: null,
+  tourType: null,
   numTravelers: 1,
   contact: { name: '', email: '', phone: '' },
   specialRequests: '',
@@ -38,7 +41,7 @@ const initialValues = () => ({
 const toFormPath = (field) => String(field).replace(/\[(\d+)\]/g, '.$1')
 
 function stepOfField(path) {
-  if (path.startsWith('scheduleId')) return DATE
+  if (path.startsWith('scheduleId') || path.startsWith('tourType')) return DATE
   if (path.startsWith('numTravelers')) return COUNT
   if (path.startsWith('contact') || path.startsWith('specialRequests') || path.startsWith('meetingPlace') || path.startsWith('travelers')) return CONTACT
   return REVIEW
@@ -52,8 +55,8 @@ function fieldsOfStep(step) {
   return ['agree']
 }
 
-function Summary({ tour, schedule, numTravelers }) {
-  const price = schedule?.price ?? tour.price
+function Summary({ tour, schedule, numTravelers, tourType }) {
+  const price = priceFor(tour, schedule, tourType)
   return (
     <aside className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200" aria-label="Reservation summary">
       <div className="aspect-[16/9] bg-slate-200">
@@ -61,6 +64,7 @@ function Summary({ tour, schedule, numTravelers }) {
       </div>
       <div className="space-y-3 p-5 text-sm">
         <p className="font-display text-lg font-bold text-brand-700">{tour.title}</p>
+        <p className="text-slate-600" data-testid="summary-type">{tourTypeLabel(tourType, { long: true })}</p>
         <p className="flex items-center gap-2 text-slate-600">
           <CalendarDays size={16} aria-hidden />
           {schedule ? `${formatLongDate(schedule.departureDate)}${schedule.departureTime ? ` · ${formatTime(schedule.departureTime)}` : ''}` : 'Choose a date'}
@@ -82,7 +86,7 @@ function Summary({ tour, schedule, numTravelers }) {
   )
 }
 
-function PickedDate({ schedule }) {
+function PickedDate({ schedule, price }) {
   if (!schedule)
     return (
       <p className="flex items-center gap-2 self-start rounded-xl bg-slate-50 p-4 text-sm text-slate-600 ring-1 ring-slate-200">
@@ -95,15 +99,23 @@ function PickedDate({ schedule }) {
       <p className="mt-1 font-display text-lg font-bold text-brand-800">{formatDate(schedule.departureDate, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
       <p className="mt-1 text-sm text-slate-600">
         {schedule.departureTime ? `Pick-up from ${formatTime(schedule.departureTime)} · ` : ''}
-        {peso(schedule.price)} per person
+        {peso(price)} per person
       </p>
     </div>
   )
 }
 
-function StepDate({ schedules, errors, selectedId, onPick }) {
+function StepDate({ tour, schedules, errors, selectedId, onPick, tourType, onType }) {
+  // Private has one price for every date; joiners pay each date's price.
+  const priceOf = (s) => priceFor(tour, s, tourType)
   return (
     <fieldset>
+      {offeredTypes(tour).length > 1 && (
+        <div className="mb-6">
+          <p className="mb-2 text-sm font-semibold text-brand-700">Joiners or private?</p>
+          <TourTypePicker tour={tour} schedule={schedules.find((s) => s.id === selectedId)} value={tourType} onChange={onType} />
+        </div>
+      )}
       <legend className="sr-only">Departure date</legend>
       {schedules.length === 0 ? (
         <p className="rounded-lg bg-slate-50 p-4 text-slate-600">
@@ -117,7 +129,7 @@ function StepDate({ schedules, errors, selectedId, onPick }) {
         // Tours that run every day have months of dates: pick from a calendar.
         <div className="grid gap-6 sm:grid-cols-[minmax(0,22rem)_1fr]">
           <DepartureCalendar schedules={schedules} selectedId={selectedId} onSelect={onPick} />
-          <PickedDate schedule={schedules.find((s) => s.id === selectedId)} />
+          <PickedDate schedule={schedules.find((s) => s.id === selectedId)} price={priceOf(schedules.find((s) => s.id === selectedId))} />
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -134,7 +146,7 @@ function StepDate({ schedules, errors, selectedId, onPick }) {
                   <span className="block font-semibold text-brand-700">{formatDate(s.departureDate, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })}</span>
                   <span className="block text-xs text-slate-500">
                     {s.departureTime && `Pick-up from ${formatTime(s.departureTime)} · `}
-                    {peso(s.price)} per person
+                    {peso(priceOf(s))} per person
                   </span>
                 </span>
                 <input type="radio" name="scheduleId" value={s.id} checked={checked} className="h-5 w-5 accent-sea-600" onChange={() => onPick(s.id)} />
@@ -217,7 +229,7 @@ function StepContact({ register, errors, numTravelers, requirements, meetingPoin
           <input id="contact-phone" type="tel" autoComplete="tel" className={inputCls(errors.contact?.phone)} aria-invalid={errors.contact?.phone ? true : undefined} {...register('contact.phone', { required: 'Please enter your mobile number', pattern: PHONE_PATTERN })} />
         </Field>
       </div>
-      <Field label="Meeting place" htmlFor="meetingPlace" optional error={errors.meetingPlace?.message} hint={`${meetingPoint ? `For this tour: ${meetingPoint}. ` : ''}Your hotel name and address, or where we should meet you. Not sure yet? You can add it later from your reservation page.`}>
+      <Field label="Pick-up location" htmlFor="meetingPlace" optional error={errors.meetingPlace?.message} hint={`${meetingPoint ? `For this tour: ${meetingPoint}. ` : ''}Your hotel name and address, or where we should meet you. Not sure yet? You can add it later from your reservation page.`}>
         <input id="meetingPlace" autoComplete="street-address" placeholder="e.g. Hotel name, street, Puerto Princesa" className={inputCls(errors.meetingPlace)} aria-invalid={errors.meetingPlace ? true : undefined} {...register('meetingPlace', MEETING_PLACE_RULES)} />
       </Field>
       <Field label="Special requests" htmlFor="specialRequests" optional error={errors.specialRequests?.message} hint="Dietary needs, mobility assistance…">
@@ -250,13 +262,14 @@ function ReviewSection({ title, step, goTo, children }) {
   )
 }
 
-function StepReview({ values, tour, schedule, register, errors, goTo }) {
-  const price = schedule?.price ?? tour.price
+function StepReview({ values, tour, schedule, tourType, register, errors, goTo }) {
+  const price = priceFor(tour, schedule, tourType)
   return (
     <div className="space-y-6">
       <ReviewSection title="Trip" step={DATE} goTo={goTo}>
         <dl className="divide-y divide-slate-100">
           <Row label="Tour">{tour.title}</Row>
+          <Row label="Tour type">{tourTypeLabel(tourType, { long: true })}</Row>
           <Row label="Date">
             {formatLongDate(schedule?.departureDate)}
             {schedule?.departureTime && ` · pick-up from ${formatTime(schedule.departureTime)}`}
@@ -272,7 +285,7 @@ function StepReview({ values, tour, schedule, register, errors, goTo }) {
           <Row label="Name">{values.contact.name}</Row>
           <Row label="Email">{values.contact.email}</Row>
           <Row label="Mobile">{values.contact.phone}</Row>
-          <Row label="Meeting place">{values.meetingPlace?.trim() || <span className="font-normal italic text-slate-500">Not given yet: you can add it later</span>}</Row>
+          <Row label="Pick-up location">{values.meetingPlace?.trim() || <span className="font-normal italic text-slate-500">Not given yet: you can add it later</span>}</Row>
           {values.specialRequests?.trim() && <Row label="Special requests">{values.specialRequests}</Row>}
         </dl>
       </ReviewSection>
@@ -309,6 +322,7 @@ export default function BookingWizardPage() {
   // Restore an unfinished reservation from this tab, if any. ?schedule= (from the tour page) wins.
   const [draft] = useState(() => loadDraft(slug))
   const requestedSchedule = Number(searchParams.get('schedule')) || null
+  const requestedType = ['JOINERS', 'PRIVATE'].includes(searchParams.get('type')) ? searchParams.get('type') : null
   const [stepState, setStep] = useState(() => (draft && (!requestedSchedule || requestedSchedule === draft.values?.scheduleId) ? Math.min(draft.step ?? 0, REVIEW) : 0))
   const [idempotencyKey, setIdempotencyKey] = useState(() => draft?.idempotencyKey || newIdempotencyKey())
   const headingRef = useRef(null)
@@ -316,7 +330,7 @@ export default function BookingWizardPage() {
 
   const form = useForm({
     mode: 'onTouched',
-    defaultValues: { ...initialValues(), ...draft?.values, ...(requestedSchedule && { scheduleId: requestedSchedule }), agree: false },
+    defaultValues: { ...initialValues(), ...draft?.values, ...(requestedSchedule && { scheduleId: requestedSchedule }), ...(requestedType && { tourType: requestedType }), agree: false },
   })
   const { register, control, handleSubmit, trigger, setValue, getValues, setError, clearErrors, formState } = form
   const { errors, isSubmitting } = formState
@@ -324,6 +338,7 @@ export default function BookingWizardPage() {
 
   const schedules = useMemo(() => tour?.schedules ?? [], [tour])
   const schedule = schedules.find((s) => s.id === values.scheduleId) ?? null
+  const tourType = resolveType(tour, values.tourType)
   const minTravelers = Math.max(1, tour?.minTravelers ?? 1)
   // A restored draft may point at a date that has since closed: start again from the date.
   const step = stepState > DATE && !schedule && tour ? DATE : stepState
@@ -386,6 +401,7 @@ export default function BookingWizardPage() {
   const onSubmit = async (v) => {
     const body = {
       scheduleId: v.scheduleId,
+      tourType,
       numTravelers: v.numTravelers,
       // The lead traveler is the person booking; the API creates them from the contact name.
       contact: { name: v.contact.name.trim(), email: v.contact.email.trim(), phone: v.contact.phone.trim() },
@@ -475,10 +491,10 @@ export default function BookingWizardPage() {
               <FormAlert>{errors.root?.message}</FormAlert>
             </div>
 
-            {step === DATE && <StepDate schedules={schedules} errors={errors} selectedId={values.scheduleId} onPick={pickSchedule} />}
+            {step === DATE && <StepDate tour={tour} schedules={schedules} errors={errors} selectedId={values.scheduleId} onPick={pickSchedule} tourType={tourType} onType={(t) => setValue('tourType', t)} />}
             {step === COUNT && <StepCount register={register} errors={errors} min={minTravelers} max={maxTravelers} value={values.numTravelers} setCount={setCount} />}
             {step === CONTACT && <StepContact register={register} errors={errors} numTravelers={values.numTravelers || 1} requirements={requirements} meetingPoint={tour.meetingPoint} />}
-            {step === REVIEW && <StepReview values={values} tour={tour} schedule={schedule} register={register} errors={errors} goTo={goTo} />}
+            {step === REVIEW && <StepReview values={values} tour={tour} schedule={schedule} tourType={tourType} register={register} errors={errors} goTo={goTo} />}
 
             {/* On phones the actions stick to the bottom of the screen, so a long
                 date list never hides the Continue button. */}
@@ -490,7 +506,7 @@ export default function BookingWizardPage() {
               ) : null}
               <p className="ml-auto text-right text-xs leading-tight text-slate-500 lg:hidden">
                 Total
-                <span className="block font-display text-base font-bold text-brand-700">{peso(Number(schedule?.price ?? tour.price) * (values.numTravelers || 1))}</span>
+                <span className="block font-display text-base font-bold text-brand-700">{peso(Number(priceFor(tour, schedule, tourType)) * (values.numTravelers || 1))}</span>
               </p>
               <span className="hidden lg:block lg:flex-1" />
               {step < REVIEW ? (
@@ -505,7 +521,7 @@ export default function BookingWizardPage() {
             </div>
           </form>
           <div className="lg:sticky lg:top-24 lg:self-start">
-            <Summary tour={tour} schedule={schedule} numTravelers={values.numTravelers || 1} />
+            <Summary tour={tour} schedule={schedule} tourType={tourType} numTravelers={values.numTravelers || 1} />
           </div>
         </div>
       </Container>
