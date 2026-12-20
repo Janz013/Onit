@@ -22,6 +22,7 @@ const daily = require('../services/dailyDepartureService');
 const bookings = require('../services/bookingService');
 const adminBookings = require('../services/adminBookingService');
 const payments = require('../services/paymentService');
+const adminTrips = require('../services/adminTripService');
 const users = require('../services/userAdminService');
 const inquiries = require('../services/inquiryService');
 const reviews = require('../services/reviewService');
@@ -140,6 +141,19 @@ r.post('/bookings/:id/cancel-request', validate(v.bookingCancelRequest), async (
   const data = await followups.resolveCancelRequest(req.data.id, { approve: req.data.approve, remarks: req.data.remarks }, req);
   ok(res, data, { message: req.data.approve ? 'Reservation cancelled' : 'Request declined; the customer was told' });
 });
+
+// ── Cart reservations (several tours, one reference): act on the whole reservation ──
+r.get('/trips/:id', validate(v.id), async (req, res) => ok(res, await adminTrips.get(req.data.id)));
+r.patch('/trips/:id/status', validate(v.bookingStatus), async (req, res) => {
+  const { trip, changed, skipped } = await adminTrips.changeStatus(req.data.id, req.data.status, { req, remarks: req.data.remarks });
+  const word = req.data.status.toLowerCase();
+  ok(res, trip, { message: skipped ? `${changed} tour(s) ${word}; ${skipped} left as they were` : `Reservation ${word}` });
+});
+r.post('/trips/:id/payments', validate(v.paymentCreate), async (req, res) => {
+  const { trip } = await adminTrips.recordPayment(req.data.id, req.data, req);
+  created(res, trip, { message: 'Payment recorded' });
+});
+r.get('/trips/:id/print', validate(v.id), async (req, res) => adminTrips.printSlip(req.data.id, res));
 
 // ── Manual payments ──
 r.get('/payments', validate(v.paymentList), async (req, res) => {

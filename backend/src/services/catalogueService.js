@@ -86,7 +86,7 @@ async function getTour(slug) {
   });
   if (!t) throw ApiError.notFound('Tour not found');
   const [schedules, reviews, agg] = await Promise.all([
-    upcomingSchedules(t.id, { limit: 370 }), // daily tours: up to a year of dates (shown as a calendar)
+    upcomingSchedules(t.id, { limit: 1500 }), // daily tours: two years of dates (shown as a calendar)
     prisma.review.findMany({ where: { tourPackageId: t.id, status: 'APPROVED' }, orderBy: { createdAt: 'desc' }, take: 10 }),
     prisma.review.aggregate({ where: { tourPackageId: t.id, status: 'APPROVED' }, _avg: { rating: true }, _count: { _all: true } }),
   ]);

@@ -298,6 +298,11 @@ export default function TrackReservationPage() {
             <h1 className="flex items-center gap-2 font-display text-2xl font-extrabold tracking-wide sm:text-3xl">
               {b.referenceNo} <CopyButton text={b.referenceNo} />
             </h1>
+            {b.trip && (
+              <Link to={`/trips/${encodeURIComponent(b.trip.referenceNo)}`} className="mt-1 inline-block text-sm font-semibold text-sea-700 hover:underline">
+                One tour of reservation {b.trip.referenceNo}: see all tours
+              </Link>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             <StatusBadge status={b.status} />

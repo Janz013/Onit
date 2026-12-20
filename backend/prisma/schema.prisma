@@ -238,7 +238,7 @@ model TourPackage {
   /// Pick-up time ("HH:mm", Asia/Manila) used for the automatic daily departures.
   dailyDepartureTime     String?      @map("daily_departure_time") @db.VarChar(5)
   /// How many days ahead customers can book the daily departures.
-  bookAheadDays          Int          @default(90) @map("book_ahead_days")
+  bookAheadDays          Int          @default(730) @map("book_ahead_days") // rolling window of open daily dates (2 years); not shown in the admin
   /// Planned seats for each automatic departure (planning only: customers are never refused).
   dailyCapacity          Int          @default(20) @map("daily_capacity")
   offersJoiners          Boolean      @default(true) @map("offers_joiners")

@@ -69,7 +69,7 @@ async function replayIdempotent(existing, { contactEmail }) {
  * Reserve seats and create one booking inside the caller's transaction (used for a single
  * reservation and for each tour of a trip). Throws if the schedule cannot take the travelers.
  */
-async function createInTx(tx, { scheduleId, numTravelers, tourType, travelers, contact, specialRequests, meetingPlace = null, guestTokenHash, idempotencyKey = null, tripId = null }) {
+async function createInTx(tx, { scheduleId, numTravelers, tourType, travelers, contact, specialRequests, meetingPlace = null, guestTokenHash, idempotencyKey = null, tripId = null, referenceNo = null }) {
   const schedule = await tx.tourSchedule.findUnique({
     where: { id: scheduleId },
     include: { tourPackage: { include: { destination: true, category: true } } },
@@ -103,9 +103,17 @@ async function createInTx(tx, { scheduleId, numTravelers, tourType, travelers, c
   const unitPrice = D(type === 'PRIVATE' ? pkg.privatePrice : schedule.priceOverride ?? pkg.price);
   const totalAmount = unitPrice.mul(n);
 
+  // A cart's tours share its reference ("OIP-…-ABCDEF-1", "-2"…). A single reservation gets its own,
+  // never one already used by a cart (both use the same format).
+  let ref = referenceNo;
+  while (!ref) {
+    const candidate = generateReferenceNo();
+    if (!(await tx.trip.findUnique({ where: { referenceNo: candidate }, select: { id: true } }))) ref = candidate;
+  }
+
   return tx.booking.create({
     data: {
-      referenceNo: generateReferenceNo(),
+      referenceNo: ref,
       tourPackageId: pkg.id,
       scheduleId: schedule.id,
       travelDate: schedule.departureDate,

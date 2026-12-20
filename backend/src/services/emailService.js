@@ -315,27 +315,87 @@ function guestTrackingLink(b, token) {
 const tripUrl = (ref, token) => `${env.CLIENT_URL}/trips/${encodeURIComponent(ref)}?t=${encodeURIComponent(token)}`;
 const tripTotal = (t) => t.bookings.reduce((sum, b) => sum + Number(b.totalAmount), 0);
 
-/** To the customer after several tours were reserved together: one email for the whole trip. */
+/** Reference box for a whole cart reservation, with its tours listed under it. */
+function tripSummary(t, bookings = t.bookings) {
+  const lines = bookings
+    .map((b) => {
+      const pickup = pickupLine(b);
+      return `<tr><td valign="top" style="padding:10px 18px;border-top:1px solid #e2e8f0;font-size:14px;color:#1e293b">
+        <strong>${esc(b.tourPackage?.title)}</strong> <span style="color:#64748b;font-size:12px">${esc(b.referenceNo)}</span><br>
+        <span style="color:#64748b">${esc(formatDate(b.travelDate))}${pickup ? ` · ${esc(pickup)}` : ''} · ${esc(b.numTravelers)} traveler(s) · ${b.tourType === 'PRIVATE' ? 'Private tour' : 'Joiners'}</span><br>
+        <span style="color:#64748b">${esc(STATUS_LABEL[b.status] ?? b.status)}</span>
+      </td><td valign="top" align="right" style="padding:10px 18px 10px 0;border-top:1px solid #e2e8f0;font-size:14px;color:#1e293b;white-space:nowrap">${esc(peso(b.totalAmount))}</td></tr>`;
+    })
+    .join('');
+  const total = bookings.reduce((sum, b) => sum + Number(b.totalAmount), 0);
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:20px 0 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">
+    <tr><td colspan="2" style="padding:14px 18px">
+      <span style="font-size:12px;text-transform:uppercase;letter-spacing:0.6px;color:#64748b">Reference number</span><br>
+      <span style="font-size:18px;font-weight:700;letter-spacing:0.5px;color:${BRAND.navy}">${esc(t.referenceNo)}</span>
+    </td></tr>
+    ${lines}
+    <tr><td style="padding:12px 18px;border-top:1px solid #e2e8f0;font-size:13px;color:#64748b">Total</td><td align="right" style="padding:12px 18px 12px 0;border-top:1px solid #e2e8f0;font-size:17px;font-weight:700;color:${BRAND.navy};white-space:nowrap">${esc(peso(total))}</td></tr>
+  </table>`;
+}
+
+/** To the customer after several tours were reserved together from the cart: one reservation, one email. */
 function tripReceived(t, { guestToken } = {}) {
   const body = `
     <p>Hi ${esc(t.contactName)},</p>
-    <p>Thank you! We received your trip <strong>${esc(t.referenceNo)}</strong> with ${t.bookings.length} tour reservation(s). Our team reviews each one and emails you once it is confirmed.</p>
-    ${t.bookings.map((b) => `<div style="margin-top:12px">${bookingSummary(b)}</div>`).join('')}
-    <p style="margin:18px 0 0;font-size:16px"><strong>Estimated total: ${esc(peso(tripTotal(t)))}</strong></p>
-    ${steps(['Our team reviews each tour and emails you as each one is <strong>confirmed</strong>.', 'After confirmation, you pay us directly. Nothing is charged online.'])}
-    ${button(tripUrl(t.referenceNo, guestToken), 'View your trip')}
-    ${note('This button is your private link to every reservation in this trip. Please keep this email and do not share the link.')}`;
-  return dispatch(send(t.contactEmail, `Trip received (${t.referenceNo})`, 'Trip received', body), 'tripReceived');
+    <p>Thank you! We received your reservation <strong>${esc(t.referenceNo)}</strong> for ${t.bookings.length} tours. Our team reviews it and emails you once it is confirmed.</p>
+    ${tripSummary(t)}
+    ${steps(['Our team reviews your reservation and emails you once it is <strong>confirmed</strong>.', 'After confirmation, you pay us directly. Nothing is charged online.'])}
+    ${button(tripUrl(t.referenceNo, guestToken), 'View your reservation')}
+    ${note('This button is your private link to your reservation. Please keep this email and do not share the link.')}`;
+  return dispatch(send(t.contactEmail, `Reservation received (${t.referenceNo})`, 'Reservation received', body, { preheader: `${t.bookings.length} tours · ${peso(tripTotal(t))}` }), 'tripReceived');
+}
+
+/**
+ * To the customer when staff confirm, reject, cancel or complete a whole cart reservation.
+ * `changed` are the tours that moved (the others keep their own status and are listed too).
+ */
+function tripStatusChanged(t, { status, remarks, changed }) {
+  const intro = {
+    CONFIRMED: 'Good news! Your reservation is <strong>confirmed</strong>. Please settle your payment directly with us before the tour.',
+    REJECTED: 'We are sorry, but we are unable to accept your reservation.',
+    CANCELLED: 'Your reservation has been <strong>cancelled</strong>.',
+    COMPLETED: 'Thank you for travelling with us! We hope you enjoyed it. We would love to hear your feedback.',
+  }[status];
+  const some = changed.length < t.bookings.length ? `<p style="margin:12px 0 0">This applies to: ${changed.map((b) => `<strong>${esc(b.tourPackage?.title)}</strong>`).join(', ')}.</p>` : '';
+  const balance = t.bookings.filter((b) => b.status === 'CONFIRMED').reduce((sum, b) => sum + Math.max(0, Number(b.totalAmount) - Number(b.amountPaid ?? 0)), 0);
+  const compose = async () => `
+    <p style="margin:0 0 12px">Hi ${esc(t.contactName)},</p>
+    <p style="margin:0">${intro}</p>
+    ${some}
+    ${remarks ? `<p><strong>Note from our team:</strong> ${esc(remarks)}</p>` : ''}
+    ${tripSummary(t)}
+    ${status === 'CONFIRMED' ? await payBlock({ referenceNo: t.referenceNo, status: 'CONFIRMED', totalAmount: balance, amountPaid: 0 }) : ''}
+    ${button(trackPage(), 'Check your reservation')}
+    ${openNote()}`;
+  const word = STATUS_LABEL[status]?.toLowerCase() ?? 'updated';
+  return dispatch(compose().then((body) => send(t.contactEmail, `Reservation ${word} (${t.referenceNo})`, `Reservation ${word}`, body)), 'tripStatusChanged');
+}
+
+/** One payment received for a whole cart reservation (staff split it over its tours). */
+function tripPaymentRecorded(t, { amount, method }) {
+  const active = t.bookings.filter((b) => !['REJECTED', 'CANCELLED'].includes(b.status));
+  const total = active.reduce((sum, b) => sum + Number(b.totalAmount), 0);
+  const paid = t.bookings.reduce((sum, b) => sum + Number(b.amountPaid ?? 0), 0);
+  const body = `
+    <p>Hi ${esc(t.contactName)},</p>
+    <p>We recorded a payment of <strong>${esc(peso(amount))}</strong> (${esc(method.replace('_', ' ').toLowerCase())}) for your reservation <strong>${esc(t.referenceNo)}</strong>.</p>
+    <p>Total paid: ${esc(peso(paid))} of ${esc(peso(total))}.</p>`;
+  return dispatch(send(t.contactEmail, `Payment recorded (${t.referenceNo})`, 'Payment received', body), 'tripPaymentRecorded');
 }
 
 /** New private link for a whole trip ("Find my reservation" with a trip reference). */
 function tripLink(t, token) {
   const body = `
     <p>Hi ${esc(t.contactName)},</p>
-    <p>Here is your new private link to view trip <strong>${esc(t.referenceNo)}</strong>. Earlier links no longer work.</p>
-    ${button(tripUrl(t.referenceNo, token), 'View your trip')}
+    <p>Here is your new private link to view reservation <strong>${esc(t.referenceNo)}</strong>. Earlier links no longer work.</p>
+    ${button(tripUrl(t.referenceNo, token), 'View your reservation')}
     ${note('If you did not ask for this, you can ignore this email.')}`;
-  return dispatch(send(t.contactEmail, `Your trip link (${t.referenceNo})`, 'Your trip link', body), 'tripLink');
+  return dispatch(send(t.contactEmail, `Your reservation link (${t.referenceNo})`, 'Your reservation link', body), 'tripLink');
 }
 
 /** To the agency: a new reservation needs review. */
@@ -348,6 +408,19 @@ function adminNewBooking(b) {
     ${b.specialRequests ? `<p>Special requests: ${esc(b.specialRequests)}</p>` : ''}
     ${button(`${env.CLIENT_URL}/admin/reservations/${b.id}`, 'Review reservation')}`;
   return dispatch(send(env.ADMIN_NOTIFY_EMAILS, `New reservation ${b.referenceNo}`, 'New reservation', body, { help: false }), 'adminNewBooking');
+}
+
+/** To the agency: a new cart reservation (several tours, one reference) needs review. */
+function adminNewTrip(t) {
+  if (!env.ADMIN_NOTIFY_EMAILS.length) return Promise.resolve();
+  const first = t.bookings[0] ?? {};
+  const body = `
+    <p>A new reservation with ${t.bookings.length} tours was submitted and is waiting for review.</p>
+    ${tripSummary(t)}
+    <p>Contact: ${esc(t.contactName)} · ${esc(t.contactEmail)} · ${esc(t.contactPhone)}</p>
+    ${first.specialRequests ? `<p>Special requests: ${esc(first.specialRequests)}</p>` : ''}
+    ${button(`${env.CLIENT_URL}/admin/trips/${t.id}`, 'Review reservation')}`;
+  return dispatch(send(env.ADMIN_NOTIFY_EMAILS, `New reservation ${t.referenceNo} (${t.bookings.length} tours)`, 'New reservation', body, { help: false }), 'adminNewTrip');
 }
 
 /** To the agency: a new contact-form inquiry. */
@@ -444,6 +517,9 @@ module.exports = {
   guestTrackingLink,
   tripReceived,
   tripLink,
+  tripStatusChanged,
+  tripPaymentRecorded,
+  adminNewTrip,
   adminNewBooking,
   adminNewInquiry,
   inquiryResponse,

@@ -47,7 +47,9 @@ describe('Public catalogue', () => {
 
   test('schedule price override is shown on the calendar', async () => {
     const sch = await newSchedule({ daysAhead: 40, price: '2999.00' });
-    const res = await request(app).get('/api/tours/underground-river-tour/schedules');
+    // Ask for that day only: the shared test tour has many departures from other tests.
+    const day = sch.departureDate.toISOString().slice(0, 10);
+    const res = await request(app).get('/api/tours/underground-river-tour/schedules').query({ from: day, to: day });
     const row = res.body.data.find((x) => x.id === sch.id);
     expect(row.price).toBe('2999.00');
   });

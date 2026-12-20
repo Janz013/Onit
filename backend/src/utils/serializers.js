@@ -238,7 +238,7 @@ function booking(b, { admin = false } = {}) {
       })),
     }),
     ...(b.review !== undefined && { hasReview: Boolean(b.review) }),
-    ...(b.trip !== undefined && { trip: b.trip ? { referenceNo: b.trip.referenceNo } : null }),
+    ...(b.trip !== undefined && { trip: b.trip ? { referenceNo: b.trip.referenceNo, ...(admin && { id: b.trip.id, tours: b.trip._count?.bookings }) } : null }),
     ...(admin && {
       adminNotes: b.adminNotes,
       reminders: { trip: b.tripReminderSentAt ?? null, payment: b.paymentReminderSentAt ?? null },

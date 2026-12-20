@@ -36,7 +36,7 @@ const tourFields = (required) => {
     body('cancellationCutoffDays').optional().isInt({ min: 0, max: 90 }).toInt(),
     c.bool('dailyDepartures').optional(),
     body('dailyDepartureTime').optional({ values: 'null' }).custom((v) => v === '' || TIME.test(v)).withMessage('Time must be HH:mm (24-hour)').customSanitizer((v) => v || null),
-    body('bookAheadDays').optional().isInt({ min: 7, max: 366 }).withMessage('Choose 7 to 366 days').toInt(),
+    body('bookAheadDays').optional().isInt({ min: 7, max: 730 }).withMessage('Choose 7 to 730 days').toInt(),
     body('dailyCapacity').optional().isInt({ min: 1, max: 1000 }).withMessage('Seats must be 1–1000').toInt(),
     c.optionalText('shortDescription', 500),
     c.optionalText('description', 20000),

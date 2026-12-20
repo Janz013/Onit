@@ -106,10 +106,9 @@ const toForm = (t) => ({
   status: t?.status ?? 'INACTIVE',
   dailyDepartures: t?.dailyDepartures ?? true,
   dailyDepartureTime: t?.dailyDepartureTime ?? '',
-  bookAheadDays: t?.bookAheadDays ?? 90,
 })
 
-const FIELDS = ['title', 'destinationId', 'categoryId', 'price', 'offersJoiners', 'privatePrice', 'durationDays', 'durationNights', 'minTravelers', 'maxTravelersPerBooking', 'cancellationCutoffDays', 'meetingPoint', 'shortDescription', 'description', 'travelRequirements', 'whatToBring', 'status', 'dailyDepartureTime', 'bookAheadDays']
+const FIELDS = ['title', 'destinationId', 'categoryId', 'price', 'offersJoiners', 'privatePrice', 'durationDays', 'durationNights', 'minTravelers', 'maxTravelersPerBooking', 'cancellationCutoffDays', 'meetingPoint', 'shortDescription', 'description', 'travelRequirements', 'whatToBring', 'status', 'dailyDepartureTime']
 const PRICE_RE = /^\d{1,10}(\.\d{1,2})?$/
 // The "from" price guests see: joiners if offered, otherwise the private price.
 const shownPrice = (v) => (v.offersJoiners === false ? v.privatePrice : v.price)
@@ -171,9 +170,7 @@ function DailyFields({ control, register, e }) {
       <Field label="Pick-up time" htmlFor="t-dtime" optional error={e.dailyDepartureTime?.message}>
         <input id="t-dtime" type="time" className={inputCls(e.dailyDepartureTime)} {...register('dailyDepartureTime', { pattern: { value: /^([01]\d|2[0-3]):[0-5]\d$/, message: 'Use a time like 07:00' } })} />
       </Field>
-      <Field label="Bookable up to (days ahead)" htmlFor="t-ahead" error={e.bookAheadDays?.message} hint="How far ahead guests can pick a date.">
-        <input id="t-ahead" type="number" className={inputCls(e.bookAheadDays)} {...register('bookAheadDays', num('a number', 7, 366))} />
-      </Field>
+      <p className="self-end text-sm text-slate-500 sm:pb-2.5">Guests can pick any date: every day stays open until you switch it off under Schedules.</p>
     </div>
   )
 }
@@ -240,7 +237,6 @@ function TourForm({ tour, destinations, categories }) {
       status: v.status,
       dailyDepartures: v.dailyDepartures,
       dailyDepartureTime: v.dailyDepartureTime || null,
-      bookAheadDays: Number(v.bookAheadDays),
     }
     let saved
     try {
