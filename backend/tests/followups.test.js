@@ -161,6 +161,37 @@ describe('Reminder emails', () => {
     }
   });
 
+  test('a reminder that fails to send is tried again on the next run', async () => {
+    const sch = await newSchedule({ daysAhead: 1 });
+    const { booking } = await book(sch, 1);
+    await confirm(booking.id);
+    const subject = `Your tour is tomorrow (${booking.referenceNo})`;
+    const mailer = require('../src/config/mailer');
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+    // First run: the mail service is down for this email.
+    const spy = jest.spyOn(mailer, 'sendMail').mockImplementation(async (msg) => {
+      if (msg.subject === subject) throw Object.assign(new Error('Google refused the Gmail sign-in (invalid_grant)'), { code: 'GMAIL_INVALID_GRANT' });
+      return { messageId: 'test' };
+    });
+    try {
+      await reminders.sendTripReminders();
+      expect((await prisma.booking.findUnique({ where: { id: booking.id } })).tripReminderSentAt).toBeNull();
+    } finally {
+      spy.mockRestore();
+      errors.mockRestore();
+    }
+    // Next run: it works, and the reminder is sent once and marked as sent.
+    const mail = captureEmails();
+    try {
+      await reminders.sendTripReminders();
+      await reminders.sendTripReminders();
+      expect(mail.sent.filter((m) => m.subject === subject)).toHaveLength(1);
+      expect((await prisma.booking.findUnique({ where: { id: booking.id } })).tripReminderSentAt).not.toBeNull();
+    } finally {
+      mail.restore();
+    }
+  });
+
   test('payment reminder a few days before while unpaid; not when the customer said they paid', async () => {
     const sch = await newSchedule({ daysAhead: 2 });
     const unpaid = await book(sch, 1);
