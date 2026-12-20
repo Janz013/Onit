@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertCircle, ArrowRight, BadgeCheck, MessageSquareWarning, BarChart3, BellRing, CalendarClock, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, MapPinned, MessageSquare, Package, Star, Trophy, Users, Wallet } from 'lucide-react'
+import { AlertCircle, ArrowRight, BadgeCheck, MessageSquareWarning, BarChart3, BellRing, CalendarClock, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, MapPinned, MessageSquare, Star, Trophy, Users, Wallet } from 'lucide-react'
 import useApi from '../../hooks/useApi'
 import usePageTitle from '../../hooks/usePageTitle'
 import { useAuth } from '../../context/auth'
@@ -77,6 +77,9 @@ function QuickLinks({ pending }) {
   )
 }
 
+/** Departures listed on the overview; the rest are one click away. */
+const DEPARTURES_SHOWN = 5
+
 export default function OverviewPage() {
   usePageTitle('Admin overview')
   const { user } = useAuth()
@@ -124,7 +127,7 @@ export default function OverviewPage() {
         </div>
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat label="Pending reservations" value={r.pending} hint={`${r.confirmed} confirmed · ${r.total} in total`} icon={ClipboardList} tone="amber" to="/admin/reservations?status=PENDING" />
         <Stat label="Payments this month" value={peso(data.revenue.thisMonth)} hint={`${peso(data.revenue.total)} recorded in total`} icon={Wallet} tone="sea" />
         <Stat label="Outstanding balances" value={peso(data.revenue.outstanding)} hint="Active reservations not fully paid" icon={AlertCircle} tone="red" to="/admin/reservations?paymentStatus=UNPAID" />
@@ -132,103 +135,117 @@ export default function OverviewPage() {
       </div>
       <p className="mt-2 text-xs text-slate-500">{data.revenue.note}</p>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3 xl:items-start">
-        <Panel title={<><PanelIcon icon={BellRing} />Needs attention</>}>
-          <Attention attention={data.attention} />
-        </Panel>
-        <Panel
-          className="xl:col-span-2"
-          title={<><PanelIcon icon={BarChart3} />{series === 'bookings' ? 'Reservations per month' : 'Payments received per month (net of refunds)'}</>}
-          actions={
-            <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium" role="group" aria-label="Chart">
-              {[
-                ['bookings', 'Reservations'],
-                ['revenue', 'Payments'],
-              ].map(([k, l]) => (
-                <button key={k} type="button" aria-pressed={series === k} onClick={() => setSeries(k)} className={`rounded-md px-3 py-1 ${series === k ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500'}`}>
-                  {l}
-                </button>
-              ))}
-            </div>
-          }
-        >
-          {series === 'bookings' ? (
-            <MonthlyChart data={data.monthly} valueKey="bookings" label="Reservations" integer />
-          ) : (
-            <MonthlyChart data={data.monthly} valueKey="revenue" label="Payments" format={(v) => peso(Math.round(v))} />
-          )}
-        </Panel>
-      </div>
+      {/* Two columns that stack on their own, so a short panel never leaves a gap beside a tall one.
+          The side column comes first in the page so phones show what needs doing before the chart. */}
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+        <div className="min-w-0 space-y-6 xl:col-start-3 xl:row-start-1">
+          <Panel title={<><PanelIcon icon={BellRing} />Needs attention</>}>
+            <Attention attention={data.attention} />
+          </Panel>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3 xl:items-start">
-        <Panel className="xl:col-span-2" title={<><PanelIcon icon={ClipboardList} />Latest reservations</>} actions={<Link to="/admin/reservations" className="text-sm font-semibold text-sea-700 hover:underline">View all</Link>} padded={false}>
-          {data.recentBookings.length === 0 ? (
-            <p className="p-5 text-sm text-slate-500">No reservations yet.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {data.recentBookings.map((b) => (
-                <li key={b.id}>
-                  <Link to={`/admin/reservations/${b.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-slate-50">
-                    <span className="w-full font-mono text-xs font-semibold text-brand-700 sm:w-40">{b.referenceNo}</span>
-                    <span className="min-w-0 flex-1 text-sm">
-                      <span className="font-medium text-slate-800">{b.contactName}</span>
-                      <span className="text-slate-500">
-                        {' '}
-                        · {b.tourPackage?.title} · {formatDate(b.travelDate)} · {b.numTravelers} pax
-                      </span>
-                    </span>
-                    <StatusBadge status={b.status} />
+          <Panel title={<><PanelIcon icon={CalendarClock} />Next 7 days</>} padded={false} actions={<Link to="/admin/schedules" className="text-sm font-semibold text-sea-700 hover:underline">Calendar</Link>}>
+            {data.upcomingDepartures.length === 0 ? (
+              <p className="p-5 text-sm text-slate-500">No departures in the next 7 days.</p>
+            ) : (
+              <>
+                <ul className="divide-y divide-slate-100">
+                  {data.upcomingDepartures.slice(0, DEPARTURES_SHOWN).map((s) => (
+                    <li key={s.id}>
+                      <Link to={`/admin/reservations?scheduleId=${s.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-slate-50">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-center leading-none text-slate-700">
+                          <span>
+                            <span className="block text-[10px] font-semibold uppercase">{formatDate(s.departureDate, { month: 'short' })}</span>
+                            <span className="block text-sm font-bold">{formatDate(s.departureDate, { day: 'numeric' })}</span>
+                          </span>
+                        </span>
+                        <span className="min-w-0 flex-1 text-sm">
+                          <span className="block truncate font-medium text-slate-800">{s.tourPackage?.title}</span>
+                          <span className="block text-xs text-slate-500">
+                            {formatDate(s.departureDate, { weekday: 'short' })}
+                            {s.departureTime && ` · ${formatTime(s.departureTime)}`}
+                          </span>
+                        </span>
+                        <span className={`text-right text-xs tabular-nums ${s.reservedSlots > 0 ? 'font-semibold text-brand-700' : 'text-slate-400'}`}>{s.reservedSlots} booked</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {data.upcomingDepartures.length > DEPARTURES_SHOWN && (
+                  <Link to="/admin/schedules?view=list" className="block border-t border-slate-100 px-5 py-3 text-center text-sm font-semibold text-sea-700 hover:bg-slate-50">
+                    See all {data.upcomingDepartures.length} departures
                   </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-        <Panel title={<><PanelIcon icon={CalendarClock} />Departures in the next 7 days</>} padded={false} actions={<Link to="/admin/schedules" className="text-sm font-semibold text-sea-700 hover:underline">Schedules</Link>}>
-          {data.upcomingDepartures.length === 0 ? (
-            <p className="p-5 text-sm text-slate-500">No departures in the next 7 days.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {data.upcomingDepartures.map((s) => (
-                <li key={s.id}>
-                  <Link to={`/admin/reservations?scheduleId=${s.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-slate-50">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-center leading-none text-slate-700">
-                      <span>
-                        <span className="block text-[10px] font-semibold uppercase">{formatDate(s.departureDate, { month: 'short' })}</span>
-                        <span className="block text-sm font-bold">{formatDate(s.departureDate, { day: 'numeric' })}</span>
-                      </span>
-                    </span>
-                    <span className="min-w-0 flex-1 text-sm">
-                      <span className="block font-medium text-slate-800">
-                        {formatDate(s.departureDate, { weekday: 'short', month: 'short', day: 'numeric' })}
-                        {s.departureTime && ` · ${formatTime(s.departureTime)}`}
-                      </span>
-                      <span className="block truncate text-xs text-slate-500">{s.tourPackage?.title}</span>
-                    </span>
-                    <span className="text-right text-xs font-semibold tabular-nums text-brand-700">{s.reservedSlots} booked</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-      </div>
+                )}
+              </>
+            )}
+          </Panel>
 
-      {data.popularPackages.length > 0 && (
-        <Panel className="mt-6" title={<><PanelIcon icon={Trophy} />Most booked tours</>} padded={false}>
-          <ul className="divide-y divide-slate-100">
-            {data.popularPackages.map((p) => (
-              <li key={p.tourPackage.id} className="flex flex-wrap items-center gap-4 px-5 py-3 text-sm">
-                <Package size={16} className="text-slate-400" aria-hidden />
-                <span className="flex-1 font-medium text-slate-800">{p.tourPackage.title}</span>
-                <span className="tabular-nums text-slate-600">{p.bookings} reservation(s)</span>
-                <span className="tabular-nums text-slate-600">{p.travelers} traveler(s)</span>
-                <span className="w-28 text-right font-semibold tabular-nums text-brand-700">{peso(p.bookingValue)}</span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
+          {data.popularPackages.length > 0 && (
+            <Panel title={<><PanelIcon icon={Trophy} />Most booked tours</>} padded={false}>
+              <ul className="divide-y divide-slate-100">
+                {data.popularPackages.map((p) => (
+                  <li key={p.tourPackage.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium text-slate-800">{p.tourPackage.title}</span>
+                      <span className="block text-xs text-slate-500">
+                        {p.bookings} reservation(s) · {p.travelers} traveler(s)
+                      </span>
+                    </span>
+                    <span className="font-semibold tabular-nums text-brand-700">{peso(p.bookingValue)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+        </div>
+
+        <div className="min-w-0 space-y-6 xl:col-span-2 xl:col-start-1 xl:row-start-1">
+          <Panel
+            title={<><PanelIcon icon={BarChart3} />{series === 'bookings' ? 'Reservations per month' : 'Payments received per month (net of refunds)'}</>}
+            actions={
+              <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium" role="group" aria-label="Chart">
+                {[
+                  ['bookings', 'Reservations'],
+                  ['revenue', 'Payments'],
+                ].map(([k, l]) => (
+                  <button key={k} type="button" aria-pressed={series === k} onClick={() => setSeries(k)} className={`rounded-md px-3 py-1 ${series === k ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500'}`}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            }
+          >
+            {series === 'bookings' ? (
+              <MonthlyChart data={data.monthly} valueKey="bookings" label="Reservations" integer />
+            ) : (
+              <MonthlyChart data={data.monthly} valueKey="revenue" label="Payments" format={(v) => peso(Math.round(v))} />
+            )}
+          </Panel>
+
+          <Panel title={<><PanelIcon icon={ClipboardList} />Latest reservations</>} actions={<Link to="/admin/reservations" className="text-sm font-semibold text-sea-700 hover:underline">View all</Link>} padded={false}>
+            {data.recentBookings.length === 0 ? (
+              <p className="p-5 text-sm text-slate-500">No reservations yet.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {data.recentBookings.map((b) => (
+                  <li key={b.id}>
+                    <Link to={`/admin/reservations/${b.id}`} className="flex items-center gap-4 px-5 py-3 hover:bg-slate-50">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-slate-800">
+                          {b.contactName} <span className="font-normal text-slate-500">· {b.numTravelers} pax</span>
+                        </span>
+                        <span className="block truncate text-xs text-slate-500">
+                          <span className="font-mono text-brand-700">{b.referenceNo}</span> · {b.tourPackage?.title} · {formatDate(b.travelDate)}
+                        </span>
+                      </span>
+                      <StatusBadge status={b.status} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+      </div>
     </>
   )
 }
