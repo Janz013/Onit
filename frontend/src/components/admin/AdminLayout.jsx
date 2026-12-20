@@ -6,6 +6,7 @@ import { navFor } from '../../lib/adminNav'
 import { Avatar } from '../layout/UserMenu'
 import { Loading } from '../ui/States'
 import ToastProvider from './ToastProvider'
+import ConfirmProvider from './ConfirmProvider'
 import NotificationBell from './NotificationBell'
 
 function SideNav({ role, onNavigate }) {
@@ -118,6 +119,7 @@ export default function AdminLayout() {
 
   return (
     <ToastProvider>
+    <ConfirmProvider>
       <div className="min-h-screen bg-slate-50">
         <a href="#admin-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">
           Skip to content
@@ -173,6 +175,7 @@ export default function AdminLayout() {
           </main>
         </div>
       </div>
+    </ConfirmProvider>
     </ToastProvider>
   )
 }

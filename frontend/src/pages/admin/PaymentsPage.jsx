@@ -6,7 +6,7 @@ import usePageTitle from '../../hooks/usePageTitle'
 import useUrlFilters from '../../hooks/useUrlFilters'
 import { useAuth } from '../../context/auth'
 import { useToast } from '../../context/toast'
-import { AdminHeader, Badge, Panel, Table } from '../../components/admin/ui'
+import { AdminHeader, Badge, Panel, Table, NoResults } from '../../components/admin/ui'
 import FilterSelect from '../../components/admin/FilterSelect'
 import SearchBox from '../../components/admin/SearchBox'
 import FilterBar from '../../components/admin/FilterBar'
@@ -94,7 +94,7 @@ function Received({ filters, setFilters }) {
           <Table
             caption="Payments"
             head={['Date', 'Reservation', 'Type', 'Method', { label: 'Amount', className: 'text-right' }, 'Reference no.', 'Recorded by', ...(isAdmin ? [{ label: <span className="sr-only">Actions</span> }] : [])]}
-            empty={data?.length === 0 && <p className="p-8 text-center text-sm text-slate-500">No payments match these filters.</p>}
+            empty={data?.length === 0 && <NoResults>No payments match these filters.</NoResults>}
           >
             {data?.map((p) => (
               <tr key={p.id} className={p.isVoided ? 'bg-slate-50 text-slate-400' : 'hover:bg-slate-50'}>

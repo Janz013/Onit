@@ -16,6 +16,7 @@ import { inputCls } from '../../components/ui/inputCls'
 import { ErrorState, Loading } from '../../components/ui/States'
 import AdminNotFound from './AdminNotFound'
 import { applyServerErrors } from '../../lib/formErrors'
+import { useConfirm } from '../../context/confirm'
 
 const toForm = (d) => ({
   name: d?.name ?? '',
@@ -80,6 +81,7 @@ function DestinationSide({ control, current, staged }) {
 }
 
 function DestinationForm({ destination }) {
+  const confirm = useConfirm()
   const editing = Boolean(destination)
   const navigate = useNavigate()
   const { notify } = useToast()
@@ -123,7 +125,7 @@ function DestinationForm({ destination }) {
   }
 
   const onDelete = async () => {
-    if (!window.confirm(`Delete "${current.name}"? This cannot be undone.`)) return
+    if (!(await confirm({ title: `Delete "${current.name}"?`, message: 'The destination and its photos are removed from the website. This cannot be undone.', confirmLabel: 'Delete destination' }))) return
     try {
       await api.delete(`/admin/destinations/${current.id}`)
       notify('Destination deleted')

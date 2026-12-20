@@ -11,7 +11,7 @@ import { inputCls } from '../../components/ui/inputCls'
 import useApi from '../../hooks/useApi'
 import usePageTitle from '../../hooks/usePageTitle'
 import useUrlFilters from '../../hooks/useUrlFilters'
-import { AdminHeader, Btn, Modal, Panel, Table } from '../../components/admin/ui'
+import { AdminHeader, Btn, Modal, Panel, Table, NoResults } from '../../components/admin/ui'
 import SearchBox from '../../components/admin/SearchBox'
 import FilterSelect from '../../components/admin/FilterSelect'
 import FilterBar from '../../components/admin/FilterBar'
@@ -305,7 +305,7 @@ export default function ReservationsPage() {
           <Table
             caption="Reservations"
             head={['Reference', 'Booked by', 'Tour', 'Travel date', { label: 'Pax', className: 'text-right' }, { label: 'Amount', className: 'text-right' }, 'Status', { label: 'Actions', className: 'text-right' }]}
-            empty={data?.length === 0 && <p className="p-8 text-center text-sm text-slate-500">No reservations match these filters.</p>}
+            empty={data?.length === 0 && <NoResults>No reservations match these filters.</NoResults>}
           >
             {groupByTrip(data ?? []).map((g) =>
               g.trip ? <TripRows key={`trip-${g.trip.id}`} trip={g.trip} rows={g.rows} onDone={reload} /> : <BookingRow key={g.rows[0].id} b={g.rows[0]} onDone={reload} />,

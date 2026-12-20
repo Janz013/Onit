@@ -14,7 +14,7 @@ export default function FilterBar({ search, children, more, activeCount = 0, mor
   return (
     <div className="border-b border-slate-100 p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-w-0 flex-1 basis-56 items-center gap-2">
+        <div className={`flex min-w-0 items-center gap-2 ${search ? 'flex-1 basis-56' : 'sm:hidden'}`}>
           {search}
           <button
             type="button"

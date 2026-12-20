@@ -18,6 +18,7 @@ import Photo from '../../components/ui/Photo'
 import { stagedCount, uploadStagedPhotos } from '../../lib/photoUpload'
 import { applyServerErrors } from '../../lib/formErrors'
 import Select from '../../components/ui/Select'
+import { useConfirm } from '../../context/confirm'
 
 const priceError = (val, label) => {
   const t = String(val ?? '').trim()
@@ -198,6 +199,7 @@ function TourSide({ control, destinations, current, staged }) {
 }
 
 function TourForm({ tour, destinations, categories }) {
+  const confirm = useConfirm()
   const editing = Boolean(tour)
   const navigate = useNavigate()
   const { notify } = useToast()
@@ -261,7 +263,7 @@ function TourForm({ tour, destinations, categories }) {
   }
 
   const onDelete = async () => {
-    if (!window.confirm(`Delete "${tour.title}"? Its departures without reservations are deleted too. This cannot be undone.`)) return
+    if (!(await confirm({ title: `Delete "${tour.title}"?`, message: 'Its departures without reservations are deleted too. This cannot be undone.', confirmLabel: 'Delete tour' }))) return
     try {
       await api.delete(`/admin/tours/${tour.id}`)
       notify('Tour deleted')

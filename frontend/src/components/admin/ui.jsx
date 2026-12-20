@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
-import { ChevronLeft, X } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ChevronLeft, SearchX, X } from 'lucide-react'
 
 export function AdminHeader({ title, subtitle, back, actions }) {
   return (
@@ -130,6 +130,7 @@ export function Btn({ variant = 'primary', size = 'md', className = '', type = '
     sea: 'bg-sea-600 text-white shadow-sm hover:bg-sea-700',
     outline: 'border border-slate-200 bg-white text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50',
     danger: 'border border-rose-200 bg-white text-rose-700 shadow-sm hover:bg-rose-50',
+    dangerSolid: 'bg-rose-600 text-white shadow-sm hover:bg-rose-700',
     ghost: 'text-brand-700 hover:bg-slate-100',
   }[variant]
   const s = { sm: 'px-3 py-1.5 text-xs', md: 'px-4 py-2 text-sm' }[size]
@@ -142,6 +143,27 @@ export function BtnLink({ to, variant = 'primary', className = '', children }) {
     <Link to={to} className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition ${v} ${className}`}>
       {children}
     </Link>
+  )
+}
+
+/**
+ * "Nothing found" under a filtered list, with a way out: when a search or filter is on, a button
+ * clears them (everything in the address except the tab). `keep`: other address values to keep.
+ */
+export function NoResults({ children, keep = ['tab'] }) {
+  const [sp, setSp] = useSearchParams()
+  const filtered = [...sp.entries()].some(([k, v]) => v && !keep.includes(k) && k !== 'page')
+  const clear = () => setSp((prev) => new URLSearchParams([...prev.entries()].filter(([k]) => keep.includes(k))))
+  return (
+    <div className="flex flex-col items-center gap-3 p-8 text-center">
+      <SearchX size={28} className="text-slate-300" aria-hidden />
+      <p className="max-w-md text-sm text-slate-500">{children}</p>
+      {filtered && (
+        <Btn variant="outline" size="sm" onClick={clear}>
+          <X size={14} aria-hidden /> Clear search and filters
+        </Btn>
+      )}
+    </div>
   )
 }
 

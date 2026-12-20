@@ -201,5 +201,8 @@
   }
   .rtable tbody > tr > td[data-label='']::before { content: none; }
   .rtable tbody > tr > td:empty { display: none; }
+  /* The first cell (reference, name or tour) is the card's title: no column label, left-aligned. */
+  .rtable tbody > tr > td:first-child { justify-content: flex-start; text-align: left; padding-bottom: 0.5rem !important; }
+  .rtable tbody > tr > td:first-child::before { content: none; }
   .rtable tbody > tr > td:first-child { padding-top: 0 !important; }
 }
