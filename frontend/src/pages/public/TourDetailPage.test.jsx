@@ -116,6 +116,22 @@ describe('TourDetailPage: joiners or private', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/tours/underground-river-tour')
   })
 
+  it('explains joiners and private behind an info button', async () => {
+    const user = userEvent.setup()
+    renderTour()
+    await screen.findByRole('heading', { level: 1 })
+    const card = within(bookingCard())
+    const info = card.getByRole('button', { name: 'What do joiners and private mean?' })
+    expect(info).toHaveAttribute('aria-expanded', 'false')
+    expect(card.queryByText(/share the van or boat/)).not.toBeInTheDocument()
+    await user.click(info)
+    expect(info).toHaveAttribute('aria-expanded', 'true')
+    expect(card.getByText(/share the van or boat/)).toBeInTheDocument()
+    expect(card.getByText(/only your group/)).toBeInTheDocument()
+    await user.click(info)
+    expect(card.queryByText(/share the van or boat/)).not.toBeInTheDocument()
+  })
+
   it('says when a tour is private only', async () => {
     mockGet(api, { '/tours/underground-river-tour': { data: { ...both, offersJoiners: false } } })
     renderTour()

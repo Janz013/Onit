@@ -69,6 +69,7 @@ export function BookingCard({ tour }) {
   const selected = schedules.find((s) => s.id === selectedId)
   const { state: navState } = useLocation()
   const [wantedType, setWantedType] = useState(null)
+  const [showTypeInfo, setShowTypeInfo] = useState(false)
   // Offering both joiners and private: nothing is picked until the guest chooses.
   const offered = offeredTypes(tour)
   // What's still missing before reserving or adding to the trip: { field: 'type' | 'count', message }.
@@ -175,9 +176,32 @@ export function BookingCard({ tour }) {
 
       {offered.length > 1 && (
         <fieldset className="mt-4">
-          <legend className="mb-1.5 text-sm font-semibold text-brand-700">
+          <legend className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-brand-700">
             Joiners or private? <span className="font-normal text-slate-500">Choose one</span>
+            <button
+              type="button"
+              onClick={() => setShowTypeInfo((v) => !v)}
+              aria-expanded={showTypeInfo}
+              aria-controls="tour-type-info"
+              aria-label="What do joiners and private mean?"
+              title="What do joiners and private mean?"
+              className="-m-1 rounded-full p-1 text-sea-600 transition hover:bg-sea-50 hover:text-sea-800"
+            >
+              <Info size={16} aria-hidden />
+            </button>
           </legend>
+          {showTypeInfo && (
+            <div id="tour-type-info" className="mb-2 space-y-1.5 rounded-lg bg-sea-50 p-3 text-xs leading-relaxed text-slate-700">
+              <p>
+                <strong className="text-brand-700">Joiners (shared tour):</strong> you join other travelers on the same date and share the van or boat
+                with them. The lower price per person.
+              </p>
+              <p>
+                <strong className="text-brand-700">Private tour:</strong> only your group, with your own vehicle or boat. A higher price per
+                person, with more privacy.
+              </p>
+            </div>
+          )}
           <TourTypePicker tour={tour} schedule={selected} value={tourType} onChange={setType} compact invalid={ask?.field === 'type'} />
           {askFor('type')}
         </fieldset>
