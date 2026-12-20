@@ -50,14 +50,20 @@ describe('TourDetailPage', () => {
     expect(card.queryByText(/seats? left|fully booked/i)).not.toBeInTheDocument()
   })
 
-  it('continues to the booking wizard with the chosen schedule', async () => {
+  it('continues to the booking wizard with the chosen date and number of travelers', async () => {
     const user = userEvent.setup()
     renderTour()
     await screen.findByRole('heading', { level: 1 })
     const card = within(bookingCard())
     await user.click(card.getAllByRole('radio')[2])
+    // The number is chosen here (it starts at 0), not again in the booking form.
     await user.click(card.getByRole('button', { name: 'Reserve now' }))
-    expect(screen.getByTestId('location')).toHaveTextContent('/book/underground-river-tour?schedule=4')
+    expect(card.getByRole('alert')).toHaveTextContent('Please choose how many travelers first.')
+    expect(screen.getByTestId('location')).toHaveTextContent('/tours/underground-river-tour')
+    await user.click(card.getByRole('button', { name: 'One more traveler' }))
+    await user.click(card.getByRole('button', { name: 'One more traveler' }))
+    await user.click(card.getByRole('button', { name: 'Reserve now' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/book/underground-river-tour?schedule=4&type=JOINERS&travelers=2')
   })
 
   it('explains when there are no open dates', async () => {
@@ -104,9 +110,10 @@ describe('TourDetailPage: joiners or private', () => {
     expect(card.getByText('Price per person, from')).toBeInTheDocument()
     await user.click(card.getByRole('button', { name: /Add to my trip/ }))
     expect(card.getByRole('alert')).toHaveTextContent('Please choose joiners or private first.')
+    // Reserve now needs the same choices; the type is asked first, right under its options.
     await user.click(card.getByRole('button', { name: 'Reserve now' }))
-    expect(screen.getByTestId('location')).toHaveTextContent('/book/underground-river-tour?schedule=2')
-    expect(screen.getByTestId('location')).not.toHaveTextContent('type=')
+    expect(card.getByRole('group', { name: /Joiners or private/ })).toHaveTextContent('Please choose joiners or private first.')
+    expect(screen.getByTestId('location')).toHaveTextContent('/tours/underground-river-tour')
   })
 
   it('says when a tour is private only', async () => {

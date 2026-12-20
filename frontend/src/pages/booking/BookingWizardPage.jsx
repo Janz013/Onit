@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useForm, useWatch } from 'react-hook-form'
-import { CalendarDays, ChevronLeft, ChevronRight, Minus, Plus, ShieldCheck, Users } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, ShieldCheck, Users } from 'lucide-react'
 import api from '../../lib/api'
 import Container from '../../components/ui/Container'
 import Photo from '../../components/ui/Photo'
@@ -19,18 +19,18 @@ import { clearDraft, loadDraft, newIdempotencyKey, saveDraft } from '../../lib/b
 import { MEETING_PLACE_RULES } from '../../lib/meetingPlace'
 import ConsentText from '../../components/booking/ConsentText'
 import DepartureCalendar from '../../components/booking/DepartureCalendar'
-import TourTypePicker from '../../components/booking/TourTypePicker'
 import { offeredTypes, priceFor, resolveType, tourTypeLabel } from '../../lib/tourType'
 import { saveToken } from '../../lib/trackingToken'
 
-// Only the lead traveler's details are asked for; the others are just counted.
-const STEPS = ['Date', 'Travelers', 'Lead traveler', 'Review', 'Confirmation']
-const [DATE, COUNT, CONTACT, REVIEW] = [0, 1, 2, 3]
+// Joiners/private and the number of travelers are chosen on the tour page (Reserve now passes them
+// on), so the form only asks for the date, the lead traveler's details and a final check.
+const STEPS = ['Date', 'Lead traveler', 'Review', 'Confirmation']
+const [DATE, CONTACT, REVIEW] = [0, 1, 2]
 
 const initialValues = () => ({
   scheduleId: null,
   tourType: null,
-  numTravelers: 0, // the visitor must choose; starting at 1 let people skip past it
+  numTravelers: 0, // set from the tour page
   contact: { name: '', email: '', phone: '' },
   specialRequests: '',
   meetingPlace: '',
@@ -42,7 +42,6 @@ const toFormPath = (field) => String(field).replace(/\[(\d+)\]/g, '.$1')
 
 function stepOfField(path) {
   if (path.startsWith('scheduleId')) return DATE
-  if (path.startsWith('numTravelers') || path.startsWith('tourType')) return COUNT
   if (path.startsWith('contact') || path.startsWith('specialRequests') || path.startsWith('meetingPlace') || path.startsWith('travelers')) return CONTACT
   return REVIEW
 }
@@ -50,7 +49,6 @@ function stepOfField(path) {
 /** Which fields each step checks before moving on. */
 function fieldsOfStep(step) {
   if (step === DATE) return ['scheduleId']
-  if (step === COUNT) return ['numTravelers']
   if (step === CONTACT) return ['contact.name', 'contact.email', 'contact.phone', 'meetingPlace', 'specialRequests']
   return ['agree']
 }
@@ -159,64 +157,6 @@ function StepDate({ tour, schedules, errors, selectedId, onPick, tourType }) {
   )
 }
 
-function StepCount({ register, errors, min, max, value, setCount, tour, schedule, tourType, onType }) {
-  const choose = offeredTypes(tour).length > 1
-  return (
-    <div>
-      <section aria-labelledby="tour-type-heading" className={choose ? 'mb-8 rounded-2xl bg-gradient-to-br from-sea-50 to-white p-4 ring-1 ring-sea-100 sm:p-5' : 'mb-6'}>
-        {choose ? (
-          <>
-            <h3 id="tour-type-heading" className="text-base font-bold text-brand-700">Joiners or private tour?</h3>
-            <p className="mb-4 mt-0.5 text-sm text-slate-600">Choose how you want to travel. You can change this until you send the reservation.</p>
-            <TourTypePicker tour={tour} schedule={schedule} value={tourType} onChange={onType} large />
-            {errors.tourType && (
-              <p className="mt-3 text-sm text-rose-700" role="alert">
-                {errors.tourType.message}
-              </p>
-            )}
-          </>
-        ) : (
-          <>
-            <h3 id="tour-type-heading" className="sr-only">Tour type</h3>
-            <TourTypePicker tour={tour} schedule={schedule} value={tourType} onChange={onType} />
-          </>
-        )}
-      </section>
-      <Field label="How many travelers?" htmlFor="numTravelers" error={errors.numTravelers?.message} hint={`Between ${min} and ${max} per reservation.`}>
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={() => setCount(value - 1)} disabled={value <= min} aria-label="Remove a traveler" className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-brand-700 hover:bg-slate-50 disabled:opacity-40">
-            <Minus size={18} aria-hidden />
-          </button>
-          <input
-            id="numTravelers"
-            type="number"
-            inputMode="numeric"
-            min={min}
-            max={max}
-            className={`${inputCls(errors.numTravelers)} w-24 text-center text-lg font-semibold`}
-            aria-invalid={errors.numTravelers ? true : undefined}
-            {...register('numTravelers', {
-              valueAsNumber: true,
-              required: 'Please enter the number of travelers',
-              validate: (v) => {
-                if (!v) return 'Please choose how many travelers are joining'
-                if (!Number.isInteger(v)) return 'Please enter a whole number'
-                if (v < min) return `This tour needs at least ${min} traveler${min === 1 ? '' : 's'}`
-                if (v > max) return `At most ${max} travelers per reservation. For a bigger group, make another reservation or contact us.`
-                return true
-              },
-            })}
-          />
-          <button type="button" onClick={() => setCount(value + 1)} disabled={value >= max} aria-label="Add a traveler" className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-brand-700 hover:bg-slate-50 disabled:opacity-40">
-            <Plus size={18} aria-hidden />
-          </button>
-        </div>
-      </Field>
-      <p className="mt-4 text-sm text-slate-600">Count everyone joining, including children and infants. Need a bigger group? Make another reservation or contact us.</p>
-    </div>
-  )
-}
-
 function StepContact({ register, errors, numTravelers, requirements, meetingPoint }) {
   return (
     <div className="space-y-4">
@@ -279,13 +219,21 @@ function ReviewSection({ title, step, goTo, children }) {
 }
 
 function StepReview({ values, tour, schedule, tourType, register, errors, goTo }) {
+  const change = (
+    <Link to={`/tours/${tour.slug}`} className="ml-2 text-sm font-semibold text-sea-700 hover:underline">
+      Change
+    </Link>
+  )
   const price = priceFor(tour, schedule, tourType)
   return (
     <div className="space-y-6">
       <ReviewSection title="Trip" step={DATE} goTo={goTo}>
         <dl className="divide-y divide-slate-100">
           <Row label="Tour">{tour.title}</Row>
-          <Row label="Tour type">{tourTypeLabel(tourType, { long: true })}</Row>
+          <Row label="Tour type">
+            {tourTypeLabel(tourType, { long: true })}
+            {change}
+          </Row>
           <Row label="Date">
             {formatLongDate(schedule?.departureDate)}
             {schedule?.departureTime && ` · pick-up from ${formatTime(schedule.departureTime)}`}
@@ -293,6 +241,7 @@ function StepReview({ values, tour, schedule, tourType, register, errors, goTo }
           {tour.meetingPoint && <Row label="Meeting point">{tour.meetingPoint}</Row>}
           <Row label="Travelers">
             {values.numTravelers} × {peso(price)} = <strong>{peso(Number(price) * values.numTravelers)}</strong>
+            {change}
           </Row>
         </dl>
       </ReviewSection>
@@ -323,7 +272,6 @@ function StepReview({ values, tour, schedule, tourType, register, errors, goTo }
 
 const STEP_TITLES = {
   [DATE]: 'Choose your departure date',
-  [COUNT]: 'How many are travelling?',
   [CONTACT]: 'Lead traveler details',
   [REVIEW]: 'Review and send your reservation',
 }
@@ -391,6 +339,11 @@ export default function BookingWizardPage() {
     )
   }
   if (!tour) return null
+  // Reached without choosing travelers (or joiners/private) on the tour page: choose there first.
+  const count = values.numTravelers
+  if (!Number.isInteger(count) || count < minTravelers || count > maxTravelers || !tourType) {
+    return <Navigate to={`/tours/${tour.slug}`} replace state={{ chooseFirst: true }} />
+  }
 
   const goTo = (s) => {
     clearErrors('root')
@@ -400,9 +353,6 @@ export default function BookingWizardPage() {
   const pickSchedule = (id) => {
     setValue('scheduleId', id, { shouldValidate: true })
   }
-
-  // From 0, "+" jumps straight to the tour's minimum; "−" stops at the minimum.
-  const setCount = (n) => setValue('numTravelers', Math.min(maxTravelers, Math.max(minTravelers, n)), { shouldValidate: true })
 
   const next = async () => {
     clearErrors('root')
@@ -414,10 +364,6 @@ export default function BookingWizardPage() {
       }
     }
     const ok = await trigger(fieldsOfStep(step))
-    if (step === COUNT && !tourType) {
-      setError('tourType', { type: 'manual', message: 'Please choose joiners or private' })
-      return
-    }
     if (!ok) return
     goTo(step + 1)
   }
@@ -516,8 +462,7 @@ export default function BookingWizardPage() {
             </div>
 
             {step === DATE && <StepDate tour={tour} schedules={schedules} errors={errors} selectedId={values.scheduleId} onPick={pickSchedule} tourType={tourType} />}
-            {step === COUNT && <StepCount register={register} errors={errors} min={minTravelers} max={maxTravelers} value={values.numTravelers} setCount={setCount} tour={tour} schedule={schedule} tourType={tourType} onType={(t) => { setValue('tourType', t); clearErrors('tourType') }} />}
-            {step === CONTACT && <StepContact register={register} errors={errors} numTravelers={values.numTravelers || 1} requirements={requirements} meetingPoint={tour.meetingPoint} />}
+            {step === CONTACT && <StepContact register={register} errors={errors} numTravelers={values.numTravelers} requirements={requirements} meetingPoint={tour.meetingPoint} />}
             {step === REVIEW && <StepReview values={values} tour={tour} schedule={schedule} tourType={tourType} register={register} errors={errors} goTo={goTo} />}
 
             {/* On phones the actions stick to the bottom of the screen, so a long

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useParams, useNavigate } from 'react-router-dom'
 import { Backpack, CalendarDays, Check, ChevronDown, ChevronLeft, Clock, Info, ListPlus, MapPin, Minus, Plus, ShieldAlert, ShieldCheck, Users, X as XIcon } from 'lucide-react'
 import Container from '../../components/ui/Container'
 import Photo from '../../components/ui/Photo'
@@ -57,6 +57,9 @@ function Gallery({ tour }) {
   )
 }
 
+const TYPE_FIRST = { field: 'type', message: 'Please choose joiners or private first.' }
+const COUNT_FIRST = { field: 'count', message: 'Please choose how many travelers first.' }
+
 /** Departure picker + price box. Reserving continues to the booking wizard (Phase 6). */
 export function BookingCard({ tour }) {
   const navigate = useNavigate()
@@ -64,14 +67,17 @@ export function BookingCard({ tour }) {
   const schedules = useMemo(() => tour.schedules ?? [], [tour.schedules])
   const [selectedId, setSelectedId] = useState(schedules[0]?.id ?? null)
   const selected = schedules.find((s) => s.id === selectedId)
+  const { state: navState } = useLocation()
   const [wantedType, setWantedType] = useState(null)
-  const [ask, setAsk] = useState('') // what's missing before the tour can go in the trip
   // Offering both joiners and private: nothing is picked until the guest chooses.
   const offered = offeredTypes(tour)
+  // What's still missing before reserving or adding to the trip: { field: 'type' | 'count', message }.
+  // Sent back from the booking form (opened without choosing): say so straight away.
+  const [ask, setAsk] = useState(() => (navState?.chooseFirst ? (offered.length > 1 ? TYPE_FIRST : COUNT_FIRST) : null))
   const tourType = offered.length > 1 ? (offered.includes(wantedType) ? wantedType : null) : resolveType(tour, null)
   const setType = (t) => {
     setWantedType(t)
-    setAsk('')
+    setAsk(null)
   }
   // Travelers start at 0 so nobody adds a tour for 1 by accident; "+" from 0 jumps to the minimum.
   const minTravelers = Math.max(1, tour.minTravelers ?? 1)
@@ -79,23 +85,38 @@ export function BookingCard({ tour }) {
   const [count, setCountState] = useState(0)
   const setCount = (n) => {
     setCountState(n < minTravelers ? (n > count ? minTravelers : 0) : Math.min(maxTravelers, n))
-    setAsk('')
+    if (ask?.field === 'count') setAsk(null)
   }
   const price = tourType ? priceFor(tour, selected, tourType) : Math.min(...offered.map((t) => Number(priceFor(tour, selected, t))))
   const trip = useTripCart()
   const inTrip = selected && trip.some((i) => i.scheduleId === selected.id)
   const tripFull = trip.length >= MAX_TRIP_TOURS && !inTrip
-  const addSelected = () => {
-    if (!tourType) return setAsk('Please choose joiners or private first.')
-    if (!count) return setAsk('Please choose how many travelers first.')
-    addToTrip(tripItemFrom(tour, selected, count, tourType))
+  /** Both buttons need joiners/private (when there's a choice) and the number of travelers. */
+  const ready = () => {
+    if (!tourType) setAsk(TYPE_FIRST)
+    else if (!count) setAsk(COUNT_FIRST)
+    return Boolean(tourType && count)
   }
+  const addSelected = () => {
+    if (ready()) addToTrip(tripItemFrom(tour, selected, count, tourType))
+  }
+  const reserve = () => {
+    if (ready()) navigate(`/book/${tour.slug}?schedule=${selected.id}&type=${tourType}&travelers=${count}`)
+  }
+  const askFor = (field) =>
+    ask?.field === field && (
+      <p className="mt-2 text-sm font-medium text-rose-700" role="alert">
+        {ask.message}
+      </p>
+    )
 
   return (
     <div className="rounded-2xl bg-white p-5 shadow-lg ring-1 ring-slate-200">
-      <div className="mb-3">
-        <TourTypePicker tour={tour} schedule={selected} value={tourType} onChange={setType} compact />
-      </div>
+      {offered.length < 2 && (
+        <div className="mb-3">
+          <TourTypePicker tour={tour} schedule={selected} value={tourType} onChange={setType} compact />
+        </div>
+      )}
       <p className="text-sm text-slate-600">{tourType ? 'Price per person' : 'Price per person, from'}</p>
       <p className="font-display text-2xl font-bold text-brand-700">{peso(price)}</p>
       {approxPrices(price, settings?.company?.exchangeRates).length > 0 && (
@@ -152,6 +173,16 @@ export function BookingCard({ tour }) {
         </p>
       )}
 
+      {offered.length > 1 && (
+        <fieldset className="mt-4">
+          <legend className="mb-1.5 text-sm font-semibold text-brand-700">
+            Joiners or private? <span className="font-normal text-slate-500">Choose one</span>
+          </legend>
+          <TourTypePicker tour={tour} schedule={selected} value={tourType} onChange={setType} compact invalid={ask?.field === 'type'} />
+          {askFor('type')}
+        </fieldset>
+      )}
+
       <div className="mt-4 flex items-center justify-between gap-3">
         <p className="flex items-center gap-2 text-sm font-semibold text-brand-700">
           <Users size={16} aria-hidden /> Travelers
@@ -173,17 +204,13 @@ export function BookingCard({ tour }) {
           {count} × {peso(price)} = <strong className="text-brand-700">{peso(Number(price) * count)}</strong>
         </p>
       )}
-      {ask && (
-        <p className="mt-2 text-sm font-medium text-rose-700" role="alert">
-          {ask}
-        </p>
-      )}
+      {askFor('count')}
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           type="button"
           disabled={!selected}
-          onClick={() => navigate(`/book/${tour.slug}?schedule=${selected.id}${tourType ? `&type=${tourType}` : ''}${count ? `&travelers=${count}` : ''}`)}
+          onClick={reserve}
           className="rounded-lg bg-accent-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Reserve now
