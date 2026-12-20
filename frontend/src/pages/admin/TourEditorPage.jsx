@@ -537,7 +537,7 @@ function TourForm({ tour, destinations, categories }) {
           <Section id="visibility" icon={Eye} tone="accent" title="Visibility" description="Whether guests can see and book this tour.">
             <div className="space-y-4">
               <StatusPicker name="status" register={register} options={STATUS_OPTIONS} />
-              <FeatureToggle register={register} text="Show it in the Tour packages section of the home page." />
+              <FeatureToggle register={register} text="Popular tours on the home page are the most-booked ones. Featured tours come first among tours booked equally often (for example before any reservations)." />
             </div>
           </Section>
 

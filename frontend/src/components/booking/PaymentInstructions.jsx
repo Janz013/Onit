@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Banknote, Check, Copy, ExternalLink, Info } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Banknote, Check, Copy, Download, ExternalLink, Info, QrCode, X } from 'lucide-react'
 import { useSettings } from '../../context/settings'
 import { isWiseLink, wisePayUrl } from '../../lib/wiseLink'
 import { imageUrl, peso } from '../../lib/format'
@@ -24,12 +24,59 @@ function CopyButton({ text, label }) {
   )
 }
 
+/** One payment option's QR code, large enough to scan, in a pop-up (Escape or the backdrop closes it). */
+function QrDialog({ option, numberLabel, onClose }) {
+  const titleId = useId()
+  const ref = useRef(null)
+  const closeRef = useRef(onClose)
+  useEffect(() => {
+    closeRef.current = onClose
+  })
+  useEffect(() => {
+    const opener = document.activeElement
+    ref.current?.focus()
+    const onKey = (e) => e.key === 'Escape' && closeRef.current()
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      opener?.focus?.()
+    }
+  }, [])
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+      <div className="absolute inset-0 bg-brand-950/60 backdrop-blur-sm" onClick={onClose} aria-hidden />
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative max-h-[95vh] w-full max-w-sm overflow-y-auto rounded-t-2xl bg-white p-5 text-center shadow-xl outline-none sm:rounded-2xl">
+        <button type="button" onClick={onClose} className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">
+          <X size={18} aria-hidden />
+        </button>
+        <p className="text-xs font-semibold uppercase tracking-wider text-sea-700">Scan to pay</p>
+        <h3 id={titleId} className="mt-0.5 font-display text-xl font-bold text-brand-700">
+          {option.label}
+        </h3>
+        <img src={imageUrl(option.qrUrl, 800)} alt={`${option.label} QR code`} className="mx-auto mt-4 aspect-square w-full max-w-72 rounded-xl object-contain ring-1 ring-slate-200" />
+        {option.accountName && <p className="mt-3 font-medium text-slate-800">{option.accountName}</p>}
+        {option.accountNumber && (
+          <p className="flex items-center justify-center gap-1 text-sm text-slate-700">
+            <span className="font-semibold tabular-nums tracking-wide">{option.accountNumber}</span>
+            <CopyButton text={option.accountNumber} label={numberLabel} />
+          </p>
+        )}
+        <p className="mt-3 text-xs text-slate-500">Open your {option.label} app and scan this code. On this phone? Save the picture, then use “Upload QR” in the app.</p>
+        <a href={imageUrl(option.qrUrl, 1000)} target="_blank" rel="noopener noreferrer" download className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-slate-50">
+          <Download size={15} aria-hidden /> Save picture
+        </a>
+      </div>
+    </div>
+  )
+}
+
 /**
  * "How to pay": from Website Settings. The website itself never takes a payment. With a Wise link set up,
  * a confirmed reservation gets a "Pay with Wise" button that opens Wise with the balance and reference filled in.
  */
 export default function PaymentInstructions({ compact = false, booking = null }) {
   const { settings } = useSettings()
+  const [showQr, setShowQr] = useState(null) // the option whose QR code is open
   const pi = settings?.payment_instructions
   const options = pi?.options ?? []
   const balance = Number(booking?.balance ?? 0)
@@ -63,9 +110,9 @@ export default function PaymentInstructions({ compact = false, booking = null })
             const qr = o.method !== 'CASH' && o.method !== 'WISE' ? o.qrUrl : null
             const empty = lines.length === 0 && !o.accountNumber && !o.details && !qr
             return (
-              <li key={`${o.method}-${i}`} className={`rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200 ${qr ? 'sm:col-span-2' : ''}`}>
-                <div className={qr ? 'flex flex-col gap-4 sm:flex-row sm:items-start' : ''}>
-                  <div className="min-w-0 flex-1">
+              <li key={`${o.method}-${i}`} className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+                <div>
+                  <div className="min-w-0">
                     <p className="font-semibold text-brand-700">{o.label}</p>
                     {o.details && <p className="mt-1 text-sm text-slate-600">{o.details}</p>}
                     {lines.map((l) => (
@@ -82,12 +129,9 @@ export default function PaymentInstructions({ compact = false, booking = null })
                     {empty && <p className="mt-1 text-sm italic text-slate-500">Account details are sent with your confirmation.</p>}
                   </div>
                   {qr && (
-                    <div className="shrink-0 text-center">
-                      <a href={qr} target="_blank" rel="noopener noreferrer" className="block rounded-xl bg-white p-2 ring-1 ring-slate-200 hover:ring-sea-400" title="Open the QR code full size">
-                        <img src={imageUrl(qr, 480)} alt={`${o.label} QR code`} className="mx-auto size-44 object-contain" loading="lazy" />
-                      </a>
-                      <p className="mt-1.5 max-w-44 text-xs text-slate-500">Scan with your app. On this phone? Tap the code, save it, then use “Upload QR” in your app.</p>
-                    </div>
+                    <button type="button" onClick={() => setShowQr({ option: o, numberLabel })} className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-sea-700 shadow-sm ring-1 ring-slate-200 hover:ring-sea-400">
+                      <QrCode size={15} aria-hidden /> Show QR code
+                    </button>
                   )}
                 </div>
               </li>
@@ -95,6 +139,7 @@ export default function PaymentInstructions({ compact = false, booking = null })
           })}
         </ul>
       )}
+      {showQr && <QrDialog option={showQr.option} numberLabel={showQr.numberLabel} onClose={() => setShowQr(null)} />}
       <p className="mt-4 flex items-start gap-2 text-xs text-slate-500">
         <Info size={14} className="mt-0.5 shrink-0" aria-hidden /> Always include your reservation reference number when you pay.
       </p>

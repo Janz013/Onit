@@ -16,6 +16,16 @@ import OverviewPage from './OverviewPage'
 import { addDaysYmd, todayYmd } from '../../lib/dates'
 
 vi.mock('../../lib/api', async () => (await import('../../test/mockApi')).createApiMock())
+// jsdom cannot draw pictures: the QR cropper's image work is replaced (lib/qrCrop is checked in the browser).
+vi.mock('../../lib/qrCrop', () => ({
+  loadImage: vi.fn(async (src) => ({ src, naturalWidth: 400, naturalHeight: 800 })),
+  findQr: vi.fn(async () => ({ x: 60, y: 300, s: 280 })),
+  defaultBox: vi.fn(() => ({ x: 0, y: 0, s: 280 })),
+  clampBox: vi.fn((b) => b),
+  renderCrop: vi.fn(() => ({})),
+  scans: vi.fn(async () => true),
+  toPngFile: vi.fn(async () => new File(['png'], 'qr-cropped.png', { type: 'image/png' })),
+}))
 
 const inDays = (n) => addDaysYmd(todayYmd(), n)
 const location = () => screen.getByTestId('location').textContent
@@ -252,11 +262,21 @@ describe('SettingsPage', () => {
     renderAt('/admin/settings?tab=payment_instructions', <Route path="/admin/settings" element={<SettingsPage />} />, { auth: fakeAuth(adminUser) })
     expect(await screen.findByText(/GCash QR code/)).toBeInTheDocument()
     expect(screen.queryByLabelText('Choose Cash QR code image')).not.toBeInTheDocument() // cash has no QR code
+    URL.createObjectURL = vi.fn(() => 'blob:qr')
+    URL.revokeObjectURL = vi.fn()
     await user.upload(screen.getByLabelText('Choose GCash QR code image'), new File(['qr'], 'qr.png', { type: 'image/png' }))
+    // The screenshot is cropped to just the code first, and checked to still scan.
+    const crop = await screen.findByRole('dialog', { name: 'Crop the GCash QR code' })
+    expect(await within(crop).findByText(/We found the QR code/)).toBeInTheDocument()
+    expect(await within(crop).findByText('Scans correctly')).toBeInTheDocument()
+    expect(api.post).not.toHaveBeenCalled()
+    await user.click(within(crop).getByRole('button', { name: 'Use this crop' }))
     expect(await screen.findByRole('img', { name: 'GCash QR code preview' })).toBeInTheDocument()
     const [path, form] = api.post.mock.calls[0]
     expect(path).toBe('/admin/uploads')
-    expect(form.get('image').name).toBe('qr.png')
+    expect(form.get('image').name).toBe('qr-cropped.png')
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:qr')
+    expect(screen.getByRole('button', { name: /Crop/ })).toBeInTheDocument() // re-crop later
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.put).toHaveBeenCalled())
     expect(api.put.mock.calls[0][1].options).toEqual([

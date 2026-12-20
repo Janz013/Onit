@@ -24,12 +24,12 @@ export default function HomePage() {
   const { data, loading, error, reload } = useApi('/home')
   const about = data?.settings?.about
   const why = about?.whyChooseUs?.length ? about.whyChooseUs : []
-  const tours = data?.featuredTours?.length ? data.featuredTours : data?.popularTours
+  // The most-availed tours (featured ones first among tours booked equally often).
+  const tours = data?.popularTours
   // Background slideshow: photos staff uploaded in Settings → Home page, else the built-in Palawan photos.
   const backdrop = loading && !data ? null : (data?.settings?.homepage?.heroBackgrounds ?? []).map((h) => (typeof h === 'string' ? h : h?.url))
   const heroPhotos = [
     ...(data?.settings?.homepage?.heroImages ?? []).map((h) => (typeof h === 'string' ? h : h?.url)),
-    ...(data?.featuredTours ?? []).map((t) => t.coverImageUrl),
     ...(data?.popularTours ?? []).map((t) => t.coverImageUrl),
     ...(data?.featuredDestinations ?? []).map((d) => d.coverImageUrl),
   ]
@@ -79,7 +79,7 @@ export default function HomePage() {
               <SectionHeading
                 eyebrow="Tour packages"
                 title="Popular tours"
-                subtitle="Hand-picked trips with everything you need already included."
+                subtitle="Our most-booked trips, with everything you need already included."
                 action={
                   <Button to="/tours" variant="outline">
                     All tours <ArrowRight size={16} aria-hidden />

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import api from '../../lib/api'
@@ -239,17 +239,24 @@ describe('TrackReservationPage', () => {
       { method: 'CASH', label: 'Cash', details: 'Pay at our office.', qrUrl: QR },
     ] } }
 
-    it('shows the QR code (opens full size) and lets the customer copy the numbers', async () => {
+    it('shows each QR code only when asked, and lets the customer copy the numbers', async () => {
       const user = userEvent.setup()
       const writeText = vi.fn().mockResolvedValue()
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
       saveToken(REF, TOKEN)
       respond(trackedBooking({ status: 'CONFIRMED', travelDate: inDays(30), amountPaid: '0.00', balance: '5000.00' }))
       renderAt(`/bookings/track/${REF}`, routes, { settings: local })
-      const img = await screen.findByRole('img', { name: 'GCash QR code' })
-      expect(img.closest('a')).toHaveAttribute('href', QR)
-      expect(img.closest('a')).toHaveAttribute('rel', 'noopener noreferrer')
-      expect(screen.queryByRole('img', { name: 'Cash QR code' })).not.toBeInTheDocument() // cash never shows a code
+      // Codes are hidden until the customer opens the one they want.
+      expect(await screen.findByText('1234-5678-90')).toBeInTheDocument()
+      expect(screen.queryByRole('img', { name: 'GCash QR code' })).not.toBeInTheDocument()
+      const buttons = screen.getAllByRole('button', { name: 'Show QR code' })
+      expect(buttons).toHaveLength(1) // only GCash has one: cash never shows a code
+      await user.click(buttons[0])
+      const dialog = await screen.findByRole('dialog', { name: 'GCash' })
+      expect(within(dialog).getByRole('img', { name: 'GCash QR code' })).toHaveAttribute('src', 'https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_800,c_limit/v1/site/gcash-qr.png')
+      expect(within(dialog).getByRole('link', { name: /Save picture/ })).toHaveAttribute('href', 'https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_1000,c_limit/v1/site/gcash-qr.png')
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(screen.getByText('1234-5678-90')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Copy mobile number' }))
       expect(writeText).toHaveBeenCalledWith('09171234567')

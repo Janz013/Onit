@@ -238,7 +238,8 @@ function payOptionsBlock(options) {
         <div style="font-weight:700;color:${BRAND.navy}">${esc(o.label || o.method)}</div>
         ${lines.map((l) => `<div style="font-size:14px;color:#334155">${esc(l)}</div>`).join('')}
         ${o.details ? `<div style="font-size:13px;color:#64748b;margin-top:4px">${esc(o.details)}</div>` : ''}
-      </td>${qr ? `<td style="padding:14px 18px 14px 0;border-top:1px solid #e2e8f0;width:128px;vertical-align:top"><a href="${esc(qr)}"><img src="${esc(qr)}" alt="${esc(o.label || o.method)} QR code" width="120" style="display:block;width:120px;height:auto;border:0;border-radius:6px"></a></td>` : '<td></td>'}</tr>`;
+        ${qr ? `<div style="margin-top:8px"><a href="${esc(qr)}" style="font-size:14px;font-weight:700;color:#0369a1;text-decoration:none">Show the ${esc(o.label || o.method)} QR code &rarr;</a></div>` : ''}
+      </td></tr>`;
     })
     .filter(Boolean);
   if (!rows.length) return '';
