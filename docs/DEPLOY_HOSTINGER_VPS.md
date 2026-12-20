@@ -253,7 +253,7 @@ pm2 logs onit --lines 30 --nostream
 ✅ **You should see** these in the logs:
 - `All migrations have been successfully applied`
 - when starting fresh, `[first-run] Done. Log in at /admin/login as …`
-- `[mailer] SMTP ready (smtp.gmail.com)`
+- `[mailer] Sending email through SMTP (smtp.gmail.com)`
 - `API listening on http://localhost:5000 (production)`
 
 Make it start again automatically after the server reboots:

@@ -4,7 +4,7 @@ A step-by-step guide for a first website. It takes about 1–2 hours, mostly wai
 
 **What you get:** the whole website (public pages, booking, staff admin, emails, reminders) running at your own address, for example `https://www.onitpalawan.com`. Every time you push a change to GitHub, Railway updates the live site by itself.
 
-**How it fits together:** one Railway *service* runs the website and API together, and one Railway *MySQL database* holds the data. Photos go to Cloudinary, and emails go out through Resend.
+**How it fits together:** one Railway *service* runs the website and API together, and one Railway *MySQL database* holds the data. Photos go to Cloudinary. Emails go out through Resend, or through the agency's Gmail if you don't have a domain yet.
 
 | What | Used for | Cost |
 |---|---|---|
@@ -13,7 +13,7 @@ A step-by-step guide for a first website. It takes about 1–2 hours, mostly wai
 | Resend | Sends the booking emails | free up to 100 emails a day |
 | Cloudinary | Stores the photos | free at your size |
 
-> **Why Resend and not Gmail?** Railway's Hobby plan blocks the ports Gmail uses for sending (SMTP). Resend sends over a normal web connection instead. Gmail still works on your own computer.
+> **No domain yet?** Skip steps 1, 2 and 8, and send emails from the agency's Gmail with the Gmail API instead: follow **Option A in `EMAIL_SETUP.md`**, and in step 6 use the four `GMAIL_…` variables instead of `RESEND_API_KEY`. (The usual Gmail App Password doesn't work on Railway, because Railway's Hobby plan blocks the ports it uses. The Gmail API uses a normal web connection, like Resend.)
 
 Keep a text file open while you work, to paste the keys and passwords you collect. **Never put that file on GitHub**, and delete it when you are done.
 
@@ -117,7 +117,7 @@ After saving, Railway asks to **Deploy** the changes. Click it.
 2. Website box → **Deployments** → click the latest one → **View logs**. In the build logs, the build runs the frontend build and `prisma generate`. In the deploy logs you should see:
    - `All migrations have been successfully applied`
    - when starting fresh, `[first-run] Done. Log in at /admin/login as …`
-   - `[mailer] Sending email through Resend`
+   - `[mailer] Sending email through Resend` (or `through the Gmail API`)
    - `API listening on … (production)`
 3. Open the address. The home page should show your tours.
 4. Go to `/admin/login` and log in.
@@ -147,7 +147,7 @@ After saving, Railway asks to **Deploy** the changes. Click it.
 - [ ] Fill in **Settings**: business details, payments (Wise link, GCash), social links, and **Legal & privacy** (see `GO_LIVE.md`).
 - [ ] Cancel your test reservation in the admin.
 
-If an email doesn't arrive, check the spam folder, then **Resend → Emails** (it shows every email and whether it was delivered), then the website's deploy logs.
+If an email doesn't arrive, check the spam folder, then **Resend → Emails** (it shows every email and whether it was delivered) or, with Gmail, the agency Gmail's **Sent** folder, then the website's deploy logs.
 
 ## Updating the website later
 
@@ -174,7 +174,7 @@ Push your changes to GitHub (`git push`). Railway builds and switches to the new
 |---|---|
 | Build failed | Deployments → the failed one → Build logs. Usually a typo in code that was pushed. Fix it and push again. |
 | "Application failed to respond" | Deploy logs. `DATABASE_URL is required` or `JWT_SECRET must be at least 32 characters` means a variable is missing or too short. |
-| Emails not sent | Deploy logs show `Resend refused the email (403)`: `MAIL_FROM` doesn't use your verified domain. `(401)`: the API key is wrong. |
+| Emails not sent | Deploy logs show `Resend refused the email (403)`: `MAIL_FROM` doesn't use your verified domain. `(401)`: the API key is wrong. `Google refused the Gmail sign-in`: see the troubleshooting table in `EMAIL_SETUP.md`. |
 | Photos won't upload | Check the three `CLOUDINARY_…` variables. |
 | Logged out right after logging in | Open the site with `https://`, and check `CLIENT_URL`. |
 | `[first-run] The database is empty…` | Add `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` (12+ characters) and deploy again. |
@@ -186,5 +186,5 @@ Push your changes to GitHub (`git push`). Railway builds and switches to the new
   - **start:** runs `prisma migrate deploy`, then `backend/scripts/first-run.js` (seeds only when the database has no accounts yet), then starts the Express server.
 - In production, Express serves `frontend/dist` for every address that isn't `/api`, so the site and API share one address. Logins (cookies) therefore just work.
 - `RAILWAY_PUBLIC_DOMAIN` is added to the allowed addresses automatically, and used for email links until `CLIENT_URL` is set.
-- With `RESEND_API_KEY` set, email goes through Resend's HTTPS API instead of SMTP.
+- With `RESEND_API_KEY` set, email goes through Resend's HTTPS API. Otherwise, with the four `GMAIL_*` variables set, it goes through the Gmail API (HTTPS, OAuth refresh token, `gmail.send` scope only). SMTP is the last choice.
 - Reminder emails and the daily privacy clean-up run inside the server. Turn them off with `REMINDERS_ENABLED=false` or `RETENTION_ENABLED=false`.
