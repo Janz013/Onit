@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useNavigate } from 'react-router-dom'
 import { Backpack, CalendarDays, Check, ChevronDown, ChevronLeft, Clock, Info, ListPlus, MapPin, Minus, Plus, ShieldAlert, ShieldCheck, Users, X as XIcon } from 'lucide-react'
 import Container from '../../components/ui/Container'
@@ -60,13 +60,88 @@ function Gallery({ tour }) {
 const TYPE_FIRST = { field: 'type', message: 'Please choose joiners or private first.' }
 const COUNT_FIRST = { field: 'count', message: 'Please choose how many travelers first.' }
 
-/** Departure picker + price box. Reserving continues to the booking wizard (Phase 6). */
+/** Pop-up asking which date to add to the trip (each tour in the trip is one departure). Escape or the backdrop closes it. */
+function TripDateDialog({ tour, schedules, trip, onAdd, onClose }) {
+  const titleId = useId()
+  const ref = useRef(null)
+  const closeRef = useRef(onClose)
+  const [pickedId, setPickedId] = useState(null)
+  const picked = schedules.find((s) => s.id === pickedId)
+  const already = picked && trip.some((i) => i.scheduleId === picked.id)
+  useEffect(() => {
+    closeRef.current = onClose
+  })
+  useEffect(() => {
+    const opener = document.activeElement
+    ref.current?.focus()
+    const onKey = (e) => e.key === 'Escape' && closeRef.current()
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      opener?.focus?.()
+    }
+  }, [])
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+      <div className="absolute inset-0 bg-brand-950/60" onClick={onClose} aria-hidden />
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative max-h-[92vh] w-full max-w-sm overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl outline-none sm:rounded-2xl">
+        <button type="button" onClick={onClose} className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">
+          <XIcon size={18} aria-hidden />
+        </button>
+        <h3 id={titleId} className="flex items-center gap-2 pr-8 font-display text-lg font-semibold text-brand-700">
+          <CalendarDays size={18} aria-hidden /> Pick a date
+        </h3>
+        <p className="mt-0.5 text-sm text-slate-600">{tour.title}</p>
+        <div className="mt-4">
+          {schedules.length > 8 ? (
+            <DepartureCalendar schedules={schedules} selectedId={pickedId} onSelect={setPickedId} />
+          ) : (
+            <ul className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Departure dates">
+              {schedules.map((s) => {
+                const isSel = s.id === pickedId
+                return (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={isSel}
+                      onClick={() => setPickedId(s.id)}
+                      className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition ${isSel ? 'border-sea-500 bg-sea-50 ring-2 ring-sea-200' : 'border-slate-200 hover:border-sea-300'}`}
+                    >
+                      <span className="block font-semibold text-brand-700">{formatDate(s.departureDate, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+                      {s.departureTime && <span className="block text-xs text-slate-500">Pick-up {formatTime(s.departureTime)}</span>}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+        <p className="mt-3 min-h-5 text-sm font-semibold text-brand-800" aria-live="polite">
+          {picked ? `${formatLongDate(picked.departureDate)}${picked.departureTime ? ` · Pick-up from ${formatTime(picked.departureTime)}` : ''}` : <span className="font-normal text-slate-500">Choose a date above.</span>}
+        </p>
+        {already && <p className="mt-1 text-xs text-slate-600">This date is already in your trip. Adding it again updates the travelers.</p>}
+        <button
+          type="button"
+          disabled={!picked}
+          onClick={() => onAdd(picked)}
+          className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <ListPlus size={16} aria-hidden /> Add to my trip
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Price box: joiners or private and the number of travelers. The date is picked in the booking form (or in a pop-up when adding to the trip). */
 export function BookingCard({ tour }) {
   const navigate = useNavigate()
   const { settings } = useSettings()
   const schedules = useMemo(() => tour.schedules ?? [], [tour.schedules])
-  const [selectedId, setSelectedId] = useState(schedules[0]?.id ?? null)
-  const selected = schedules.find((s) => s.id === selectedId)
+  const [pickingDate, setPickingDate] = useState(false)
+  const [added, setAdded] = useState(null)
+  const hasDates = schedules.length > 0
   const { state: navState } = useLocation()
   const [wantedType, setWantedType] = useState(null)
   const [showTypeInfo, setShowTypeInfo] = useState(false)
@@ -79,6 +154,7 @@ export function BookingCard({ tour }) {
   const setType = (t) => {
     setWantedType(t)
     setAsk(null)
+    setAdded(null)
   }
   // Travelers start at 0 so nobody adds a tour for 1 by accident; "+" from 0 jumps to the minimum.
   const minTravelers = Math.max(1, tour.minTravelers ?? 1)
@@ -87,22 +163,23 @@ export function BookingCard({ tour }) {
   const setCount = (n) => {
     setCountState(n < minTravelers ? (n > count ? minTravelers : 0) : Math.min(maxTravelers, n))
     if (ask?.field === 'count') setAsk(null)
+    setAdded(null)
   }
-  const price = tourType ? priceFor(tour, selected, tourType) : Math.min(...offered.map((t) => Number(priceFor(tour, selected, t))))
+  const price = tourType ? priceFor(tour, null, tourType) : Math.min(...offered.map((t) => Number(priceFor(tour, null, t))))
   const trip = useTripCart()
-  const inTrip = selected && trip.some((i) => i.scheduleId === selected.id)
-  const tripFull = trip.length >= MAX_TRIP_TOURS && !inTrip
+  const tripFull = trip.length >= MAX_TRIP_TOURS
   /** Both buttons need joiners/private (when there's a choice) and the number of travelers. */
   const ready = () => {
     if (!tourType) setAsk(TYPE_FIRST)
     else if (!count) setAsk(COUNT_FIRST)
     return Boolean(tourType && count)
   }
-  const addSelected = () => {
-    if (ready()) addToTrip(tripItemFrom(tour, selected, count, tourType))
+  const addDate = (schedule) => {
+    if (addToTrip(tripItemFrom(tour, schedule, count, tourType))) setAdded(schedule)
+    setPickingDate(false)
   }
   const reserve = () => {
-    if (ready()) navigate(`/book/${tour.slug}?schedule=${selected.id}&type=${tourType}&travelers=${count}`)
+    if (ready()) navigate(`/book/${tour.slug}?type=${tourType}&travelers=${count}`)
   }
   const askFor = (field) =>
     ask?.field === field && (
@@ -115,7 +192,7 @@ export function BookingCard({ tour }) {
     <div className="rounded-2xl bg-white p-5 shadow-lg ring-1 ring-slate-200">
       {offered.length < 2 && (
         <div className="mb-3">
-          <TourTypePicker tour={tour} schedule={selected} value={tourType} onChange={setType} compact />
+          <TourTypePicker tour={tour} schedule={null} value={tourType} onChange={setType} compact />
         </div>
       )}
       <p className="text-sm text-slate-600">{tourType ? 'Price per person' : 'Price per person, from'}</p>
@@ -131,48 +208,7 @@ export function BookingCard({ tour }) {
         </a>
       )}
 
-      <div className="mt-4">
-        <p className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-brand-700">
-          <CalendarDays size={16} aria-hidden /> Choose a departure
-        </p>
-        {schedules.length === 0 ? (
-          <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No open departure dates right now. Please contact us for upcoming schedules.</p>
-        ) : (
-          // Tours that run every day have months of dates: show them as a calendar.
-          schedules.length > 8 ? (
-            <DepartureCalendar schedules={schedules} selectedId={selectedId} onSelect={setSelectedId} />
-          ) : (
-            <ul className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Departure dates">
-              {schedules.map((s) => {
-                const isSel = s.id === selectedId
-                return (
-                  <li key={s.id}>
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={isSel}
-                      onClick={() => setSelectedId(s.id)}
-                      className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition ${
-                        isSel ? 'border-sea-500 bg-sea-50 ring-2 ring-sea-200' : 'border-slate-200 hover:border-sea-300'
-                      }`}
-                    >
-                      <span className="block font-semibold text-brand-700">{formatDate(s.departureDate, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
-                      {s.departureTime && <span className="block text-xs text-slate-500">Pick-up {formatTime(s.departureTime)}</span>}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )
-        )}
-      </div>
-
-      {selected && (
-        <p className="mt-2 text-sm font-semibold text-brand-800">
-          {formatLongDate(selected.departureDate)}
-          {selected.departureTime && ` · Pick-up from ${formatTime(selected.departureTime)}`}
-        </p>
-      )}
+      {!hasDates && <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No open departure dates right now. Please contact us for upcoming schedules.</p>}
 
       {offered.length > 1 && (
         <fieldset className="mt-4">
@@ -202,7 +238,7 @@ export function BookingCard({ tour }) {
               </p>
             </div>
           )}
-          <TourTypePicker tour={tour} schedule={selected} value={tourType} onChange={setType} compact invalid={ask?.field === 'type'} />
+          <TourTypePicker tour={tour} schedule={null} value={tourType} onChange={setType} compact invalid={ask?.field === 'type'} />
           {askFor('type')}
         </fieldset>
       )}
@@ -233,27 +269,33 @@ export function BookingCard({ tour }) {
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           type="button"
-          disabled={!selected}
+          disabled={!hasDates}
           onClick={reserve}
           className="rounded-lg bg-accent-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Reserve now
         </button>
-        {inTrip ? (
-          <Link to="/trip" className="flex items-center justify-center gap-1.5 rounded-lg border border-sea-300 bg-sea-50 px-3 py-2.5 text-sm font-semibold text-sea-800 hover:bg-sea-100" aria-label={`In your trip · View my trip (${trip.length})`}>
-            <Check size={16} aria-hidden /> View trip ({trip.length})
-          </Link>
-        ) : (
-          <button
-            type="button"
-            disabled={!selected || tripFull}
-            onClick={addSelected}
-            className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <ListPlus size={16} aria-hidden /> Add to my trip
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={!hasDates || tripFull}
+          onClick={() => ready() && setPickingDate(true)}
+          className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <ListPlus size={16} aria-hidden /> Add to my trip
+        </button>
       </div>
+      {hasDates && <p className="mt-2 text-center text-xs text-slate-500">You choose the date on the next step.</p>}
+      {added && (
+        <p className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sea-50 px-3 py-2 text-sm text-sea-900" role="status">
+          <span className="flex items-center gap-1.5">
+            <Check size={16} aria-hidden /> Added for {formatDate(added.departureDate, { month: 'short', day: 'numeric' })}
+          </span>
+          <Link to="/trip" className="font-semibold text-brand-700 hover:underline">
+            View my trip ({trip.length})
+          </Link>
+        </p>
+      )}
+      {pickingDate && <TripDateDialog tour={tour} schedules={schedules} trip={trip} onAdd={addDate} onClose={() => setPickingDate(false)} />}
       <ul className="mt-4 space-y-1 border-t border-slate-100 pt-3 text-[13px] text-slate-600">
         <li className="flex items-start gap-2">
           <ShieldCheck size={16} className="mt-0.5 shrink-0 text-sea-600" aria-hidden /> Nothing to pay now: you pay after we confirm
@@ -267,7 +309,7 @@ export function BookingCard({ tour }) {
           <Check size={16} className="mt-0.5 shrink-0 text-sea-600" aria-hidden /> Hotel pick-up: tell us where to meet you
         </li>
       </ul>
-      <p className="mt-2 text-center text-xs text-slate-600">{tripFull ? `Your trip already has ${MAX_TRIP_TOURS} tours.` : 'Planning more than one tour? Add each to your trip and reserve them together.'}</p>
+      <p className="mt-2 text-center text-xs text-slate-600">{tripFull ? `Your trip already has ${MAX_TRIP_TOURS} tours. Reserve them, or remove one, to add another.` : 'Planning more than one tour? Add each to your trip and reserve them together.'}</p>
     </div>
   )
 }

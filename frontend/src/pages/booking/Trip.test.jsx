@@ -40,10 +40,10 @@ beforeEach(() => {
 })
 
 describe('Adding tours to a trip', () => {
-  it('adds the chosen departure from the tour page', async () => {
+  it('adds the tour from the tour page, asking for the date in a pop-up', async () => {
     const user = userEvent.setup()
     renderAt(`/tours/${SLUG}`, <Route path="/tours/:slug" element={<TourDetailPage />} />)
-    const card = (await screen.findAllByRole('radiogroup', { name: 'Departure dates' }))[0].closest('div.rounded-2xl')
+    const card = (await screen.findAllByRole('group', { name: 'Number of travelers' }))[0].closest('div.rounded-2xl')
     // Travelers start at 0: the tour can't go in the trip until the guest chooses how many.
     await user.click(within(card).getByRole('button', { name: /Add to my trip/ }))
     expect(within(card).getByRole('alert')).toHaveTextContent('Please choose how many travelers first.')
@@ -52,8 +52,29 @@ describe('Adding tours to a trip', () => {
     await user.click(within(card).getByRole('button', { name: 'One more traveler' }))
     expect(within(card).getByText(/2 × ₱2,500/)).toBeInTheDocument()
     await user.click(within(card).getByRole('button', { name: /Add to my trip/ }))
-    expect(getTrip()).toEqual([expect.objectContaining({ scheduleId: 2, slug: SLUG, numTravelers: 2, price: '2500.00' })])
-    expect(within(card).getByRole('link', { name: /In your trip · View my trip \(1\)/ })).toHaveAttribute('href', '/trip')
+    const dialog = screen.getByRole('dialog', { name: 'Pick a date' })
+    const add = within(dialog).getByRole('button', { name: /Add to my trip/ })
+    expect(add).toBeDisabled()
+    const dates = within(dialog).getAllByRole('radio')
+    expect(dates[0]).toHaveTextContent('Pick-up 7:00 AM')
+    await user.click(dates[1])
+    await user.click(add)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(getTrip()).toEqual([expect.objectContaining({ scheduleId: 3, slug: SLUG, numTravelers: 2, price: '2500.00' })])
+    expect(within(card).getByRole('status')).toHaveTextContent('Added for Dec 17')
+    expect(within(card).getByRole('link', { name: 'View my trip (1)' })).toHaveAttribute('href', '/trip')
+  })
+
+  it('closes the date pop-up with Escape without adding', async () => {
+    const user = userEvent.setup()
+    renderAt(`/tours/${SLUG}`, <Route path="/tours/:slug" element={<TourDetailPage />} />)
+    const card = (await screen.findAllByRole('group', { name: 'Number of travelers' }))[0].closest('div.rounded-2xl')
+    await user.click(within(card).getByRole('button', { name: 'One more traveler' }))
+    await user.click(within(card).getByRole('button', { name: /Add to my trip/ }))
+    await user.click(within(screen.getByRole('dialog')).getAllByRole('radio')[0])
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(getTrip()).toEqual([])
   })
 })
 

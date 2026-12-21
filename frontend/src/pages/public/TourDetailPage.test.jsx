@@ -19,7 +19,7 @@ const renderTour = (slug = 'underground-river-tour') =>
   )
 
 // jsdom ignores CSS, so the mobile and desktop booking cards both render; test the first.
-const bookingCard = () => screen.getAllByRole('radiogroup', { name: 'Departure dates' })[0].closest('div.rounded-2xl')
+const bookingCard = () => screen.getAllByRole('group', { name: 'Number of travelers' })[0].closest('div.rounded-2xl')
 
 describe('TourDetailPage', () => {
   beforeEach(() => {
@@ -39,23 +39,21 @@ describe('TourDetailPage', () => {
     await waitFor(() => expect(document.title).toMatch(/^Underground River Tour \|/))
   })
 
-  it('shows every departure with its pick-up time, no seat counts, and preselects the first', async () => {
+  it('has no date picker: the date is chosen in the booking form', async () => {
     renderTour()
     await screen.findByRole('heading', { level: 1 })
     const card = within(bookingCard())
-    const radios = card.getAllByRole('radio')
-    radios.forEach((r) => expect(r).toBeEnabled())
-    expect(radios[0]).toHaveAttribute('aria-checked', 'true')
-    expect(radios[0]).toHaveTextContent('Pick-up 7:00 AM')
+    expect(card.queryByRole('radiogroup', { name: 'Departure dates' })).not.toBeInTheDocument()
+    expect(card.queryByText(/Choose a departure/)).not.toBeInTheDocument()
+    expect(card.getByText('You choose the date on the next step.')).toBeInTheDocument()
     expect(card.queryByText(/seats? left|fully booked/i)).not.toBeInTheDocument()
   })
 
-  it('continues to the booking wizard with the chosen date and number of travelers', async () => {
+  it('continues to the booking wizard with the number of travelers', async () => {
     const user = userEvent.setup()
     renderTour()
     await screen.findByRole('heading', { level: 1 })
     const card = within(bookingCard())
-    await user.click(card.getAllByRole('radio')[2])
     // The number is chosen here (it starts at 0), not again in the booking form.
     await user.click(card.getByRole('button', { name: 'Reserve now' }))
     expect(card.getByRole('alert')).toHaveTextContent('Please choose how many travelers first.')
@@ -63,7 +61,7 @@ describe('TourDetailPage', () => {
     await user.click(card.getByRole('button', { name: 'One more traveler' }))
     await user.click(card.getByRole('button', { name: 'One more traveler' }))
     await user.click(card.getByRole('button', { name: 'Reserve now' }))
-    expect(screen.getByTestId('location')).toHaveTextContent('/book/underground-river-tour?schedule=4&type=JOINERS&travelers=2')
+    expect(screen.getByTestId('location')).toHaveTextContent(/\/book\/underground-river-tour\?type=JOINERS&travelers=2$/)
   })
 
   it('explains when there are no open dates', async () => {
@@ -71,6 +69,7 @@ describe('TourDetailPage', () => {
     renderTour()
     expect((await screen.findAllByText(/No open departure dates/))[0]).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Reserve now' })[0]).toBeDisabled()
+    expect(screen.getAllByRole('button', { name: /Add to my trip/ })[0]).toBeDisabled()
   })
 
   it('shows a not-found page for unknown tours', async () => {
@@ -98,7 +97,7 @@ describe('TourDetailPage: joiners or private', () => {
     expect(card.getByText('₱4,000', { selector: 'p' })).toBeInTheDocument()
     await user.click(card.getByRole('button', { name: 'One more traveler' }))
     await user.click(card.getByRole('button', { name: 'Reserve now' }))
-    expect(screen.getByTestId('location')).toHaveTextContent('/book/underground-river-tour?schedule=2&type=PRIVATE&travelers=1')
+    expect(screen.getByTestId('location')).toHaveTextContent(/\/book\/underground-river-tour\?type=PRIVATE&travelers=1$/)
   })
 
   it('picks neither type for the guest: "from" price, and the trip needs a choice first', async () => {

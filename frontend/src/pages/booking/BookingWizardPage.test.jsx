@@ -96,6 +96,19 @@ describe('BookingWizardPage', () => {
     expect(screen.queryByLabelText('How many travelers?')).not.toBeInTheDocument()
   })
 
+  it('from the tour page (no date yet): the date must be picked before moving on', async () => {
+    const user = userEvent.setup()
+    renderWizard(`/book/${SLUG}?type=JOINERS&travelers=2`)
+    await screen.findByRole('heading', { name: 'Choose your departure date' })
+    screen.getAllByRole('radio').forEach((r) => expect(r).not.toBeChecked())
+    await cont(user)
+    expect(screen.getByRole('heading', { name: 'Choose your departure date' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Lead traveler details' })).not.toBeInTheDocument()
+    await user.click(screen.getAllByRole('radio')[0])
+    await cont(user)
+    expect(await screen.findByRole('heading', { name: 'Lead traveler details' })).toBeInTheDocument()
+  })
+
   it('sends the guest back to the tour page when travelers were not chosen there', async () => {
     renderWizard(`/book/${SLUG}?schedule=4`)
     await waitFor(() => expect(location()).toBe(`/tours/${SLUG}`))
