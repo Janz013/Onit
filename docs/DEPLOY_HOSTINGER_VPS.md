@@ -364,7 +364,7 @@ Ubuntu installs most security updates by itself, and fail2ban blocks addresses t
 ## What the project does on the server (for developers)
 
 - `npm run build` (project folder): `npm ci` in backend and frontend (including dev tools), `vite build` into `frontend/dist`, `prisma generate`.
-- `npm start` (run by pm2 as `onit`): `prisma migrate deploy`, then `backend/scripts/first-run.js` (seeds only when the database has no accounts), then `node server.js`.
+- `npm start` (run by pm2 as `onit`): `node start.js`, which runs `prisma migrate deploy`, then `backend/scripts/first-run.js` (seeds only when the database has no accounts), then `node server.js`.
 - In production, Express serves `frontend/dist` for every address that isn't `/api`. nginx only terminates HTTPS and passes every request to port 5000. `trust proxy` is 1 (one proxy).
 - The backend always reads `backend/.env`, whichever folder it was started from.
 - Reminder emails and the daily privacy clean-up run inside the Node process.

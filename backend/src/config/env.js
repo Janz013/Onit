@@ -65,6 +65,9 @@ const env = {
     .map((s) => s.trim())
     .filter(Boolean),
 
+  // Secret for POST /api/cron/run (an outside cron job runs the timed jobs). Empty = that address is off.
+  CRON_SECRET: str('CRON_SECRET'),
+
   TEST_DATABASE_URL: str('TEST_DATABASE_URL'),
 };
 
@@ -84,6 +87,7 @@ if (!env.JWT_SECRET) errors.push('JWT_SECRET is required');
 if (env.isProduction && (env.JWT_SECRET || '').length < 32) {
   errors.push('JWT_SECRET must be at least 32 characters in production');
 }
+if (env.CRON_SECRET && env.CRON_SECRET.length < 32) errors.push('CRON_SECRET must be at least 32 characters (or leave it empty)');
 if (errors.length) {
   console.error(`Invalid environment configuration:\n  - ${errors.join('\n  - ')}`);
   process.exit(1);

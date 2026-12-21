@@ -183,8 +183,8 @@ Push your changes to GitHub (`git push`). Railway builds and switches to the new
 
 - `package.json` in the project folder holds two scripts. Railway (Railpack) runs `npm run build` and then `npm start`.
   - **build:** installs backend and frontend packages (including dev tools), builds the React site into `frontend/dist`, and generates the Prisma client.
-  - **start:** runs `prisma migrate deploy`, then `backend/scripts/first-run.js` (seeds only when the database has no accounts yet), then starts the Express server.
+  - **start:** `node start.js`, which runs `prisma migrate deploy`, then `backend/scripts/first-run.js` (seeds only when the database has no accounts yet), then starts the Express server.
 - In production, Express serves `frontend/dist` for every address that isn't `/api`, so the site and API share one address. Logins (cookies) therefore just work.
 - `RAILWAY_PUBLIC_DOMAIN` is added to the allowed addresses automatically, and used for email links until `CLIENT_URL` is set.
 - With `RESEND_API_KEY` set, email goes through Resend's HTTPS API. Otherwise, with the four `GMAIL_*` variables set, it goes through the Gmail API (HTTPS, OAuth refresh token, `gmail.send` scope only). SMTP is the last choice.
-- Reminder emails and the daily privacy clean-up run inside the server. Turn them off with `REMINDERS_ENABLED=false` or `RETENTION_ENABLED=false`.
+- Reminder emails, daily-tour departures and the daily privacy clean-up run inside the server (`backend/src/services/scheduledTasks.js`). Turn them off with `REMINDERS_ENABLED=false`, `DAILY_DEPARTURES_ENABLED=false` or `RETENTION_ENABLED=false`. Railway never pauses the server, so `CRON_SECRET` isn't needed there.
