@@ -377,6 +377,12 @@ describe('Customers & staff', () => {
     expect((await admin.patch(`/api/admin/staff/${me.id}`).send({ role: 'STAFF' })).status).toBe(409);
     expect((await admin.patch(`/api/admin/staff/${me.id}`).send({ status: 'INACTIVE' })).status).toBe(409);
   });
+
+  test('staff passwords need at least 10 characters with a letter and a number', async () => {
+    const send = (password) => admin.post('/api/admin/staff').send({ firstName: 'Short', lastName: 'Pass', email: `${unique('pw')}@test.local`, password, role: 'STAFF' });
+    for (const bad of ['Abc12345', 'Abcd12345', 'abcdefghij', '1234567890']) expect((await send(bad)).status).toBe(422);
+    expect((await send('Abcde12345')).status).toBe(201);
+  });
 });
 
 describe('Inquiries', () => {
@@ -461,6 +467,18 @@ describe('Settings, reports, activity log, dashboard', () => {
     expect((await admin.put('/api/admin/settings/company').send({ hackerField: 1 })).status).toBe(422);
     expect((await admin.put('/api/admin/settings/booking').send({ onlinePayments: true })).status).toBe(422);
     expect((await admin.put('/api/admin/settings/nope').send({ a: 1 })).status).toBe(422);
+  });
+
+  test('social links must be full https:// links', async () => {
+    for (const bad of ['javascript:alert(1)', 'http://facebook.com/onit', 'facebook.com/onit', 'https://', 'https://exa mple.com', 5]) {
+      const res = await admin.put('/api/admin/settings/social').send({ facebook: bad });
+      expect(res.status).toBe(422);
+      expect(res.body.errors[0].field).toBe('facebook');
+    }
+    expect((await admin.put('/api/admin/settings/social').send({ instagram: 'data:text/html,hi' })).status).toBe(422);
+    const ok = await admin.put('/api/admin/settings/social').send({ facebook: ' https://www.facebook.com/onitpalawan ', instagram: '', youtube: null });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.facebook).toBe('https://www.facebook.com/onitpalawan');
   });
 
   test('every report type works as JSON', async () => {

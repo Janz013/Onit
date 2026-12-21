@@ -100,6 +100,19 @@ function checkHeroBackgrounds(list) {
   });
 }
 
+/** Social links are shown as buttons on the website and in emails, so only full https:// links are accepted. */
+const SOCIAL_LINKS = ['facebook', 'instagram', 'tiktok', 'youtube', 'messenger'];
+function checkSocialLinks(value) {
+  for (const k of SOCIAL_LINKS) {
+    const v = value[k];
+    if (v == null || v === '') continue;
+    if (typeof v !== 'string' || v.length > 500 || !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(v.trim())) {
+      throw ApiError.unprocessable('Use a full link starting with https://', [{ field: k, message: 'Use a full link starting with https://' }]);
+    }
+  }
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, SOCIAL_LINKS.includes(k) && typeof v === 'string' ? v.trim() : v]));
+}
+
 /** Merge-update one key. Unknown fields are rejected so typos don't silently vanish. */
 async function update(key, value, req) {
   const allowed = EDITABLE[key];
@@ -109,6 +122,7 @@ async function update(key, value, req) {
   if (unknown.length) throw ApiError.unprocessable(`Unknown field(s): ${unknown.join(', ')}`);
   if (key === 'booking' && value.onlinePayments === true) throw ApiError.unprocessable('Online payments are not supported on this website');
   if (key === 'payment_instructions' && value.options !== undefined) checkPaymentOptions(value.options);
+  if (key === 'social') value = checkSocialLinks(value);
   if (key === 'homepage' && value.heroBackgrounds !== undefined) checkHeroBackgrounds(value.heroBackgrounds);
   if (key === 'company' && value.exchangeRates !== undefined) {
     checkExchangeRates(value.exchangeRates);
