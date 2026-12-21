@@ -8,15 +8,24 @@ import { BtnLink, Panel, PanelIcon, Stat } from '../../components/admin/ui'
 import MonthlyChart from '../../components/admin/MonthlyChart'
 import StatusBadge from '../../components/booking/StatusBadge'
 import { ErrorState, Loading } from '../../components/ui/States'
-import { formatDate, formatLongDate, formatTime, peso, plural } from '../../lib/format'
+import { formatDate, formatLongDate, formatTime, parseYmd, peso, plural } from '../../lib/format'
+
+/** Each kind of task keeps its own colour, so a glance tells money, cancellations and messages apart. */
+const ATTENTION_TONE = {
+  sea: 'bg-sea-50 text-sea-700',
+  red: 'bg-rose-50 text-rose-600',
+  amber: 'bg-amber-50 text-amber-600',
+  brand: 'bg-brand-50 text-brand-600',
+  slate: 'bg-slate-100 text-slate-500',
+}
 
 function Attention({ attention }) {
   const items = [
-    { n: attention.paymentClaims ?? 0, label: (n) => (n === 1 ? 'customer says they paid: check and record' : 'customers say they paid: check and record'), to: '/admin/reservations?flag=payment_claim', icon: BadgeCheck },
-    { n: attention.cancelRequests ?? 0, label: (n) => `cancellation ${n === 1 ? 'request' : 'requests'} to decide`, to: '/admin/reservations?flag=cancel_request', icon: MessageSquareWarning },
-    { n: attention.pendingReservations, label: (n) => `${n === 1 ? 'reservation' : 'reservations'} waiting for confirmation`, to: '/admin/reservations?status=PENDING', icon: ClipboardList },
-    { n: attention.newInquiries, label: (n) => `new ${n === 1 ? 'inquiry' : 'inquiries'}`, to: '/admin/inquiries', icon: MessageSquare },
-    { n: attention.pendingReviews, label: (n) => `${n === 1 ? 'review' : 'reviews'} to approve`, to: '/admin/reviews?status=PENDING', icon: Star },
+    { n: attention.paymentClaims ?? 0, label: (n) => (n === 1 ? 'customer says they paid: check and record' : 'customers say they paid: check and record'), to: '/admin/reservations?flag=payment_claim', icon: BadgeCheck, tone: 'sea' },
+    { n: attention.cancelRequests ?? 0, label: (n) => `cancellation ${n === 1 ? 'request' : 'requests'} to decide`, to: '/admin/reservations?flag=cancel_request', icon: MessageSquareWarning, tone: 'red' },
+    { n: attention.pendingReservations, label: (n) => `${n === 1 ? 'reservation' : 'reservations'} waiting for confirmation`, to: '/admin/reservations?status=PENDING', icon: ClipboardList, tone: 'amber' },
+    { n: attention.newInquiries, label: (n) => `new ${n === 1 ? 'inquiry' : 'inquiries'}`, to: '/admin/inquiries', icon: MessageSquare, tone: 'brand' },
+    { n: attention.pendingReviews, label: (n) => `${n === 1 ? 'review' : 'reviews'} to approve`, to: '/admin/reviews?status=PENDING', icon: Star, tone: 'slate' },
   ].filter((i) => i.n > 0)
   if (!items.length)
     return (
@@ -26,10 +35,10 @@ function Attention({ attention }) {
     )
   return (
     <ul className="-mx-2 space-y-1">
-      {items.map(({ n, label, to, icon: Icon }) => (
+      {items.map(({ n, label, to, icon: Icon, tone }) => (
         <li key={to}>
           <Link to={to} className="group flex items-center gap-3 rounded-lg px-2 py-2 text-sm leading-snug text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-sea-500">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-600">
+            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${ATTENTION_TONE[tone]}`}>
               <Icon size={16} aria-hidden />
             </span>
             <span className="flex-1">
@@ -45,6 +54,18 @@ function Attention({ attention }) {
 
 /** Departures listed on the overview; the rest are one click away. */
 const DEPARTURES_SHOWN = 5
+
+/** "Today", "Tomorrow" or the short weekday, for a departure date compared with the agency's today. */
+function dayName(ymd, today) {
+  const day = String(ymd).slice(0, 10)
+  const t = parseYmd(today)
+  if (!t) return formatDate(day, { weekday: 'short' })
+  const next = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)
+  const tomorrow = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`
+  if (day === String(today).slice(0, 10)) return 'Today'
+  if (day === tomorrow) return 'Tomorrow'
+  return formatDate(day, { weekday: 'short' })
+}
 
 export default function OverviewPage() {
   usePageTitle('Admin overview')
@@ -111,10 +132,13 @@ export default function OverviewPage() {
             ) : (
               <>
                 <ul className="divide-y divide-slate-100">
-                  {data.upcomingDepartures.slice(0, DEPARTURES_SHOWN).map((s) => (
+                  {data.upcomingDepartures.slice(0, DEPARTURES_SHOWN).map((s) => {
+                    const when = dayName(s.departureDate, data.today)
+                    const soon = when === 'Today' || when === 'Tomorrow'
+                    return (
                     <li key={s.id}>
                       <Link to={`/admin/reservations?scheduleId=${s.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sea-500">
-                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-center leading-none text-slate-700">
+                        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg text-center leading-none ${when === 'Today' ? 'bg-sea-600 text-white' : soon ? 'bg-sea-50 text-sea-800' : 'bg-slate-100 text-slate-700'}`}>
                           <span>
                             <span className="block text-[10px] font-semibold uppercase">{formatDate(s.departureDate, { month: 'short' })}</span>
                             <span className="block text-sm font-bold">{formatDate(s.departureDate, { day: 'numeric' })}</span>
@@ -123,14 +147,15 @@ export default function OverviewPage() {
                         <span className="min-w-0 flex-1 text-sm">
                           <span className="block truncate font-medium text-slate-800">{s.tourPackage?.title}</span>
                           <span className="block text-xs text-slate-500">
-                            {formatDate(s.departureDate, { weekday: 'short' })}
+                            <span className={soon ? 'font-semibold text-sea-700' : ''}>{when}</span>
                             {s.departureTime && ` · ${formatTime(s.departureTime)}`}
                           </span>
                         </span>
-                        <span className={`text-right text-xs tabular-nums ${s.reservedSlots > 0 ? 'font-semibold text-brand-700' : 'text-slate-400'}`}>{s.reservedSlots} booked</span>
+                        <span className={`text-right text-xs tabular-nums ${s.reservedSlots > 0 ? 'font-semibold text-brand-700' : 'text-slate-500'}`}>{s.reservedSlots} booked</span>
                       </Link>
                     </li>
-                  ))}
+                    )
+                  })}
                 </ul>
                 {data.upcomingDepartures.length > DEPARTURES_SHOWN && (
                   <Link to="/admin/schedules" className="block border-t border-slate-100 px-5 py-3 text-center text-sm font-semibold text-sea-700 hover:bg-slate-50">
@@ -182,9 +207,9 @@ export default function OverviewPage() {
             }
           >
             {series === 'bookings' ? (
-              <MonthlyChart data={data.monthly} valueKey="bookings" label="Reservations" integer asTable={asTable} />
+              <MonthlyChart data={data.monthly} valueKey="bookings" label="Reservations" integer asTable={asTable} current={String(data.today).slice(0, 7)} />
             ) : (
-              <MonthlyChart data={data.monthly} valueKey="revenue" label="Payments" format={(v) => peso(Math.round(v))} asTable={asTable} />
+              <MonthlyChart data={data.monthly} valueKey="revenue" label="Payments" format={(v) => peso(Math.round(v))} asTable={asTable} current={String(data.today).slice(0, 7)} />
             )}
           </Panel>
 

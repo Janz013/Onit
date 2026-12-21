@@ -33,9 +33,10 @@ function useWidth(fallback) {
 /**
  * Single-series column chart for the last 12 months (one hue, so no legend; the title names it).
  * Hover or focus a column for its value. With `asTable` the same numbers show as a table; the
- * page puts the switch in the panel header.
+ * page puts the switch in the panel header. `current` ("2026-12") marks the month still running:
+ * its column is lighter and its value reads "so far", so a short month never looks like a drop.
  */
-export default function MonthlyChart({ data, valueKey, format = (v) => v, label, integer = false, asTable = false }) {
+export default function MonthlyChart({ data, valueKey, format = (v) => v, label, integer = false, asTable = false, current }) {
   const [active, setActive] = useState(null)
   const [ref, W] = useWidth(720)
   const values = data.map((d) => Number(d[valueKey]) || 0)
@@ -49,6 +50,7 @@ export default function MonthlyChart({ data, valueKey, format = (v) => v, label,
   const labelEvery = band < 30 ? 2 : 1
   const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - Math.max(0, v) / max)
   const peak = values.indexOf(Math.max(...values))
+  const soFar = (i) => (data[i]?.month === current ? ' so far' : '')
 
   if (asTable)
     return (
@@ -64,7 +66,10 @@ export default function MonthlyChart({ data, valueKey, format = (v) => v, label,
           {data.map((d, i) => (
             <tr key={d.month}>
               <td className="py-1.5 text-slate-700">{monthLabel(d.month, true)}</td>
-              <td className="py-1.5 text-right tabular-nums text-slate-900">{format(values[i])}</td>
+              <td className="py-1.5 text-right tabular-nums text-slate-900">
+                {format(values[i])}
+                {soFar(i) && <span className="text-slate-500">{soFar(i)}</span>}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -95,7 +100,7 @@ export default function MonthlyChart({ data, valueKey, format = (v) => v, label,
           const path = h > 0 ? `M${x0},${H - pad.b} V${top + r} Q${x0},${top} ${x0 + r},${top} H${x0 + barW - r} Q${x0 + barW},${top} ${x0 + barW},${top + r} V${H - pad.b} Z` : null
           return (
             <g key={d.month}>
-              {path && <path d={path} fill={active === i ? '#075985' : '#0277b6'} />}
+              {path && <path d={path} fill={d.month === current ? (active === i ? '#4ba3d4' : '#8cc4e6') : active === i ? '#075985' : '#0277b6'} />}
               {i === peak && v > 0 && active === null && (
                 <text x={cx} y={top - 6} textAnchor="middle" className="fill-slate-700 text-[11px] font-semibold tabular-nums">
                   {format(v)}
@@ -115,7 +120,7 @@ export default function MonthlyChart({ data, valueKey, format = (v) => v, label,
                 rx="4"
                 fill={active === i ? 'rgb(15 23 42 / 0.03)' : 'transparent'}
                 tabIndex={0}
-                aria-label={`${monthLabel(d.month, true)}: ${format(v)}`}
+                aria-label={`${monthLabel(d.month, true)}: ${format(v)}${soFar(i)}`}
                 onMouseEnter={() => setActive(i)}
                 onMouseLeave={() => setActive(null)}
                 onFocus={() => setActive(i)}
@@ -135,6 +140,7 @@ export default function MonthlyChart({ data, valueKey, format = (v) => v, label,
           <p className="font-semibold">{monthLabel(data[active].month, true)}</p>
           <p className="tabular-nums">
             {label}: {format(values[active])}
+            {soFar(active)}
           </p>
         </div>
       )}
